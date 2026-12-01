@@ -171,3 +171,8 @@ diagram_problems() {
     assert_file_contains "$OSW_REPO_ROOT/docs/SAST_RULES.md" "\`$id\`"
   done < <(find "$OSW_ACTIONS/opengrep/rules" -name '*.yaml' -exec basename {} .yaml \;)
 }
+
+@test "the README documents the secrets history modes, both fingerprint forms and .gitleaksignore" {
+  assert_file_contains "$OSW_REPO_ROOT/README.md" "| \`changes\` (default) |" "| \`full\` |" "| \`none\` |" "\`<file>:<rule>:<line>\`" "\`<commit>:<file>:<rule>:<line>\`" "\`.gitleaksignore\`"
+  assert_file_contains "$OSW_REPO_ROOT/docs/FAQ.md" "## How do I exclude a secret that is not one?"
+}

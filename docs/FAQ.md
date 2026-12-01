@@ -73,3 +73,18 @@ directories in `sast-rules`, one per line, relative to the repository root. Give
 each rule an ID that no default rule uses. Add a `security-severity` score in
 its metadata to set its severity; without one, `ERROR` is HIGH, `WARNING` MEDIUM
 and `INFO` LOW.
+
+## How do I exclude a secret that is not one?
+
+Prefer removing it. If it must stay (a documented example value, a test key),
+add its fingerprint to `secrets-exclusions` with a date, in the working-tree
+form `<file>:<rule>:<line>`, which also covers the same finding in the history:
+`config/example.env:generic-api-key:3,2027-03-01,documented example value`. The
+fingerprints are in `gitleaks.scan.json` and in the step summary. A
+`.gitleaksignore` at the repository root works too, but never expires.
+
+## Why does the secrets scan need the whole history?
+
+The secrets job checks out with `fetch-depth: 0` so it can scan the commits a
+pull request or push adds, catching a secret that was added and then removed.
+With `secrets-history: none` it scans the working tree only.

@@ -199,6 +199,36 @@ honoured, and the summary counts them.
 > A root `.semgrepignore`, even an empty one, replaces that list. The step
 > summary says when the built-in list applied.
 
+## Secrets
+
+The `secrets` job runs gitleaks over the working tree of `working-directory`
+and, with `secrets-history`, over commits:
+
+| `secrets-history` | Commits scanned besides the working tree |
+|---|---|
+| `changes` (default) | On `pull_request` and `pull_request_target`, the pull request's commits (`<base>..<head>`, fetching a fork's head without checking it out); on `push`, the pushed commits (from the merge base with the default branch when the previous commit was force-pushed away, or the head alone for a new branch). Other events scan the working tree only. |
+| `full` | The whole history. |
+| `none` | None. |
+
+A secret added and removed within the same change is still caught. gitleaks runs
+with redaction, so no secret value reaches a log, report, SARIF file, summary
+or comment. Every secret is `CRITICAL`, so the default gate fails on any.
+
+Findings from the tree and the history are merged by file, line and rule. A
+finding's ID is its gitleaks fingerprint: `<file>:<rule>:<line>` from the tree,
+`<commit>:<file>:<rule>:<line>` from the history; the tree form is always an
+alias, so one exclusion line in that form covers both:
+
+```yaml
+    with:
+      secrets-exclusions: |
+        config/example.env:generic-api-key:3,2027-03-01,documented example value
+```
+
+Your `.gitleaks.toml` in `working-directory` is used (extended with the path
+exclusions), and a `.gitleaksignore` at the repository root is honoured as
+gitleaks defines.
+
 ## Reference
 
 The tables repeat the descriptions in `security.yml` word for word.
