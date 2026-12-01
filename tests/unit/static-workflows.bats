@@ -258,8 +258,9 @@ job_problems() {
   assert_equal "$(jq -S -c 'with_entries(select(.key | endswith("-fail-on")))' <<<"$output")" "$(jq -S -c . <<<"$gates")"
 }
 
-@test "security.yml: secrets are mapped explicitly in documentation, never inherited" {
-  if grep -rn "secrets: inherit" "$OSW_REPO_ROOT/README.md" "$OSW_REPO_ROOT/docs" 2>/dev/null; then
+@test "security.yml: documentation never shows a caller inheriting secrets" {
+  # A YAML line that inherits secrets, as a caller example would show it.
+  if grep -rnE '^[[:space:]]*secrets:[[:space:]]*inherit' "$OSW_REPO_ROOT/README.md" "$OSW_REPO_ROOT/docs" 2>/dev/null; then
     fail "documentation shows secrets: inherit"
   fi
 }
