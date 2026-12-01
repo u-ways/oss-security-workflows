@@ -65,5 +65,16 @@ validate-specs:
 assert-outcome actual expected:
     @if [[ "$1" != "$2" ]]; then echo "::error title=Action test::expected outcome $2, got ${1:-<empty>}"; exit 1; fi; echo "outcome $1 as expected"
 
+# Fail unless every job in a needs JSON object succeeded (the Checks aggregate in CI).
+assert-needs needs:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    failed=$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"' <<<"$1")
+    if [[ -n $failed ]]; then
+      while IFS= read -r line; do echo "::error title=Checks::$line"; done <<<"$failed"
+      exit 1
+    fi
+    echo "Every required job succeeded: $(jq -r 'keys | join(", ")' <<<"$1")"
+
 # Run every local check: the same recipes CI runs.
 check: lint-shell lint-workflows test-unit check-versions validate-specs

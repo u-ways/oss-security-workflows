@@ -1,0 +1,6 @@
+# actionlint configuration for this repository.
+self-hosted-runner:
+  # actionlint 1.7.12 predates the ubuntu-26.04 hosted runner, which is GA and
+  # the current ubuntu-latest; list it so the label is accepted.
+  labels:
+    - ubuntu-26.04

@@ -1,0 +1,121 @@
+name: "CI"
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  # Only superseded pull request runs are cancelled; main and the merge queue run to the end.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lint:
+    name: "Lint"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read # check out the repository
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Install pinned tools"
+        uses: ./.github/actions/setup-tools
+        with:
+          tools: just shellcheck shfmt actionlint zizmor
+      - name: "Lint shell scripts"
+        run: just lint-shell
+      - name: "Lint workflows and actions"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: just lint-workflows
+
+  unit:
+    name: "Unit tests"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read # check out the repository
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Install pinned tools"
+        uses: ./.github/actions/setup-tools
+        with:
+          tools: just bats yq
+      - name: "Run the unit tests"
+        run: just test-unit
+
+  specs:
+    name: "Specs"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read # check out the repository
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Install pinned tools"
+        uses: ./.github/actions/setup-tools
+        with:
+          tools: just openspec
+      - name: "Validate the OpenSpec specs and changes"
+        run: just validate-specs
+
+  versions:
+    name: "Versions"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read # check out the repository and read public release metadata
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Install pinned tools"
+        uses: ./.github/actions/setup-tools
+        with:
+          tools: just
+      - name: "Check versions.json offline"
+        run: just check-versions
+      - name: "Verify every pin against its upstream release"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: just verify-versions
+
+  checks:
+    name: "Checks"
+    if: ${{ always() }}
+    needs: [lint, unit, specs, versions]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read # check out the repository for the just recipe
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Install pinned tools"
+        uses: ./.github/actions/setup-tools
+        with:
+          tools: just
+      - name: "Require every job to succeed"
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: just assert-needs "$NEEDS"

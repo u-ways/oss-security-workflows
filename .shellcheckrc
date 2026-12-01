@@ -1,2 +1,4 @@
 source-path=SCRIPTDIR
 external-sources=true
+# jq and yq programs are single-quoted on purpose.
+disable=SC2016

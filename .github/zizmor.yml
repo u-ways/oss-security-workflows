@@ -1,0 +1,7 @@
+# zizmor configuration for this repository. Every entry states why it deviates.
+rules:
+  self-repository:
+    # The `$/` self-repository syntax is not accepted by the pinned actionlint
+    # (1.7.12), and security.yml runs its actions from a checkout of its own
+    # commit by design (docs/adr/001-compose-actions-from-the-workflows-own-commit.md).
+    disable: true
