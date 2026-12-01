@@ -351,6 +351,30 @@ on fixable Criticals, because base images carry unfixable noise. If you deploy
 to a platform whose admission policy denies any Critical, set
 `container-scan-fail-on: CRITICAL` so the scan fails where the platform would.
 
+## Repository posture (Scorecard)
+
+With `scorecard: true`, the `scorecard` job runs the OpenSSF Scorecard CLI
+against the repository's default branch, on public repositories only (a private
+or internal repository skips it with "runs only on public repositories"). Every
+check that scores below 10 becomes a finding with the check's documented risk as
+its severity: Dangerous-Workflow and Webhooks are CRITICAL; Binary-Artifacts,
+Branch-Protection, Code-Review, Dependency-Update-Tool, Maintained,
+Signed-Releases, Token-Permissions and Vulnerabilities HIGH; Fuzzing, Packaging,
+Pinned-Dependencies, SAST, SBOM and Security-Policy MEDIUM; CI-Tests,
+CII-Best-Practices, Contributors and License LOW. A check Scorecard could not
+score with the token it had (-1) is LOW and marked inconclusive.
+
+`scorecard-fail-on` defaults to empty: posture is advice, not a merge blocker.
+Scorecard uses `SCORECARD_TOKEN` when you map it, for checks the job token cannot
+read, and the job token otherwise. Results are not published to the OpenSSF API,
+and the job holds no `security-events` or `id-token` permission. Each run
+re-scores the repository against the GitHub API, so run it on a schedule rather
+than on every pull request.
+
+This repository's own `scheduled-security.yml` runs every Monday at 05:17 UTC
+and on demand: every default scan, Scorecard, the whole secrets history, and
+SARIF uploaded to Code Scanning.
+
 ## Reference
 
 The tables repeat the descriptions in `security.yml` word for word.

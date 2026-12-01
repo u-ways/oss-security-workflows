@@ -21,6 +21,14 @@ and the one-off evidence recorded while building the workflow.
 | SCA | `pyyaml==5.3` in `requirements.txt`, `lodash` 4.17.15 in `package-lock.json` | `CVE-2020-1747` at the planted `requirements.txt`; fixable High or Critical findings for both packages; every matched package in the published SBOM; the clean SBOM holds only the fixture's own projects. |
 | Licences | A dependency licensed `GPL-3.0-only` | A denied `HIGH` finding; the clean fixture's `uv.lock` packages get their licences from PyPI. |
 
+## Scheduled self-scan
+
+`scheduled-security.yml` runs weekly and on `workflow_dispatch` with
+`scorecard: true`, `secrets-history: full` and `upload-sarif: true`. A
+`workflow_dispatch` workflow can only be dispatched once it is on the default
+branch, so its first manual run is recorded here after this pull request
+merges.
+
 ## Verified offline only
 
 Some behaviours cannot run live here: the repositories are public, the build

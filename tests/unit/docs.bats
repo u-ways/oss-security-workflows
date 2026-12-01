@@ -195,3 +195,12 @@ diagram_problems() {
   assert_text_contains "$OSW_REPO_ROOT/README.md" "\`image-counts\` holds every active finding per severity whatever its fix state"
   assert_file_contains "$OSW_REPO_ROOT/docs/FAQ.md" "## Which image ID do I compare before pushing?"
 }
+
+@test "the README documents Scorecard's risk levels and the scheduled self-scan" {
+  local check
+  while IFS= read -r check; do
+    assert_file_contains "$OSW_REPO_ROOT/README.md" "$check"
+  done < <(jq -r '.checks | keys[]' "$OSW_ACTIONS/scorecard/risk-map.json")
+  assert_text_contains "$OSW_REPO_ROOT/README.md" "runs every Monday at 05:17 UTC"
+  assert_text_contains "$OSW_REPO_ROOT/docs/E2E_TESTS.md" "Dependency review and Scorecard are proven at unit level"
+}

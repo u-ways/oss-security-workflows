@@ -130,3 +130,16 @@ built the tar, so both use the same store.
 
 No: one image per call keeps the outputs and the gate unambiguous. Call the
 workflow once per image, each with its own `artifact-slug`.
+
+## Why does Scorecard say Branch-Protection is inconclusive?
+
+The job token cannot always read the repository's rules, and Scorecard then
+scores the check -1. The workflow reports it as a LOW, inconclusive finding that
+never fails a gate by itself. Map a token that can read the rules as
+`SCORECARD_TOKEN` to score it.
+
+## Should I run Scorecard on every pull request?
+
+No. Each run re-scores the whole repository against the GitHub API and the
+results change slowly. Run it from a scheduled workflow, as this repository's
+`scheduled-security.yml` does.
