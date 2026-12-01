@@ -1,5 +1,6 @@
 # grant JSON to a findings document. A denied licence is HIGH, a package with no
-# detected licence LOW; allowed packages are not findings. The package URL comes
+# detected licence LOW (except GitHub Actions references, which never carry
+# licence data); allowed packages are not findings. The package URL comes
 # from the SBOM ($packages: the syft normaliser's output) and is an alias, with
 # and without its version, so exclusions may name the package or its URL.
 # $wd: the working directory, to make locations repository-relative.
@@ -24,7 +25,8 @@ def versionless: if . == null then null else sub("@[^@/]*$"; "") | sub("\\?.*$";
     | . as $pkg
     | purl_of($pkg) as $purl
     | ([$pkg.licenses[]?.id] | map(select(. != null))) as $ids
-    | select($pkg.decision == "deny" or ($ids | length) == 0)
+    # References to GitHub Actions carry no licence data; they are never "unlicensed".
+    | select($pkg.decision == "deny" or (($ids | length) == 0 and ($pkg.type | test("^github-action") | not)))
     | {
         id: $pkg.name,
         aliases: ([$purl, ($purl | versionless)] | map(select(. != null)) | unique),

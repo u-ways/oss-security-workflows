@@ -14,7 +14,8 @@
 #         (true turns on remote licence lookups), OSW_REQUIRE_LOCKFILES, OSW_SLUG,
 #         OSW_SBOM_ID, OSW_SBOM_OUTCOME, OSW_CDX_ID, OSW_CDX_OUTCOME (check-uploads),
 #         RUNNER_TEMP, GH_TOKEN and GITHUB_* for the artifacts API.
-# Writes: outputs sbom, sbom-cdx, sbom-artifact, sbom-json-artifact, packages, dir;
+# Writes: outputs sbom, sbom-cdx, sbom-syft, sbom-artifact, sbom-json-artifact,
+#         packages, packages-file, dir;
 #         $RUNNER_TEMP/osw/gates/syft.json (duplicate names only).
 set -euo pipefail
 
@@ -70,6 +71,7 @@ cmd_scan() {
   osw_output sbom-artifact "$cdx_name"
   osw_output sbom-json-artifact "$json_name"
   osw_output packages "$(jq '.packages | length' "$dir/packages.json")"
+  osw_output packages-file "$dir/packages.json"
   osw_output dir "$dir"
   osw_summary "SBOM: $(jq '.packages | length' "$dir/packages.json") packages in \`$wd\` (artifacts \`$cdx_name\` and \`$json_name\`)."
 }

@@ -181,6 +181,7 @@ The tables repeat the descriptions in `security.yml` word for word.
 | Output | Description |
 |---|---|
 | `results` | The result of every scan as JSON keyed by scan job id, each with result (passed, failed or skipped) and detail. |
+| `sbom-artifact` | The name of the repository SBOM artifact (CycloneDX 1.6 JSON), empty when SCA did not run. It is one unarchived file, so download it with actions/download-artifact v8 or later. |
 
 ## Documentation
 

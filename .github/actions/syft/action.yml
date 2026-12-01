@@ -39,6 +39,9 @@ outputs:
   packages:
     description: "The number of packages in the SBOM."
     value: ${{ steps.scan.outputs.packages }}
+  packages-file:
+    description: "Path to the package list with repository-relative locations."
+    value: ${{ steps.scan.outputs.packages-file }}
 runs:
   using: "composite"
   steps:
