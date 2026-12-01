@@ -1,0 +1,34 @@
+name: "IaC with checkov"
+description: "Scans infrastructure as code, Kubernetes and Helm manifests and Dockerfiles with the pinned checkov binary."
+inputs:
+  working-directory:
+    description: "The directory to scan, relative to the repository root."
+    required: false
+    default: "."
+  exclude-paths:
+    description: "The plan's normalised exclude-paths, one repository-relative prefix per line."
+    required: false
+    default: ".oss-security-workflows"
+outputs:
+  document:
+    description: "Path to the findings document before exclusions."
+    value: ${{ steps.checkov.outputs.document }}
+  native:
+    description: "Path to checkov's JSON report."
+    value: ${{ steps.checkov.outputs.native }}
+  sarif:
+    description: "Path to checkov's SARIF report with repository-relative locations."
+    value: ${{ steps.checkov.outputs.sarif }}
+runs:
+  using: "composite"
+  steps:
+    - name: "Install checkov"
+      shell: bash
+      run: '"${GITHUB_ACTION_PATH}/../lib/install-tool.sh" checkov "${RUNNER_TEMP}/osw/bin"'
+    - name: "Scan the infrastructure code"
+      id: checkov
+      shell: bash
+      env:
+        OSW_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        OSW_EXCLUDE_PATHS: ${{ inputs.exclude-paths }}
+      run: '"${GITHUB_ACTION_PATH}/checkov.sh"'

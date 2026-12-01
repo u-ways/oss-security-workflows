@@ -1,0 +1,21 @@
+{
+  "description": "Severities for checkov checks, which report none without a vendor account. Unmapped failed checks are MEDIUM. Every ID must exist in the pinned checkov (tests/samples/checkov/list.txt).",
+  "checks": {
+    "CKV_K8S_16": "CRITICAL",
+    "CKV_K8S_27": "CRITICAL",
+    "CKV_AWS_41": "CRITICAL",
+    "CKV_K8S_17": "HIGH",
+    "CKV_K8S_18": "HIGH",
+    "CKV_K8S_19": "HIGH",
+    "CKV_K8S_20": "HIGH",
+    "CKV_K8S_23": "HIGH",
+    "CKV_K8S_39": "HIGH",
+    "CKV_DOCKER_1": "HIGH",
+    "CKV_DOCKER_8": "HIGH",
+    "CKV_AWS_20": "HIGH",
+    "CKV_AWS_24": "HIGH",
+    "CKV_AWS_25": "HIGH",
+    "CKV_AWS_46": "HIGH",
+    "CKV_AWS_57": "HIGH"
+  }
+}
