@@ -164,6 +164,32 @@ diagram_problems() {
   assert_file_contains "$OSW_REPO_ROOT/docs/FAQ.md" "## How do I download the SBOM?" "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2"
 }
 
+@test "the E2E_TESTS.md Action tests row names every expected failure in the action-tests job" {
+  local row id phrase
+  row=$(grep -F '| Action tests |' "$OSW_REPO_ROOT/docs/E2E_TESTS.md")
+  declare -A phrases=(
+    ["gate-breach"]="a gate breach"
+    ["duplicate-name"]="a duplicate artifact name"
+    ["digest-mismatch"]="a download whose digest differs from its pin"
+    ["invalid-image"]="an invalid image reference"
+  )
+  while IFS= read -r id; do
+    phrase=${phrases[$id]:-}
+    [[ -n $phrase ]] || fail "action-tests step $id has no phrase here: add it, and name it in the Action tests row of docs/E2E_TESTS.md"
+    [[ $row == *"$phrase"* ]] || fail "the Action tests row does not name: $phrase"
+  done < <(yq -r '.jobs.action-tests.steps[] | select(.["continue-on-error"] == true) | .id' "$OSW_REPO_ROOT/.github/workflows/ci.yml")
+}
+
+@test "E2E_TESTS.md has an expected row for every scan and a row for every e2e job" {
+  local label name
+  for label in SCA Licences SAST Secrets IaC "Workflow lint" "Container scan"; do
+    grep -qE "^\| $label \| .+ \| .+ \|$" "$OSW_REPO_ROOT/docs/E2E_TESTS.md" || fail "E2E_TESTS.md has no expected row for $label"
+  done
+  while IFS= read -r name; do
+    grep -qF "| $name |" "$OSW_REPO_ROOT/docs/E2E_TESTS.md" || fail "E2E_TESTS.md has no row for the job $name"
+  done < <(yq -r '.jobs | to_entries[] | select(.key | test("^e2e-")) | .value.name' "$OSW_REPO_ROOT/.github/workflows/ci.yml")
+}
+
 @test "E2E_TESTS.md lists every behaviour verified offline only" {
   local section
   section=$(sed -n '/^## Verified offline only/,/^## /p' "$OSW_REPO_ROOT/docs/E2E_TESTS.md")

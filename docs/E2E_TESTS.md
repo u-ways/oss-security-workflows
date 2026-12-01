@@ -9,17 +9,26 @@ and the one-off evidence recorded while building the workflow.
 | CI job | Proves |
 |---|---|
 | Unit tests (`just test-unit`) | All action logic offline: validation, planning, exclusions, gates, every normaliser against stored native reports and golden files, SARIF, rendering, artifacts, comments, installation, image resolution and the Result summary. |
-| Action tests | The composite actions fail as they should: a gate breach, a duplicate artifact name in one job, and a download whose digest differs from its pin. |
+| Action tests | The composite actions fail as they should: a gate breach, a duplicate artifact name in one job, a download whose digest differs from its pin, and an invalid image reference. |
 | Gate tests | For each scan, the real scanner on its planted fixture with the default gate makes enforce-gates fail with errors naming the tool and `<scan>-fail-on`. A reusable workflow call cannot use `continue-on-error`, so this is where the default gates are proven. |
 | E2E planted | `security.yml`, called once per scan on `tests/fixtures/<scan>/planted` with empty gates, reports what `tests/e2e/expectations.json` lists. |
 | E2E clean | The same call on `tests/fixtures/<scan>/clean` passes with the default gates. |
-| E2E assertions | Every call succeeded and every report holds its expected IDs; a planted report with no findings fails by name. |
+| E2E image build | `just build-e2e-images` builds the container fixtures with a default `docker build`, saves each with `docker save` and uploads the tars, recording each image's `.Id`. |
+| E2E image planted | `security.yml` scans the planted tar through `image-artifact` with an empty gate. |
+| E2E image clean | `security.yml` scans the clean tar through `image-artifact` and passes with the default gate. |
+| E2E registry image | `security.yml` scans the registry image pinned in `versions.json` by digest, with no credentials. |
+| E2E assertions | Every call succeeded and every report holds its expected IDs; a planted report with no findings fails by name; each tar's `.Id` after `docker load` equals the call's `image-id`. |
 | Security | This repository passes its own scan with the default gates. |
 
 | Scan | Planted fixture | Expected |
 |---|---|---|
 | SCA | `pyyaml==5.3` in `requirements.txt`, `lodash` 4.17.15 in `package-lock.json` | `CVE-2020-1747` at the planted `requirements.txt`; fixable High or Critical findings for both packages; every matched package in the published SBOM; the clean SBOM holds only the fixture's own projects. |
 | Licences | A dependency licensed `GPL-3.0-only` | A denied `HIGH` finding; the clean fixture's `uv.lock` packages get their licences from PyPI. |
+| SAST | Python `subprocess` with `shell=True` on request input, JavaScript `child_process.exec` with a template string, a `print` call matched by the caller rule in `tests/fixtures/sast/rules`, and one line with `# nosemgrep` | `python-subprocess-shell-true` and `js-child-process-exec-dynamic` (default rules) and `fixture-print-call` (caller rule), and no finding on the `nosemgrep` line. |
+| Secrets | A randomly generated, non-credential `api_key` value in `settings.py` | Exactly one `generic-api-key` finding, at line 5, after merging the tree and history scans; the value appears in no artifact. |
+| IaC | A privileged Deployment with `hostNetwork`, a security group open to SSH, and a Dockerfile `FROM ubuntu:latest` with `USER root` | checkov `CKV_K8S_16`, `CKV_K8S_19` and `CKV_AWS_24`; hadolint `DL3007` and `DL3002` (HIGH); the clean call has nothing HIGH or above. |
+| Workflow lint | A workflow under the fixture's `.github/workflows/` with template injection, an undefined context property, an unpinned action and no permissions | zizmor `template-injection` (HIGH) and actionlint `expression` under the planted fixture; the clean call lints its one workflow and passes. |
+| Container scan | An image from scratch carrying PyYAML 5.3 metadata | A Critical `CVE-2020-1747` with a fixed version; `.Id` after `docker load` equals `image-id`; `image-counts.critical` at least 1 with a `fixable` part; the registry call returns a `sha256:` `image-digest`. |
 
 ## Scheduled self-scan
 
