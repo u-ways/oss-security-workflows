@@ -638,6 +638,7 @@ jobs:
     with:
       exclude-paths: tests/fixtures, tests/samples, tests/sast-rules
       upload-sarif: true
+      scorecard: true # one-off: prove the Scorecard job before merge; reverted in the next commit
 
   checks:
     name: "Checks"
