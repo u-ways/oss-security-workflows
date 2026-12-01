@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Audits the GitHub Actions workflows and actions under workflow-lint-root with
 # the pinned zizmor, using the job token for its online audits (impostor
-# commits, known-vulnerable actions). zizmor 1.33.1 collects only
+# commits, known-vulnerable actions). The pinned zizmor collects only
 # <root>/.github/workflows/ and the repository's actions when <root> is the git
 # root, and the directory's workflows and action definitions for a
 # sub-directory (spike S2), so the root is passed as is. Inline

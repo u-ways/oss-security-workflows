@@ -73,7 +73,7 @@ file="$work_dir/${url##*/}"
 
 echo "Downloading $name $version from $url"
 curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
-  --retry 3 --retry-delay 2 --connect-timeout 20 --output "$file" "$url" ||
+  --retry 3 --retry-delay 2 --retry-all-errors --connect-timeout 20 --output "$file" "$url" ||
   osw_die "Could not download $name $version from $url."
 
 actual=$(sha256sum "$file" | cut -d' ' -f1)
