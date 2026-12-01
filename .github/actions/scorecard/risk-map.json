@@ -1,0 +1,25 @@
+{
+  "description": "The documented risk level of each OpenSSF Scorecard check, used as the severity of a check that scores below 10.",
+  "checks": {
+    "Dangerous-Workflow": "CRITICAL",
+    "Webhooks": "CRITICAL",
+    "Binary-Artifacts": "HIGH",
+    "Branch-Protection": "HIGH",
+    "Code-Review": "HIGH",
+    "Dependency-Update-Tool": "HIGH",
+    "Maintained": "HIGH",
+    "Signed-Releases": "HIGH",
+    "Token-Permissions": "HIGH",
+    "Vulnerabilities": "HIGH",
+    "Fuzzing": "MEDIUM",
+    "Packaging": "MEDIUM",
+    "Pinned-Dependencies": "MEDIUM",
+    "SAST": "MEDIUM",
+    "SBOM": "MEDIUM",
+    "Security-Policy": "MEDIUM",
+    "CI-Tests": "LOW",
+    "CII-Best-Practices": "LOW",
+    "Contributors": "LOW",
+    "License": "LOW"
+  }
+}

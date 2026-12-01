@@ -1,0 +1,30 @@
+name: "OpenSSF Scorecard"
+description: "Scores the repository's security posture with the pinned Scorecard CLI and writes a findings document."
+inputs:
+  repository:
+    description: "The repository, owner/name."
+    required: true
+  token:
+    description: "The job token, used when SCORECARD_TOKEN is not set."
+    required: false
+    default: ${{ github.token }}
+outputs:
+  document:
+    description: "Path to the findings document before exclusions."
+    value: ${{ steps.scorecard.outputs.document }}
+  native:
+    description: "Path to Scorecard's JSON report."
+    value: ${{ steps.scorecard.outputs.native }}
+runs:
+  using: "composite"
+  steps:
+    - name: "Install Scorecard"
+      shell: bash
+      run: '"${GITHUB_ACTION_PATH}/../lib/install-tool.sh" scorecard "${RUNNER_TEMP}/osw/bin"'
+    - name: "Score the repository"
+      id: scorecard
+      shell: bash
+      env:
+        OSW_REPOSITORY: ${{ inputs.repository }}
+        OSW_TOKEN: ${{ inputs.token }}
+      run: '"${GITHUB_ACTION_PATH}/scorecard.sh"'
