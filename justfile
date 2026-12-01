@@ -112,6 +112,10 @@ publish-release tag:
 check-release-tags tag:
     ./scripts/check-release-tags.sh "$1"
 
+# Pin README and docs examples of security.yml to the latest published release.
+pin-docs:
+    ./scripts/pin-docs.sh
+
 # Export each diagram's PNG with the draw.io desktop app and record its .sha256 sidecar.
 export-diagrams:
     ./scripts/export-diagrams.sh

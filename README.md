@@ -26,9 +26,11 @@ Edit [the .drawio](docs/diagrams/security-workflow.drawio), then run `just expor
 
 ## Quick start
 
+<!-- unreleased:start -->
 > [!NOTE]
 > Until `v1.0.0` is published, pin `@main`. From then on, pin the release's full
 > commit SHA with its version as a comment, as below, and let Renovate move it.
+<!-- unreleased:end -->
 
 ```yaml
 jobs:
@@ -45,7 +47,7 @@ jobs:
 Pinned form, once released:
 
 ```yaml
-    uses: u-ways/oss-security-workflows/.github/workflows/security.yml@<40-character commit SHA> # vX.Y.Z
+    uses: u-ways/oss-security-workflows/.github/workflows/security.yml@<commit-sha> # vX.Y.Z
 ```
 
 Then require the check `Security / Result` (`<your job name> / Result`) in a
