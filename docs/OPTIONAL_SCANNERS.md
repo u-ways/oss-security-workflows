@@ -316,7 +316,7 @@ the push, make a second call:
 ```yaml
   attest:
     needs: push
-    uses: u-ways/oss-security-workflows/.github/workflows/security.yml@<commit-sha> # vX.Y.Z
+    uses: u-ways/oss-security-workflows/.github/workflows/security.yml@0fa63940edd8ac8ea93cb090f87f22437e5f63db # v1.1.0
     permissions:
       actions: read
       contents: read

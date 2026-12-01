@@ -28,17 +28,11 @@ Edit [the .drawio](docs/diagrams/security-workflow.drawio), then run `just expor
 
 ## Quick start
 
-<!-- unreleased:start -->
-> [!NOTE]
-> Until `v1.0.0` is published, pin `@main`. From then on, pin the release's full
-> commit SHA with its version as a comment, as below, and let Renovate move it.
-<!-- unreleased:end -->
-
 ```yaml
 jobs:
   security:
     name: "Security"
-    uses: u-ways/oss-security-workflows/.github/workflows/security.yml@main
+    uses: u-ways/oss-security-workflows/.github/workflows/security.yml@0fa63940edd8ac8ea93cb090f87f22437e5f63db # v1.1.0
     permissions:
       actions: read # list the run's artifacts for the duplicate-name check
       contents: read # check out the repository and read the dependency graph
@@ -50,11 +44,8 @@ jobs:
       SCORECARD_TOKEN: ${{ secrets.SCORECARD_TOKEN }} # Scorecard checks the job token cannot read
 ```
 
-Pinned form, once released:
-
-```yaml
-    uses: u-ways/oss-security-workflows/.github/workflows/security.yml@<commit-sha> # vX.Y.Z
-```
+Pin the release's full commit SHA with its version as a comment, as above, and
+let Renovate move it.
 
 Then require the check `Security / Result` (`<your job name> / Result`) in a
 ruleset. `Result` needs every other job, so it is the only check you require.
@@ -330,7 +321,7 @@ jobs:
 
   security:
     needs: build
-    uses: u-ways/oss-security-workflows/.github/workflows/security.yml@<sha> # vX.Y.Z
+    uses: u-ways/oss-security-workflows/.github/workflows/security.yml@0fa63940edd8ac8ea93cb090f87f22437e5f63db # v1.1.0
     permissions:
       actions: read
       contents: read
