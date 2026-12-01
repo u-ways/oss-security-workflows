@@ -90,3 +90,27 @@ HANDLER
   assert_failure
   assert_output_contains "but the image-id output is sha256:other" 'image-digest "" is not a sha256 digest'
 }
+
+@test "an expected title prefix must match: the OSV planted report lists the malicious package" {
+  cp "$OSW_SAMPLES/osv-scanner/planted.golden.json" "$reports/osv-scanner.scan.e2e-osv-scanner-planted.json"
+  jq '{calls: {"e2e-osv-scanner-planted": .calls["e2e-osv-scanner-planted"]}}' "$OSW_REPO_ROOT/tests/e2e/expectations.json" >"$expectations"
+  assert_e2e
+  assert_success
+  jq '(.findings[] | select(.id == "MAL-2025-20690") | .title) = "flatmap-stream"' "$OSW_SAMPLES/osv-scanner/planted.golden.json" >"$reports/osv-scanner.scan.e2e-osv-scanner-planted.json"
+  assert_e2e
+  assert_failure
+  assert_output_contains 'has no finding {"id":"MAL-2025-20690"'
+}
+
+@test "in the gate-tests job, the gate test also checks that the reports were written" {
+  runner="$BATS_TEST_TMPDIR/runner"
+  mkdir -p "$runner/osw/report/osv-scanner.scan.gate-osv-scanner"
+  printf '{}\n' >"$runner/osw/report/osv-scanner.scan.gate-osv-scanner/osv-scanner.scan.gate-osv-scanner.json"
+  errors='["osv-scanner: 3 blocking findings breach osv-scanner-fail-on (HIGH|fixed)."]'
+  osw_run RUNNER_TEMP="$runner" "$OSW_REPO_ROOT/tests/e2e/assert-gate-failure.sh" osv-scanner failure "$errors"
+  assert_failure
+  assert_output_contains "ok: osv-scanner.scan.gate-osv-scanner.json was written" "osv-scanner.scan.gate-osv-scanner.sarif was not written before the gate failed"
+  printf '{}\n' >"$runner/osw/report/osv-scanner.scan.gate-osv-scanner/osv-scanner.scan.gate-osv-scanner.sarif"
+  osw_run RUNNER_TEMP="$runner" "$OSW_REPO_ROOT/tests/e2e/assert-gate-failure.sh" osv-scanner failure "$errors"
+  assert_success
+}

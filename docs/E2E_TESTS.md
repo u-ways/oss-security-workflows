@@ -13,6 +13,8 @@ and the one-off evidence recorded while building the workflow.
 | Gate tests | For each scan, the real scanner on its planted fixture with the default gate makes enforce-gates fail with errors naming the tool and `<scan>-fail-on`. A reusable workflow call cannot use `continue-on-error`, so this is where the default gates are proven. |
 | E2E planted | `security.yml`, called once per scan on `tests/fixtures/<scan>/planted` with empty gates, reports what `tests/e2e/expectations.json` lists. |
 | E2E clean | The same call on `tests/fixtures/<scan>/clean` passes with the default gates. |
+| E2E optional planted | `security.yml`, called once per optional scanner (OSV-Scanner, CodeQL, TruffleHog) on `tests/fixtures/<scan>/planted` with every default scan off and an empty gate, reports what `tests/e2e/expectations.json` lists. |
+| E2E optional clean | The same call on `tests/fixtures/<scan>/clean` passes with the scanner's default gate. |
 | E2E image build | `just build-e2e-images` builds the container fixtures with a default `docker build`, saves each with `docker save` and uploads the tars, recording each image's `.Id`. |
 | E2E image planted | `security.yml` scans the planted tar through `image-artifact` with an empty gate. |
 | E2E image clean | `security.yml` scans the clean tar through `image-artifact` and passes with the default gate. |
@@ -29,6 +31,7 @@ and the one-off evidence recorded while building the workflow.
 | IaC | A privileged Deployment with `hostNetwork`, a security group open to SSH, and a Dockerfile `FROM ubuntu:latest` with `USER root` | checkov `CKV_K8S_16`, `CKV_K8S_19` and `CKV_AWS_24`; hadolint `DL3007` and `DL3002` (HIGH); the clean call has nothing HIGH or above. |
 | Workflow lint | A workflow under the fixture's `.github/workflows/` with template injection, an undefined context property, an unpinned action and no permissions | zizmor `template-injection` (HIGH) and actionlint `expression` under the planted fixture; the clean call lints its one workflow and passes. |
 | Container scan | An image from scratch carrying PyYAML 5.3 metadata | A Critical `CVE-2020-1747` with a fixed version; `.Id` after `docker load` equals `image-id`; `image-counts.critical` at least 1 with a `fixable` part; the registry call returns a `sha256:` `image-digest`. |
+| OSV-Scanner | `jinja2==2.10` in `requirements.txt`, and `event-stream` 3.3.6 with `flatmap-stream` 0.1.1 as lockfile entries only in `package-lock.json` | `MAL-2025-20690` as `CRITICAL` with a `Malicious package:` title, and `PYSEC-2019-217` (with `GHSA-462w-v97r-4m45`) as `HIGH` for `jinja2` 2.10; the default gate `HIGH\|fixed` is breached; the clean `six==1.17.0` has no finding. |
 
 ## Scheduled self-scan
 
@@ -90,6 +93,14 @@ Should the dependency graph index the planted lockfiles, they would raise
 Dependabot alerts in this repository. Dependabot security updates stay off
 (Renovate owns updates and ignores test data), any alert from `tests/fixtures/`
 is dismissed as test-only, and the self-scan excludes the fixtures by path.
+
+The OSV-Scanner fixtures add two such lockfiles. Expected alerts, if GitHub
+indexes them: `jinja2` 2.10 (`GHSA-462w-v97r-4m45` and the other Jinja2
+advisories) from `tests/fixtures/osv-scanner/planted/requirements.txt`, and
+`event-stream` 3.3.6 and `flatmap-stream` 0.1.1 (`GHSA-mh6f-8j2x-4483`,
+`GHSA-9x64-5r7x-2q53`) from `tests/fixtures/osv-scanner/planted/package-lock.json`.
+Each is dismissed as test-only. The fixtures never install anything: the
+malicious package is a lockfile entry with no `node_modules` tree.
 
 ## Spike evidence (2026-12-01)
 

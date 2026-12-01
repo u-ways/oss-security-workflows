@@ -41,5 +41,8 @@
   "secrets-history": "changes",
   "workflow-lint-root": ".",
   "image": "",
-  "image-artifact": ""
+  "image-artifact": "",
+  "osv-scanner": false,
+  "osv-scanner-fail-on": "HIGH|fixed",
+  "osv-scanner-exclusions": ""
 }

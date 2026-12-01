@@ -14,6 +14,8 @@ ruleset can require.
 - **Container scan**: syft and grype over one image, from a registry or a
   `docker save` tar from the same run.
 - **Dependency review** of pull requests, and **OpenSSF Scorecard** on request.
+- **Optional scanners**, each off until you turn it on: OSV-Scanner, CodeQL,
+  TruffleHog, a ZAP API scan of your image, and a signed SBOM attestation.
 
 Every scanner is a pinned binary verified by SHA-256 before it runs, and every
 scanner reports the same way: a findings document, SARIF, a step summary, one
@@ -392,6 +394,25 @@ This repository's own `scheduled-security.yml` runs every Monday at 05:17 UTC
 and on demand: every default scan, Scorecard, the whole secrets history, and
 SARIF uploaded to Code Scanning.
 
+## Optional scanners
+
+Five more jobs give a second opinion where one engine is known to miss things,
+or sign what an image holds. Each is off until you turn it on, reports through
+the same contract as the default scanners (findings document, SARIF where a file
+location exists, summary, comment, `<scan>-fail-on` gate and `<scan>-exclusions`),
+and shows as its own row in `Result`. See
+[docs/OPTIONAL_SCANNERS.md](docs/OPTIONAL_SCANNERS.md) for what each adds, its
+permissions, runtime and licence terms.
+
+| Input | Adds |
+|---|---|
+| `osv-scanner: true` | OSV-Scanner checks the exact versions in your lockfiles against OSV, including malicious-package advisories (`MAL-`, always `CRITICAL`). It resolves and builds nothing, and `sca-exclusions` apply to it too. |
+
+```yaml
+    with:
+      osv-scanner: true
+```
+
 ## Reference
 
 The tables repeat the descriptions in `security.yml` word for word.
@@ -443,6 +464,9 @@ The tables repeat the descriptions in `security.yml` word for word.
 | `workflow-lint-root` | string | `.` | The directory whose .github/workflows/ and actions are linted, relative to the repository root. It is independent of working-directory. |
 | `image` | string | empty | One container image to scan, with a tag, a sha256 digest or both, for example ghcr.io/owner/app:1.2.3. With image-artifact it names a tag inside the tar and must not carry a digest. |
 | `image-artifact` | string | empty | The name of an artifact from this run holding one tar written by docker save with one image, to scan an image before it is pushed. |
+| `osv-scanner` | boolean | `false` | Whether to check the exact package versions in the repository's lockfiles against OSV with OSV-Scanner, including malicious-package advisories. It resolves and builds nothing. |
+| `osv-scanner-fail-on` | string | `HIGH\|fixed` | The lowest severity of OSV-Scanner finding that fails the scan: CRITICAL, HIGH, MEDIUM or LOW, with \|fixed to count only vulnerabilities that have a fix, or empty to report only. Malicious packages are CRITICAL and always count. |
+| `osv-scanner-exclusions` | string | empty | Time-boxed exclusions for OSV-Scanner findings, one ID,YYYY-MM-DD[,reason] per line, where the ID is an OSV, GHSA, CVE or other vulnerability ID. The lines of sca-exclusions apply too. Each lasts until the day before its date, for at most 366 days. |
 
 ### Secrets
 
@@ -493,6 +517,7 @@ Every merge to `main` drafts the next patch release; the owner publishes it with
 ## Documentation
 
 - [docs/REPORTING.md](docs/REPORTING.md): the reporting contract.
+- [docs/OPTIONAL_SCANNERS.md](docs/OPTIONAL_SCANNERS.md): the optional scanners.
 - [docs/FAQ.md](docs/FAQ.md): questions callers ask.
 - [docs/SAST_RULES.md](docs/SAST_RULES.md): the default rules and how to add one.
 - [docs/E2E_TESTS.md](docs/E2E_TESTS.md): what the tests prove, and evidence.

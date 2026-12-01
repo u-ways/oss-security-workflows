@@ -260,6 +260,34 @@
           "gate_breached": false
         }
       }
+    },
+    "e2e-osv-scanner-planted": {
+      "reports": {
+        "osv-scanner": {
+          "ids": [
+            {
+              "id": "MAL-2025-20690",
+              "path": "tests/fixtures/osv-scanner/planted/package-lock.json",
+              "severity": "CRITICAL",
+              "title_prefix": "Malicious package: "
+            },
+            {
+              "id": "PYSEC-2019-217",
+              "path": "tests/fixtures/osv-scanner/planted/requirements.txt",
+              "severity": "HIGH"
+            }
+          ],
+          "default_breached": true
+        }
+      }
+    },
+    "e2e-osv-scanner-clean": {
+      "reports": {
+        "osv-scanner": {
+          "max_findings": 0,
+          "gate_breached": false
+        }
+      }
     }
   },
   "gates": {
@@ -284,6 +312,9 @@
     ],
     "container-scan": [
       "grype-image"
+    ],
+    "osv-scanner": [
+      "osv-scanner"
     ]
   },
   "images": {

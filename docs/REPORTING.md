@@ -160,6 +160,7 @@ accept it are those whose findings carry fixed-version data: `sca-fail-on`,
 | `container-scan-fail-on` | `CRITICAL\|fixed` |
 | `dependency-review-fail-on` | `HIGH` |
 | `scorecard-fail-on` | empty (report only) |
+| `osv-scanner-fail-on` | `HIGH\|fixed` |
 
 Every scan job runs all of its tools and reports before the last step,
 enforce-gates, fails the job with one error per breached gate, naming the tool,

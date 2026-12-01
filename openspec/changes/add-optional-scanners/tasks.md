@@ -83,16 +83,16 @@ the fallback taken. Store captured outputs under `tests/samples/<tool>/`, with f
 ## 3. OSV-Scanner
 
 - [x] 3.1 Add the `osv-scanner` entry from D14 to `versions.json`, installed by the base bare-binary handler of `install-tool.sh`. Verify with `just verify-versions`, `just check-versions` and an `install-tool` bats case.
-- [ ] 3.2 Add `tests/fixtures/osv-scanner/{planted,clean}/` per D15, and note the expected Dependabot alerts in `docs/E2E_TESTS.md`. Create the fixture-layout unit test with `osv-scanner` as the only optional scan in its list. Verify with that test and a local run of the 1.2 command on both fixtures.
-- [ ] 3.3 Add plan validation for `osv-scanner-fail-on` (with `|fixed`, and the updated list in the `|fixed` error) and `osv-scanner-exclusions`. Verify with bats cases for `MEDIUM|fixed`, `SEVERE`, `sast-fail-on: HIGH|fixed` naming all three inputs, and a malformed exclusion line.
-- [ ] 3.4 Write `.github/actions/osv-scanner/normalise.jq` per D4. Verify with golden tests over the stored 1.2 outputs in `tests/samples/osv-scanner/`, covering the `MAL-` title and severity, the CVSS and database fallbacks, `fixable` and `fixed_in`, alias merging, and the `osv-scanner.toml` sample whose ignored finding stays active.
-- [ ] 3.5 Write `.github/actions/osv-scanner/action.yml`, `osv-scanner.sh` and `merge-exclusions.sh`. They install, write the empty config, scan, map exit codes (0, 1, 128, other), note ignored `osv-scanner.toml` files, normalise, and pass the merged exclusions to `report-findings`. Verify with:
+- [x] 3.2 Add `tests/fixtures/osv-scanner/{planted,clean}/` per D15, and note the expected Dependabot alerts in `docs/E2E_TESTS.md`. Create the fixture-layout unit test with `osv-scanner` as the only optional scan in its list. Verify with that test and a local run of the 1.2 command on both fixtures.
+- [x] 3.3 Add plan validation for `osv-scanner-fail-on` (with `|fixed`, and the updated list in the `|fixed` error) and `osv-scanner-exclusions`. Verify with bats cases for `MEDIUM|fixed`, `SEVERE`, `sast-fail-on: HIGH|fixed` naming all three inputs, and a malformed exclusion line.
+- [x] 3.4 Write `.github/actions/osv-scanner/normalise.jq` per D4. Verify with golden tests over the stored 1.2 outputs in `tests/samples/osv-scanner/`, covering the `MAL-` title and severity, the CVSS and database fallbacks, `fixable` and `fixed_in`, alias merging, and the `osv-scanner.toml` sample whose ignored finding stays active.
+- [x] 3.5 Write `.github/actions/osv-scanner/action.yml`, `osv-scanner.sh` and `merge-exclusions.sh`. They install, write the empty config, scan, map exit codes (0, 1, 128, other), note ignored `osv-scanner.toml` files, normalise, and pass the merged exclusions to `report-findings`. Verify with:
   - bats for each exit code using a stub binary that records argv, asserting `--no-resolve`, `--no-call-analysis=all` and `--config` naming an empty file outside the workspace
   - bats for the exclusion merge: the same ID in both inputs gives one line from `osv-scanner-exclusions`, tagged with its source input, and no duplicate error
   - the `action.yml` static test
-- [ ] 3.6 Wire the `osv-scanner` job, its three inputs and the `result` need into `security.yml`, and add the README Reference rows for the three inputs and the `AGENTS.md` inventory row. Verify with `static-workflows.bats` (permissions, descriptions, naming, pins, timeouts) and `docs.bats` (description drift).
+- [x] 3.6 Wire the `osv-scanner` job, its three inputs and the `result` need into `security.yml`, and add the README Reference rows for the three inputs and the `AGENTS.md` inventory row. Verify with `static-workflows.bats` (permissions, descriptions, naming, pins, timeouts) and `docs.bats` (description drift).
 - [ ] 3.7 Add the shared e2e inputs from D15, the `osv-scanner` entries to `e2e-optional-planted`, `e2e-optional-clean`, `expectations.json` and the `gate-tests` matrix (with its expected tool in `just assert-gate-failure`), both e2e jobs to `Checks`, and their rows to `docs/E2E_TESTS.md`. Verify on the PR that `e2e-assert` finds `MAL-2025-20690` and the `jinja2` finding, and that the `osv-scanner` gate test sees the enforce step fail naming osv-scanner and `osv-scanner-fail-on`.
-- [ ] 3.8 Add a README "Optional scanners" section and `docs/OPTIONAL_SCANNERS.md` with its overview and OSV-Scanner section. Verify with `docs.bats`.
+- [x] 3.8 Add a README "Optional scanners" section and `docs/OPTIONAL_SCANNERS.md` with its overview and OSV-Scanner section. Verify with `docs.bats`.
 
 ## 4. CodeQL
 

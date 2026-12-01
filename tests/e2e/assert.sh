@@ -47,7 +47,8 @@ check_report() { # check_report <call> <tool> <expectation json>
       | select(([$doc.findings[] | select(.id == $want.id
           and (($want.path // null) == null or .location.path == $want.path)
           and (($want.line // null) == null or .location.line == $want.line)
-          and (($want.severity // null) == null or .severity == $want.severity))] | length) == 0)
+          and (($want.severity // null) == null or .severity == $want.severity)
+          and (($want.title_prefix // null) == null or (.title | startswith($want.title_prefix))))] | length) == 0)
       | "\($name) has no finding \($want | tojson)"
     ,
     (($e.fixable_high_or_above // [])[] as $pkg

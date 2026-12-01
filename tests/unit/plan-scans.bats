@@ -275,3 +275,14 @@ reason() { osw_output_get "$out" reasons | jq -r --arg j "$1" '.[$j] // ""'; }
   plan pull_request
   assert_equal "$(reason attest-sbom)" "turned off (attest-sbom: false)"
 }
+
+@test "osv-scanner-fail-on accepts |fixed and rejects an unknown level, and its exclusions are validated" {
+  plan pull_request '.["osv-scanner"] = true | .["osv-scanner-fail-on"] = "MEDIUM|fixed"'
+  assert_success
+  plan pull_request '.["osv-scanner-fail-on"] = "SEVERE"'
+  assert_failure
+  assert_output_contains "::error title=Security: osv-scanner-fail-on::osv-scanner-fail-on must be one of CRITICAL, HIGH, MEDIUM, LOW (case-insensitive), optionally followed by |fixed, or empty for report only"
+  plan pull_request '.["osv-scanner-exclusions"] = "GHSA-462w-v97r-4m45 until next year"'
+  assert_failure
+  assert_output_contains "::error title=Security: osv-scanner-exclusions::osv-scanner-exclusions line 1: \"GHSA-462w-v97r-4m45 until next year\" is not an exclusion"
+}

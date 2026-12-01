@@ -182,7 +182,7 @@ diagram_problems() {
 
 @test "E2E_TESTS.md has an expected row for every scan and a row for every e2e job" {
   local label name
-  for label in SCA Licences SAST Secrets IaC "Workflow lint" "Container scan"; do
+  for label in SCA Licences SAST Secrets IaC "Workflow lint" "Container scan" OSV-Scanner; do
     grep -qE "^\| $label \| .+ \| .+ \|$" "$OSW_REPO_ROOT/docs/E2E_TESTS.md" || fail "E2E_TESTS.md has no expected row for $label"
   done
   while IFS= read -r name; do
@@ -248,4 +248,13 @@ diagram_problems() {
 @test "the releasing and contributing guides cover publishing, the credential, pin-docs and the bootstrap" {
   assert_text_contains "$OSW_REPO_ROOT/docs/RELEASING.md" "just publish-release v1.0.4" "an HTTPS token with the \`workflow\` scope" "just pin-docs" "just pin-versions"
   assert_text_contains "$OSW_REPO_ROOT/docs/CONTRIBUTING.md" "./scripts/install-tools.sh && .tools/bin/just check" "just export-diagrams"
+}
+
+@test "the README links the optional scanners guide, which has a section for each optional scanner" {
+  local -a headings=("## OSV-Scanner")
+  local heading
+  assert_file_contains "$OSW_REPO_ROOT/README.md" "## Optional scanners" "(docs/OPTIONAL_SCANNERS.md)"
+  for heading in "${headings[@]}"; do
+    assert_file_contains "$OSW_REPO_ROOT/docs/OPTIONAL_SCANNERS.md" "$heading"
+  done
 }

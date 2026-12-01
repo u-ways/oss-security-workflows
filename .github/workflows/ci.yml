@@ -264,6 +264,63 @@ jobs:
       workflow-lint: ${{ matrix.scan == 'workflow-lint' }}
       dependency-review: false
 
+  e2e-optional-planted:
+    name: "E2E optional planted"
+    strategy:
+      fail-fast: false
+      matrix:
+        scan: [osv-scanner]
+    uses: ./.github/workflows/security.yml
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository and read the dependency graph
+      pull-requests: write # granted because every security.yml job may ask for it
+      security-events: write # granted because every security.yml job may ask for it
+    with:
+      working-directory: tests/fixtures/${{ matrix.scan }}/planted
+      artifact-slug: e2e-${{ matrix.scan }}-planted
+      artifact-retention-days: 3
+      post-pr-comment: false
+      scan-in-merge-queue: true
+      sca: false
+      licences: false
+      sast: false
+      secrets: false
+      iac: false
+      workflow-lint: false
+      dependency-review: false
+      container-scan-fail-on: ""
+      osv-scanner: ${{ matrix.scan == 'osv-scanner' }}
+      osv-scanner-fail-on: ""
+
+  e2e-optional-clean:
+    name: "E2E optional clean"
+    strategy:
+      fail-fast: false
+      matrix:
+        scan: [osv-scanner]
+    uses: ./.github/workflows/security.yml
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository and read the dependency graph
+      pull-requests: write # granted because every security.yml job may ask for it
+      security-events: write # granted because every security.yml job may ask for it
+    with:
+      working-directory: tests/fixtures/${{ matrix.scan }}/clean
+      artifact-slug: e2e-${{ matrix.scan }}-clean
+      artifact-retention-days: 3
+      post-pr-comment: false
+      scan-in-merge-queue: true
+      sca: false
+      licences: false
+      sast: false
+      secrets: false
+      iac: false
+      workflow-lint: false
+      dependency-review: false
+      container-scan-fail-on: ""
+      osv-scanner: ${{ matrix.scan == 'osv-scanner' }}
+
   e2e-image-build:
     name: "E2E image build"
     runs-on: ubuntu-26.04
@@ -371,7 +428,7 @@ jobs:
 
   e2e-assert:
     name: "E2E assertions"
-    needs: [e2e-planted, e2e-clean, e2e-image-build, e2e-image-planted, e2e-image-clean, e2e-registry-image]
+    needs: [e2e-planted, e2e-clean, e2e-optional-planted, e2e-optional-clean, e2e-image-build, e2e-image-planted, e2e-image-clean, e2e-registry-image]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
@@ -410,7 +467,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scan: [sca, licences, sast, secrets, iac, workflow-lint, container-scan]
+        scan: [sca, licences, sast, secrets, iac, workflow-lint, container-scan, osv-scanner]
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -616,6 +673,26 @@ jobs:
           artifact-slug: gate-container-scan
           artifact-retention-days: 1
           post-pr-comment: "false"
+      - name: "Scan the lockfiles with OSV-Scanner"
+        id: osv-scanner
+        if: ${{ matrix.scan == 'osv-scanner' }}
+        uses: ./.github/actions/osv-scanner
+        with:
+          working-directory: tests/fixtures/osv-scanner/planted
+      - name: "Report osv-scanner with the default gate"
+        if: ${{ matrix.scan == 'osv-scanner' }}
+        uses: ./.github/actions/report-findings
+        with:
+          tool: osv-scanner
+          scan: osv-scanner
+          document: ${{ steps.osv-scanner.outputs.document }}
+          native-report: ${{ steps.osv-scanner.outputs.native }}
+          exclusions: ${{ steps.osv-scanner.outputs.exclusions }}
+          exclusions-sources: ${{ steps.osv-scanner.outputs.exclusions-sources }}
+          fail-on: HIGH|fixed
+          artifact-slug: gate-osv-scanner
+          artifact-retention-days: 1
+          post-pr-comment: "false"
       - name: "Enforce the default gates (expected to fail)"
         id: enforce
         continue-on-error: true
@@ -642,7 +719,7 @@ jobs:
   checks:
     name: "Checks"
     if: ${{ always() }}
-    needs: [lint, unit, rules, specs, versions, action-tests, e2e-planted, e2e-clean, e2e-image-build, e2e-image-planted, e2e-image-clean, e2e-registry-image, e2e-assert, gate-tests]
+    needs: [lint, unit, rules, specs, versions, action-tests, e2e-planted, e2e-clean, e2e-optional-planted, e2e-optional-clean, e2e-image-build, e2e-image-planted, e2e-image-clean, e2e-registry-image, e2e-assert, gate-tests]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
