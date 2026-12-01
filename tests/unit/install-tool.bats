@@ -150,3 +150,16 @@ entry() {
   assert_failure
   assert_output_contains "Could not download faketool 1.2.3 from https://github.com/example/faketool/releases/download/v1.2.3/missing-asset."
 }
+
+@test "setup-tools installs every named tool, separated by spaces or new lines, into RUNNER_TEMP/osw/bin by default" {
+  make_binary "$BATS_TEST_TMPDIR/build/faketool" 1.2.3
+  tar -czf "$STUB_CURL_DIR/faketool_1.2.3_linux_amd64.tar.gz" -C "$BATS_TEST_TMPDIR/build" faketool
+  write_versions faketool "$(entry 'faketool_{version}_linux_amd64.tar.gz')" faketool_1.2.3_linux_amd64.tar.gz
+  jq '.tools.othertool = (.tools.faketool | .binary = "faketool")' "$versions" >"$versions.new" && mv "$versions.new" "$versions"
+  osw_run OSW_VERSIONS_FILE="$versions" RUNNER_TEMP="$BATS_TEST_TMPDIR/tmp" OSW_TOOLS=$'faketool\n othertool' OSW_BIN_DIR= \
+    "$OSW_ACTIONS/setup-tools/setup-tools.sh"
+  assert_success
+  assert_output_contains "Installed faketool 1.2.3 into $BATS_TEST_TMPDIR/tmp/osw/bin" "Installed othertool 1.2.3 into $BATS_TEST_TMPDIR/tmp/osw/bin"
+  run "$BATS_TEST_TMPDIR/tmp/osw/bin/faketool"
+  assert_equal "$output" "faketool 1.2.3"
+}

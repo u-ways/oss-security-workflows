@@ -16,9 +16,4 @@ runs:
       env:
         OSW_TOOLS: ${{ inputs.tools }}
         OSW_BIN_DIR: ${{ inputs.bin-dir }}
-      # language=bash
-      run: |
-        set -euo pipefail
-        for tool in $OSW_TOOLS; do
-          "${GITHUB_ACTION_PATH}/../lib/install-tool.sh" "$tool" "${OSW_BIN_DIR:-$RUNNER_TEMP/osw/bin}"
-        done
+      run: '"${GITHUB_ACTION_PATH}/setup-tools.sh"'
