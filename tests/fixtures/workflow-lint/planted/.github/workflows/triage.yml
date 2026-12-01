@@ -1,0 +1,15 @@
+# Planted workflow-lint fixture: insecure on purpose. It never runs: GitHub only
+# runs workflows from the repository root's .github/workflows/ directory.
+name: "Triage"
+on:
+  issues:
+    types: [opened]
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: "Echo the issue title"
+        run: echo "New issue ${{ github.event.issue.title }}"
+      - name: "Read an undefined context property"
+        run: echo "${{ github.undefined_property }}"

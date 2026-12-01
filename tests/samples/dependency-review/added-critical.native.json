@@ -1,0 +1,39 @@
+[
+  {
+    "change_type": "added",
+    "manifest": ".github/workflows/spike-s4.yml",
+    "ecosystem": "actions",
+    "name": "actions/checkout",
+    "version": "3d3c42e5aac5ba805825da76410c181273ba90b1",
+    "package_url": "pkg:githubactions/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+    "license": null,
+    "source_repository_url": "https://github.com/actions/checkout",
+    "scope": "runtime",
+    "vulnerabilities": []
+  },
+  {
+    "change_type": "added",
+    "manifest": "spike/sca/requirements.txt",
+    "ecosystem": "pip",
+    "name": "pyyaml",
+    "version": "5.3",
+    "package_url": "pkg:pypi/pyyaml@5.3",
+    "license": "MIT",
+    "source_repository_url": "https://github.com/yaml/pyyaml",
+    "scope": "runtime",
+    "vulnerabilities": [
+      {
+        "severity": "critical",
+        "advisory_ghsa_id": "GHSA-8q59-q68h-6hv4",
+        "advisory_summary": "Improper Input Validation in PyYAML",
+        "advisory_url": "https://github.com/advisories/GHSA-8q59-q68h-6hv4"
+      },
+      {
+        "severity": "critical",
+        "advisory_ghsa_id": "GHSA-6757-jp84-gxfx",
+        "advisory_summary": "Improper Input Validation in PyYAML",
+        "advisory_url": "https://github.com/advisories/GHSA-6757-jp84-gxfx"
+      }
+    ]
+  }
+]

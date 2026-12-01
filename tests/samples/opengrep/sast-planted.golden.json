@@ -1,0 +1,81 @@
+{
+  "schema": "oss-security-workflows/findings/v1",
+  "tool": {
+    "name": "opengrep",
+    "version": "2.0.0"
+  },
+  "scan": "sast",
+  "slug": "",
+  "target": {
+    "kind": "repository",
+    "ref": "tests/fixtures/sast/planted"
+  },
+  "evaluated_on": "2026-12-01",
+  "findings": [
+    {
+      "id": "js-child-process-exec-dynamic",
+      "aliases": [],
+      "rule": "js-child-process-exec-dynamic",
+      "severity": "HIGH",
+      "title": "child_process.exec runs this command through a shell with a value that is not a literal string, which allows shell injection. Use execFile or spawn with an argument array.",
+      "location": {
+        "path": "tests/fixtures/sast/planted/server.js",
+        "line": 8
+      },
+      "package": null,
+      "fixable": false,
+      "url": "https://nodejs.org/api/child_process.html#child_processexeccommand-options-callback",
+      "excluded": null
+    },
+    {
+      "id": "python-subprocess-shell-true",
+      "aliases": [],
+      "rule": "python-subprocess-shell-true",
+      "severity": "HIGH",
+      "title": "subprocess runs this command through a shell with a value that is not a literal string, which allows shell injection. Pass the arguments as a list and drop shell=True.",
+      "location": {
+        "path": "tests/fixtures/sast/planted/app.py",
+        "line": 14
+      },
+      "package": null,
+      "fixable": false,
+      "url": "https://docs.python.org/3/library/subprocess.html#security-considerations",
+      "excluded": null
+    },
+    {
+      "id": "fixture-print-call",
+      "aliases": [],
+      "rule": "fixture-print-call",
+      "severity": "MEDIUM",
+      "title": "A caller-supplied fixture rule matched a print() call.",
+      "location": {
+        "path": "tests/fixtures/sast/planted/app.py",
+        "line": 22
+      },
+      "package": null,
+      "fixable": false,
+      "url": "https://github.com/u-ways/oss-security-workflows",
+      "excluded": null
+    }
+  ],
+  "counts": {
+    "critical": 0,
+    "high": 2,
+    "medium": 1,
+    "low": 0,
+    "unknown": 0,
+    "excluded": 0
+  },
+  "gate": {
+    "input": "sast-fail-on",
+    "fail_on": "HIGH",
+    "breached": true,
+    "blocking": 2,
+    "default": {
+      "fail_on": "HIGH",
+      "breached": true,
+      "blocking": 2
+    }
+  },
+  "notes": []
+}

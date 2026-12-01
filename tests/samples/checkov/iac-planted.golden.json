@@ -1,0 +1,411 @@
+{
+  "schema": "oss-security-workflows/findings/v1",
+  "tool": {
+    "name": "checkov",
+    "version": "3.4.5"
+  },
+  "scan": "iac",
+  "slug": "",
+  "target": {
+    "kind": "repository",
+    "ref": "tests/fixtures/iac/planted"
+  },
+  "evaluated_on": "2026-12-01",
+  "findings": [
+    {
+      "id": "CKV_K8S_16",
+      "aliases": [],
+      "rule": "CKV_K8S_16",
+      "severity": "CRITICAL",
+      "title": "Container should not be privileged (Deployment.fixtures.planted)",
+      "location": {
+        "path": "tests/fixtures/iac/planted/deployment.yaml",
+        "line": 2
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    },
+    {
+      "id": "CKV_AWS_24",
+      "aliases": [],
+      "rule": "CKV_AWS_24",
+      "severity": "HIGH",
+      "title": "Ensure no security groups allow ingress from 0.0.0.0:0 to port 22 (aws_security_group.ssh)",
+      "location": {
+        "path": "tests/fixtures/iac/planted/main.tf",
+        "line": 2
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    },
+    {
+      "id": "CKV_DOCKER_8",
+      "aliases": [],
+      "rule": "CKV_DOCKER_8",
+      "severity": "HIGH",
+      "title": "Ensure the last USER is not root (/Dockerfile.USER)",
+      "location": {
+        "path": "tests/fixtures/iac/planted/Dockerfile",
+        "line": 4
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    },
+    {
+      "id": "CKV_K8S_19",
+      "aliases": [],
+      "rule": "CKV_K8S_19",
+      "severity": "HIGH",
+      "title": "Containers should not share the host network namespace (Deployment.fixtures.planted)",
+      "location": {
+        "path": "tests/fixtures/iac/planted/deployment.yaml",
+        "line": 2
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    },
+    {
+      "id": "CKV_K8S_20",
+      "aliases": [],
+      "rule": "CKV_K8S_20",
+      "severity": "HIGH",
+      "title": "Containers should not run with allowPrivilegeEscalation (Deployment.fixtures.planted)",
+      "location": {
+        "path": "tests/fixtures/iac/planted/deployment.yaml",
+        "line": 2
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    },
+    {
+      "id": "CKV_K8S_23",
+      "aliases": [],
+      "rule": "CKV_K8S_23",
+      "severity": "HIGH",
+      "title": "Minimize the admission of root containers (Deployment.fixtures.planted)",
+      "location": {
+        "path": "tests/fixtures/iac/planted/deployment.yaml",
+        "line": 2
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    },
+    {
+      "id": "CKV2_AWS_5",
+      "aliases": [],
+      "rule": "CKV2_AWS_5",
+      "severity": "MEDIUM",
+      "title": "Ensure that Security Groups are attached to another resource (aws_security_group.ssh)",
+      "location": {
+        "path": "tests/fixtures/iac/planted/main.tf",
+        "line": 2
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    },
+    {
+      "id": "CKV2_K8S_6",
+      "aliases": [],
+      "rule": "CKV2_K8S_6",
+      "severity": "MEDIUM",
+      "title": "Minimize the admission of pods which lack an associated NetworkPolicy (Pod.fixtures.planted.app-planted)",
+      "location": {
+        "path": "tests/fixtures/iac/planted/deployment.yaml",
+        "line": 2
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    },
+    {
+      "id": "CKV_DOCKER_2",
+      "aliases": [],
+      "rule": "CKV_DOCKER_2",
+      "severity": "MEDIUM",
+      "title": "Ensure that HEALTHCHECK instructions have been added to container images (/Dockerfile.)",
+      "location": {
+        "path": "tests/fixtures/iac/planted/Dockerfile",
+        "line": 1
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    },
+    {
+      "id": "CKV_DOCKER_7",
+      "aliases": [],
+      "rule": "CKV_DOCKER_7",
+      "severity": "MEDIUM",
+      "title": "Ensure the base image uses a non latest version tag (/Dockerfile.FROM)",
+      "location": {
+        "path": "tests/fixtures/iac/planted/Dockerfile",
+        "line": 2
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    },
+    {
+      "id": "CKV_K8S_10",
+      "aliases": [],
+      "rule": "CKV_K8S_10",
+      "severity": "MEDIUM",
+      "title": "CPU requests should be set (Deployment.fixtures.planted)",
+      "location": {
+        "path": "tests/fixtures/iac/planted/deployment.yaml",
+        "line": 2
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    },
+    {
+      "id": "CKV_K8S_11",
+      "aliases": [],
+      "rule": "CKV_K8S_11",
+      "severity": "MEDIUM",
+      "title": "CPU limits should be set (Deployment.fixtures.planted)",
+      "location": {
+        "path": "tests/fixtures/iac/planted/deployment.yaml",
+        "line": 2
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    },
+    {
+      "id": "CKV_K8S_12",
+      "aliases": [],
+      "rule": "CKV_K8S_12",
+      "severity": "MEDIUM",
+      "title": "Memory requests should be set (Deployment.fixtures.planted)",
+      "location": {
+        "path": "tests/fixtures/iac/planted/deployment.yaml",
+        "line": 2
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    },
+    {
+      "id": "CKV_K8S_13",
+      "aliases": [],
+      "rule": "CKV_K8S_13",
+      "severity": "MEDIUM",
+      "title": "Memory limits should be set (Deployment.fixtures.planted)",
+      "location": {
+        "path": "tests/fixtures/iac/planted/deployment.yaml",
+        "line": 2
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    },
+    {
+      "id": "CKV_K8S_14",
+      "aliases": [],
+      "rule": "CKV_K8S_14",
+      "severity": "MEDIUM",
+      "title": "Image Tag should be fixed - not latest or blank (Deployment.fixtures.planted)",
+      "location": {
+        "path": "tests/fixtures/iac/planted/deployment.yaml",
+        "line": 2
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    },
+    {
+      "id": "CKV_K8S_22",
+      "aliases": [],
+      "rule": "CKV_K8S_22",
+      "severity": "MEDIUM",
+      "title": "Use read-only filesystem for containers where possible (Deployment.fixtures.planted)",
+      "location": {
+        "path": "tests/fixtures/iac/planted/deployment.yaml",
+        "line": 2
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    },
+    {
+      "id": "CKV_K8S_28",
+      "aliases": [],
+      "rule": "CKV_K8S_28",
+      "severity": "MEDIUM",
+      "title": "Minimize the admission of containers with the NET_RAW capability (Deployment.fixtures.planted)",
+      "location": {
+        "path": "tests/fixtures/iac/planted/deployment.yaml",
+        "line": 2
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    },
+    {
+      "id": "CKV_K8S_29",
+      "aliases": [],
+      "rule": "CKV_K8S_29",
+      "severity": "MEDIUM",
+      "title": "Apply security context to your pods and containers (Deployment.fixtures.planted)",
+      "location": {
+        "path": "tests/fixtures/iac/planted/deployment.yaml",
+        "line": 2
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    },
+    {
+      "id": "CKV_K8S_31",
+      "aliases": [],
+      "rule": "CKV_K8S_31",
+      "severity": "MEDIUM",
+      "title": "Ensure that the seccomp profile is set to docker/default or runtime/default (Deployment.fixtures.planted)",
+      "location": {
+        "path": "tests/fixtures/iac/planted/deployment.yaml",
+        "line": 2
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    },
+    {
+      "id": "CKV_K8S_37",
+      "aliases": [],
+      "rule": "CKV_K8S_37",
+      "severity": "MEDIUM",
+      "title": "Minimize the admission of containers with capabilities assigned (Deployment.fixtures.planted)",
+      "location": {
+        "path": "tests/fixtures/iac/planted/deployment.yaml",
+        "line": 2
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    },
+    {
+      "id": "CKV_K8S_38",
+      "aliases": [],
+      "rule": "CKV_K8S_38",
+      "severity": "MEDIUM",
+      "title": "Ensure that Service Account Tokens are only mounted where necessary (Deployment.fixtures.planted)",
+      "location": {
+        "path": "tests/fixtures/iac/planted/deployment.yaml",
+        "line": 2
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    },
+    {
+      "id": "CKV_K8S_40",
+      "aliases": [],
+      "rule": "CKV_K8S_40",
+      "severity": "MEDIUM",
+      "title": "Containers should run as a high UID to avoid host conflict (Deployment.fixtures.planted)",
+      "location": {
+        "path": "tests/fixtures/iac/planted/deployment.yaml",
+        "line": 2
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    },
+    {
+      "id": "CKV_K8S_43",
+      "aliases": [],
+      "rule": "CKV_K8S_43",
+      "severity": "MEDIUM",
+      "title": "Image should use digest (Deployment.fixtures.planted)",
+      "location": {
+        "path": "tests/fixtures/iac/planted/deployment.yaml",
+        "line": 2
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    },
+    {
+      "id": "CKV_K8S_8",
+      "aliases": [],
+      "rule": "CKV_K8S_8",
+      "severity": "MEDIUM",
+      "title": "Liveness Probe Should be Configured (Deployment.fixtures.planted)",
+      "location": {
+        "path": "tests/fixtures/iac/planted/deployment.yaml",
+        "line": 2
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    },
+    {
+      "id": "CKV_K8S_9",
+      "aliases": [],
+      "rule": "CKV_K8S_9",
+      "severity": "MEDIUM",
+      "title": "Readiness Probe Should be Configured (Deployment.fixtures.planted)",
+      "location": {
+        "path": "tests/fixtures/iac/planted/deployment.yaml",
+        "line": 2
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    }
+  ],
+  "counts": {
+    "critical": 1,
+    "high": 5,
+    "medium": 19,
+    "low": 0,
+    "unknown": 0,
+    "excluded": 0
+  },
+  "gate": {
+    "input": "iac-fail-on",
+    "fail_on": "HIGH",
+    "breached": true,
+    "blocking": 6,
+    "default": {
+      "fail_on": "HIGH",
+      "breached": true,
+      "blocking": 6
+    }
+  },
+  "notes": []
+}

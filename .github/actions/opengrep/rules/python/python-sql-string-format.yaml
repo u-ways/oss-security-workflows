@@ -1,0 +1,25 @@
+rules:
+  - id: python-sql-string-format
+    message: >-
+      This SQL statement is built with string formatting or concatenation, which allows SQL injection.
+      Pass the values as query parameters instead.
+    languages: [python]
+    severity: ERROR
+    metadata:
+      license: MIT
+      source: https://github.com/u-ways/oss-security-workflows
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      security-severity: "8.0"
+      category: security
+      references:
+        - https://peps.python.org/pep-0249/#paramstyle
+    patterns:
+      - pattern-either:
+          - pattern: $CUR.$EXEC(f"...", ...)
+          - pattern: $CUR.$EXEC("..." % $ARGS, ...)
+          - pattern: $CUR.$EXEC("...".format(...), ...)
+          - pattern: $CUR.$EXEC("..." + $X, ...)
+      - metavariable-regex:
+          metavariable: $EXEC
+          regex: ^(execute|executemany|executescript|raw)$

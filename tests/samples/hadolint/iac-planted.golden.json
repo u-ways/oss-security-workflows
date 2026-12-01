@@ -1,0 +1,81 @@
+{
+  "schema": "oss-security-workflows/findings/v1",
+  "tool": {
+    "name": "hadolint",
+    "version": "2.15.1"
+  },
+  "scan": "iac",
+  "slug": "",
+  "target": {
+    "kind": "repository",
+    "ref": "."
+  },
+  "evaluated_on": "2026-12-01",
+  "findings": [
+    {
+      "id": "DL3002",
+      "aliases": [],
+      "rule": "DL3002",
+      "severity": "HIGH",
+      "title": "Last USER should not be root",
+      "location": {
+        "path": "tests/fixtures/iac/planted/Dockerfile",
+        "line": 4
+      },
+      "package": null,
+      "fixable": false,
+      "url": "https://github.com/hadolint/hadolint/wiki/DL3002",
+      "excluded": null
+    },
+    {
+      "id": "DL3007",
+      "aliases": [],
+      "rule": "DL3007",
+      "severity": "MEDIUM",
+      "title": "Using latest is prone to errors if the image will ever update. Pin the version explicitly to a release tag",
+      "location": {
+        "path": "tests/fixtures/iac/planted/Dockerfile",
+        "line": 2
+      },
+      "package": null,
+      "fixable": false,
+      "url": "https://github.com/hadolint/hadolint/wiki/DL3007",
+      "excluded": null
+    },
+    {
+      "id": "DL3066",
+      "aliases": [],
+      "rule": "DL3066",
+      "severity": "LOW",
+      "title": "Non-numeric user-id may not be resolvable by host system",
+      "location": {
+        "path": "tests/fixtures/iac/planted/Dockerfile",
+        "line": 4
+      },
+      "package": null,
+      "fixable": false,
+      "url": "https://github.com/hadolint/hadolint/wiki/DL3066",
+      "excluded": null
+    }
+  ],
+  "counts": {
+    "critical": 0,
+    "high": 1,
+    "medium": 1,
+    "low": 1,
+    "unknown": 0,
+    "excluded": 0
+  },
+  "gate": {
+    "input": "iac-fail-on",
+    "fail_on": "HIGH",
+    "breached": true,
+    "blocking": 1,
+    "default": {
+      "fail_on": "HIGH",
+      "breached": true,
+      "blocking": 1
+    }
+  },
+  "notes": []
+}

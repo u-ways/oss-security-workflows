@@ -1,0 +1,26 @@
+[
+  {
+    "code": "DL3007",
+    "column": 1,
+    "file": "tests/fixtures/iac/planted/Dockerfile",
+    "level": "warning",
+    "line": 2,
+    "message": "Using latest is prone to errors if the image will ever update. Pin the version explicitly to a release tag"
+  },
+  {
+    "code": "DL3002",
+    "column": 1,
+    "file": "tests/fixtures/iac/planted/Dockerfile",
+    "level": "warning",
+    "line": 4,
+    "message": "Last USER should not be root"
+  },
+  {
+    "code": "DL3066",
+    "column": 1,
+    "file": "tests/fixtures/iac/planted/Dockerfile",
+    "level": "info",
+    "line": 4,
+    "message": "Non-numeric user-id may not be resolvable by host system"
+  }
+]

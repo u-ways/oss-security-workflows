@@ -1,0 +1,163 @@
+{
+  "description": "Every pinned tool and image. Edit versions here only, then run `just pin-versions`.",
+  "tools": {
+    "syft": {
+      "role": "scanner",
+      "repository": "anchore/syft",
+      "version": "1.57.2",
+      "asset": "syft_{version}_linux_amd64.tar.gz",
+      "sha256": "ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b",
+      "binary": "syft",
+      "version-command": ["syft", "version"]
+    },
+    "grype": {
+      "role": "scanner",
+      "repository": "anchore/grype",
+      "version": "0.122.1",
+      "asset": "grype_{version}_linux_amd64.tar.gz",
+      "sha256": "f1ba7e2917ee1395618de20a98da0aa7c0fb1788927797651047c50502a37538",
+      "binary": "grype",
+      "version-command": ["grype", "version"]
+    },
+    "grant": {
+      "role": "scanner",
+      "repository": "anchore/grant",
+      "version": "0.8.0",
+      "asset": "grant_{version}_linux_amd64.tar.gz",
+      "sha256": "d0e545dd4ce42566c1a0fc97c355777a4ad0375f67508359ade40d1d80a11074",
+      "binary": "grant",
+      "version-command": ["grant", "version"]
+    },
+    "opengrep": {
+      "role": "scanner",
+      "repository": "opengrep/opengrep",
+      "version": "2.0.0",
+      "asset": "opengrep_linux_x86",
+      "sha256": "37e93f4da5fd04a18c5c1febbdd12f7e98dfccd4d0c9cf2593bcb25eeb462da0",
+      "binary": "opengrep",
+      "version-command": ["opengrep", "--version"]
+    },
+    "gitleaks": {
+      "role": "scanner",
+      "repository": "gitleaks/gitleaks",
+      "version": "8.30.1",
+      "asset": "gitleaks_{version}_linux_x64.tar.gz",
+      "sha256": "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
+      "binary": "gitleaks",
+      "version-command": ["gitleaks", "version"]
+    },
+    "hadolint": {
+      "role": "scanner",
+      "repository": "hadolint/hadolint",
+      "version": "2.15.1",
+      "asset": "hadolint-linux-x86_64",
+      "sha256": "c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507",
+      "binary": "hadolint",
+      "version-command": ["hadolint", "--version"]
+    },
+    "zizmor": {
+      "role": "scanner",
+      "repository": "zizmorcore/zizmor",
+      "version": "1.33.1",
+      "asset": "zizmor-x86_64-unknown-linux-gnu.tar.gz",
+      "sha256": "3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43",
+      "binary": "zizmor",
+      "version-command": ["zizmor", "--version"]
+    },
+    "actionlint": {
+      "role": "scanner",
+      "repository": "rhysd/actionlint",
+      "version": "1.7.12",
+      "asset": "actionlint_{version}_linux_amd64.tar.gz",
+      "sha256": "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8",
+      "binary": "actionlint",
+      "version-command": ["actionlint", "--version"]
+    },
+    "scorecard": {
+      "role": "scanner",
+      "repository": "ossf/scorecard",
+      "version": "5.7.0",
+      "asset": "scorecard_{version}_linux_amd64.tar.gz",
+      "sha256": "3b08ec0a8681806c3e744ec9210742a502c7d66f06f25523b70f7128738235d3",
+      "binary": "scorecard",
+      "version-command": ["scorecard", "version"]
+    },
+    "checkov": {
+      "role": "scanner",
+      "repository": "bridgecrewio/checkov",
+      "version": "3.4.5",
+      "tag": "{version}",
+      "asset": "checkov_linux_X86_64.zip",
+      "archive-path": "dist/checkov",
+      "sha256": "8b088b4b7c0ffffa47c5c463978057187c457b62ccdcc2137697d5b3be3de79e",
+      "binary": "checkov",
+      "version-command": ["checkov", "--version"]
+    },
+    "just": {
+      "role": "dev",
+      "repository": "casey/just",
+      "version": "1.59.0",
+      "tag": "{version}",
+      "asset": "just-{version}-x86_64-unknown-linux-musl.tar.gz",
+      "sha256": "409044617b6f06517c1035e55ca38c8c856ff8b650e41bc2aa1ef82d5903a23e",
+      "binary": "just",
+      "version-command": ["just", "--version"]
+    },
+    "bats": {
+      "role": "dev",
+      "repository": "bats-core/bats-core",
+      "version": "1.14.0",
+      "url": "https://github.com/bats-core/bats-core/archive/refs/tags/v{version}.tar.gz",
+      "sha256": "bb537b70b15b732f6d8827dd6578e3d8ce166636ce1f18ea9a074184fcce9177",
+      "install": "bats-core",
+      "archive-path": "bats-core-{version}",
+      "binary": "bats",
+      "version-command": ["bats", "--version"]
+    },
+    "shellcheck": {
+      "role": "dev",
+      "repository": "koalaman/shellcheck",
+      "version": "0.11.0",
+      "asset": "shellcheck-v{version}.linux.x86_64.tar.xz",
+      "archive-path": "shellcheck-v{version}/shellcheck",
+      "sha256": "8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198",
+      "binary": "shellcheck",
+      "version-command": ["shellcheck", "--version"]
+    },
+    "shfmt": {
+      "role": "dev",
+      "repository": "mvdan/sh",
+      "version": "3.14.1",
+      "asset": "shfmt_v{version}_linux_amd64",
+      "sha256": "76e77641faa025814b77f153b29796b8e6fa2fca03e0c76a691608b86c7ea7bf",
+      "binary": "shfmt",
+      "version-command": ["shfmt", "--version"]
+    },
+    "yq": {
+      "role": "dev",
+      "repository": "mikefarah/yq",
+      "version": "4.54.3",
+      "asset": "yq_linux_amd64",
+      "sha256": "129534601871538efe0ba4c5e62a34fb1d5f469bcb975c4fddeb467d82974973",
+      "binary": "yq",
+      "version-command": ["yq", "--version"]
+    },
+    "openspec": {
+      "role": "dev",
+      "repository": "Fission-AI/OpenSpec",
+      "version": "2.1.1",
+      "asset": "openspec-linux-x64.tar.gz",
+      "sha256": "22f0c7c96cc14138becb42aa98e589050c94cda793cbefd7e7ac2d7dee78b6d5",
+      "binary": "openspec",
+      "version-command": ["openspec", "--version"]
+    }
+  },
+  "images": {
+    "e2e-registry-image": {
+      "role": "test",
+      "image": "registry.k8s.io/pause",
+      "version": "3.10",
+      "digest": "sha256:ee6521f290b2168b6e0935a181d4cff9be1ac3f505666ef0e3c98fae8199917a"
+    }
+  }
+}

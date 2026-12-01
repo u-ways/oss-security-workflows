@@ -1,0 +1,81 @@
+{
+  "schema": "oss-security-workflows/findings/v1",
+  "tool": {
+    "name": "grant",
+    "version": "0.8.0"
+  },
+  "scan": "licences",
+  "slug": "",
+  "target": {
+    "kind": "repository",
+    "ref": "tests/fixtures/licences/planted"
+  },
+  "evaluated_on": "2026-12-01",
+  "findings": [
+    {
+      "id": "@osw-fixtures/gpl-component",
+      "aliases": [
+        "pkg:npm/%40osw-fixtures/gpl-component",
+        "pkg:npm/%40osw-fixtures/gpl-component@1.0.0"
+      ],
+      "rule": "denied-licence",
+      "severity": "HIGH",
+      "title": "Denied licence: GPL-3.0-only",
+      "location": {
+        "path": "tests/fixtures/licences/planted/package-lock.json",
+        "line": null
+      },
+      "package": {
+        "name": "@osw-fixtures/gpl-component",
+        "version": "1.0.0",
+        "type": "npm",
+        "purl": "pkg:npm/%40osw-fixtures/gpl-component@1.0.0",
+        "fixed_in": []
+      },
+      "fixable": false,
+      "url": "https://spdx.org/licenses/GPL-3.0-only.html",
+      "excluded": null
+    },
+    {
+      "id": "osw-fixture-licences-planted",
+      "aliases": [],
+      "rule": "no-licence",
+      "severity": "LOW",
+      "title": "No licence detected",
+      "location": {
+        "path": "tests/fixtures/licences/planted/package-lock.json",
+        "line": null
+      },
+      "package": {
+        "name": "osw-fixture-licences-planted",
+        "version": "1.0.0",
+        "type": "npm",
+        "purl": null,
+        "fixed_in": []
+      },
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    }
+  ],
+  "counts": {
+    "critical": 0,
+    "high": 1,
+    "medium": 0,
+    "low": 1,
+    "unknown": 0,
+    "excluded": 0
+  },
+  "gate": {
+    "input": "licences-fail-on",
+    "fail_on": "HIGH",
+    "breached": true,
+    "blocking": 1,
+    "default": {
+      "fail_on": "HIGH",
+      "breached": true,
+      "blocking": 1
+    }
+  },
+  "notes": []
+}

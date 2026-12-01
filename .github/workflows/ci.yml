@@ -1,0 +1,662 @@
+name: "CI"
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  # Only superseded pull request runs are cancelled; main and the merge queue run to the end.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lint:
+    name: "Lint"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read # check out the repository
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Install pinned tools"
+        uses: ./.github/actions/setup-tools
+        with:
+          tools: just shellcheck shfmt actionlint zizmor
+      - name: "Lint shell scripts"
+        run: just lint-shell
+      - name: "Lint workflows and actions"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: just lint-workflows
+
+  unit:
+    name: "Unit tests"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read # check out the repository
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Install pinned tools"
+        uses: ./.github/actions/setup-tools
+        with:
+          tools: just bats yq grant opengrep gitleaks
+      - name: "Run the unit tests"
+        run: just test-unit
+
+  rules:
+    name: "SAST rule tests"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read # check out the repository
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Install pinned tools"
+        uses: ./.github/actions/setup-tools
+        with:
+          tools: just opengrep
+      - name: "Test the default Opengrep rules"
+        run: just test-rules
+
+  specs:
+    name: "Specs"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read # check out the repository
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Install pinned tools"
+        uses: ./.github/actions/setup-tools
+        with:
+          tools: just openspec
+      - name: "Validate the OpenSpec specs and changes"
+        run: just validate-specs
+
+  versions:
+    name: "Versions"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read # check out the repository and read public release metadata
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Install pinned tools"
+        uses: ./.github/actions/setup-tools
+        with:
+          tools: just
+      - name: "Check versions.json offline"
+        run: just check-versions
+      - name: "Verify every pin against its upstream release"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: just verify-versions
+
+  action-tests:
+    name: "Action tests"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Install pinned tools"
+        uses: ./.github/actions/setup-tools
+        with:
+          tools: just
+      - name: "Report a stored document with a High finding and fail-on HIGH"
+        uses: ./.github/actions/report-findings
+        with:
+          tool: grype
+          scan: sca
+          document: tests/samples/report-findings/grype.pre.json
+          fail-on: HIGH
+          artifact-slug: action-tests
+          artifact-retention-days: 1
+          post-pr-comment: "false"
+      - name: "Enforce the gates (expected to fail)"
+        id: gate-breach
+        continue-on-error: true
+        uses: ./.github/actions/enforce-gates
+      - name: "Assert the gate breach failed the enforce step"
+        env:
+          OUTCOME: ${{ steps.gate-breach.outcome }}
+        run: just assert-outcome "$OUTCOME" failure
+      - name: "Report a tool once"
+        uses: ./.github/actions/report-findings
+        with:
+          tool: gitleaks
+          scan: secrets
+          document: tests/samples/report-findings/grype.pre.json
+          artifact-slug: action-tests
+          artifact-retention-days: 1
+          post-pr-comment: "false"
+      - name: "Report the same tool and slug again (expected to fail)"
+        id: duplicate-name
+        continue-on-error: true
+        uses: ./.github/actions/report-findings
+        with:
+          tool: gitleaks
+          scan: secrets
+          document: tests/samples/report-findings/grype.pre.json
+          artifact-slug: action-tests
+          artifact-retention-days: 1
+          post-pr-comment: "false"
+      - name: "Assert the duplicate name failed before uploading"
+        env:
+          OUTCOME: ${{ steps.duplicate-name.outcome }}
+        run: just assert-outcome "$OUTCOME" failure
+      - name: "Install grype from a tampered versions file (expected to fail)"
+        id: digest-mismatch
+        continue-on-error: true
+        uses: ./.github/actions/setup-tools
+        env:
+          OSW_VERSIONS_FILE: tests/samples/setup-tools/versions-tampered.json
+        with:
+          tools: grype
+      - name: "Assert the digest mismatch failed the install"
+        env:
+          OUTCOME: ${{ steps.digest-mismatch.outcome }}
+        run: just assert-outcome "$OUTCOME" failure
+      - name: "Resolve an image without a tag or digest (expected to fail)"
+        id: invalid-image
+        continue-on-error: true
+        uses: ./.github/actions/resolve-image
+        with:
+          image: ghcr.io/acme/api
+      - name: "Assert the invalid reference failed"
+        env:
+          OUTCOME: ${{ steps.invalid-image.outcome }}
+        run: just assert-outcome "$OUTCOME" failure
+
+  e2e-planted:
+    name: "E2E planted"
+    strategy:
+      fail-fast: false
+      matrix:
+        scan: [sca, licences, sast, secrets, iac]
+        include:
+          - scan: workflow-lint
+            workflow-lint-root: tests/fixtures/workflow-lint/planted
+    uses: ./.github/workflows/security.yml
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository and read the dependency graph
+      pull-requests: write # granted because every security.yml job may ask for it
+      security-events: write # granted because every security.yml job may ask for it
+    with:
+      working-directory: tests/fixtures/${{ matrix.scan }}/planted
+      sast-rules: ${{ matrix.scan == 'sast' && 'tests/fixtures/sast/rules' || '' }}
+      workflow-lint-root: ${{ matrix.workflow-lint-root || '.' }}
+      artifact-slug: e2e-${{ matrix.scan }}-planted
+      artifact-retention-days: 3
+      post-pr-comment: false
+      scan-in-merge-queue: true
+      sca: ${{ matrix.scan == 'sca' }}
+      licences: ${{ matrix.scan == 'licences' }}
+      sast: ${{ matrix.scan == 'sast' }}
+      secrets: ${{ matrix.scan == 'secrets' }}
+      iac: ${{ matrix.scan == 'iac' }}
+      workflow-lint: ${{ matrix.scan == 'workflow-lint' }}
+      dependency-review: false
+      sca-fail-on: ""
+      licences-fail-on: ""
+      sast-fail-on: ""
+      secrets-fail-on: ""
+      iac-fail-on: ""
+      workflow-lint-fail-on: ""
+
+  e2e-clean:
+    name: "E2E clean"
+    strategy:
+      fail-fast: false
+      matrix:
+        scan: [sca, licences, sast, secrets, iac]
+        include:
+          - scan: workflow-lint
+            workflow-lint-root: tests/fixtures/workflow-lint/clean
+    uses: ./.github/workflows/security.yml
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository and read the dependency graph
+      pull-requests: write # granted because every security.yml job may ask for it
+      security-events: write # granted because every security.yml job may ask for it
+    with:
+      working-directory: tests/fixtures/${{ matrix.scan }}/clean
+      workflow-lint-root: ${{ matrix.workflow-lint-root || '.' }}
+      artifact-slug: e2e-${{ matrix.scan }}-clean
+      artifact-retention-days: 3
+      post-pr-comment: false
+      scan-in-merge-queue: true
+      sca: ${{ matrix.scan == 'sca' }}
+      licences: ${{ matrix.scan == 'licences' }}
+      sast: ${{ matrix.scan == 'sast' }}
+      secrets: ${{ matrix.scan == 'secrets' }}
+      iac: ${{ matrix.scan == 'iac' }}
+      workflow-lint: ${{ matrix.scan == 'workflow-lint' }}
+      dependency-review: false
+
+  e2e-image-build:
+    name: "E2E image build"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read # check out the repository
+    outputs:
+      planted-id: ${{ steps.build.outputs.planted-id }}
+      clean-id: ${{ steps.build.outputs.clean-id }}
+      registry-image: ${{ steps.build.outputs.registry-image }}
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Install pinned tools"
+        uses: ./.github/actions/setup-tools
+        with:
+          tools: just
+      - name: "Build and save the container fixtures"
+        id: build
+        run: just build-e2e-images
+      - name: "Upload the planted image tar"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ steps.build.outputs.planted-tar }}
+          archive: false
+          retention-days: 3
+      - name: "Upload the clean image tar"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ steps.build.outputs.clean-tar }}
+          archive: false
+          retention-days: 3
+
+  e2e-image-planted:
+    name: "E2E image planted"
+    needs: e2e-image-build
+    uses: ./.github/workflows/security.yml
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository and read the dependency graph
+      pull-requests: write # granted because every security.yml job may ask for it
+      security-events: write # granted because every security.yml job may ask for it
+    with:
+      image-artifact: e2e-image-planted.tar
+      artifact-slug: e2e-image-planted
+      artifact-retention-days: 3
+      post-pr-comment: false
+      scan-in-merge-queue: true
+      sca: false
+      licences: false
+      sast: false
+      secrets: false
+      iac: false
+      workflow-lint: false
+      dependency-review: false
+      container-scan-fail-on: ""
+
+  e2e-image-clean:
+    name: "E2E image clean"
+    needs: e2e-image-build
+    uses: ./.github/workflows/security.yml
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository and read the dependency graph
+      pull-requests: write # granted because every security.yml job may ask for it
+      security-events: write # granted because every security.yml job may ask for it
+    with:
+      image-artifact: e2e-image-clean.tar
+      artifact-slug: e2e-image-clean
+      artifact-retention-days: 3
+      post-pr-comment: false
+      scan-in-merge-queue: true
+      sca: false
+      licences: false
+      sast: false
+      secrets: false
+      iac: false
+      workflow-lint: false
+      dependency-review: false
+
+  e2e-registry-image:
+    name: "E2E registry image"
+    needs: e2e-image-build
+    uses: ./.github/workflows/security.yml
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository and read the dependency graph
+      pull-requests: write # granted because every security.yml job may ask for it
+      security-events: write # granted because every security.yml job may ask for it
+    with:
+      image: ${{ needs.e2e-image-build.outputs.registry-image }}
+      artifact-slug: e2e-registry-image
+      artifact-retention-days: 3
+      post-pr-comment: false
+      scan-in-merge-queue: true
+      sca: false
+      licences: false
+      sast: false
+      secrets: false
+      iac: false
+      workflow-lint: false
+      dependency-review: false
+
+  e2e-assert:
+    name: "E2E assertions"
+    needs: [e2e-planted, e2e-clean, e2e-image-build, e2e-image-planted, e2e-image-clean, e2e-registry-image]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      actions: read # download this run's artifacts
+      contents: read # check out the repository
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Install pinned tools"
+        uses: ./.github/actions/setup-tools
+        with:
+          tools: just
+      - name: "Download the e2e reports and SBOMs"
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "*.e2e-*"
+          merge-multiple: true
+          path: .render/e2e
+      - name: "Download the e2e image tars"
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "e2e-image-*.tar"
+          merge-multiple: true
+          path: .render/e2e
+      - name: "Check the reports against the expectations"
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: just assert-e2e .render/e2e "$NEEDS"
+
+  gate-tests:
+    name: "Gate tests"
+    needs: e2e-image-build
+    strategy:
+      fail-fast: false
+      matrix:
+        scan: [sca, licences, sast, secrets, iac, workflow-lint, container-scan]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Install pinned tools"
+        uses: ./.github/actions/setup-tools
+        with:
+          tools: just
+      - name: "Build the SBOM"
+        id: syft
+        if: ${{ matrix.scan == 'sca' || matrix.scan == 'licences' }}
+        uses: ./.github/actions/syft
+        with:
+          working-directory: tests/fixtures/${{ matrix.scan }}/planted
+          licences: ${{ matrix.scan == 'licences' }}
+          artifact-slug: gate-${{ matrix.scan }}
+          artifact-retention-days: 1
+      - name: "Scan the dependencies"
+        id: grype
+        if: ${{ matrix.scan == 'sca' }}
+        uses: ./.github/actions/grype
+        with:
+          sbom: ${{ steps.syft.outputs.sbom }}
+          working-directory: tests/fixtures/sca/planted
+      - name: "Report grype with the default gate"
+        if: ${{ matrix.scan == 'sca' }}
+        uses: ./.github/actions/report-findings
+        with:
+          tool: grype
+          scan: sca
+          document: ${{ steps.grype.outputs.document }}
+          fail-on: HIGH|fixed
+          artifact-slug: gate-sca
+          artifact-retention-days: 1
+          post-pr-comment: "false"
+      - name: "Check the licences"
+        id: grant
+        if: ${{ matrix.scan == 'licences' }}
+        uses: ./.github/actions/grant
+        with:
+          sbom: ${{ steps.syft.outputs.sbom }}
+          packages: ${{ steps.syft.outputs.packages-file }}
+          working-directory: tests/fixtures/licences/planted
+      - name: "Report grant with the default gate"
+        if: ${{ matrix.scan == 'licences' }}
+        uses: ./.github/actions/report-findings
+        with:
+          tool: grant
+          scan: licences
+          document: ${{ steps.grant.outputs.document }}
+          sarif: none
+          fail-on: HIGH
+          artifact-slug: gate-licences
+          artifact-retention-days: 1
+          post-pr-comment: "false"
+      - name: "Scan the code"
+        id: opengrep
+        if: ${{ matrix.scan == 'sast' }}
+        uses: ./.github/actions/opengrep
+        with:
+          working-directory: tests/fixtures/sast/planted
+      - name: "Report opengrep with the default gate"
+        if: ${{ matrix.scan == 'sast' }}
+        uses: ./.github/actions/report-findings
+        with:
+          tool: opengrep
+          scan: sast
+          document: ${{ steps.opengrep.outputs.document }}
+          native-sarif: ${{ steps.opengrep.outputs.sarif }}
+          sarif: native
+          fail-on: HIGH
+          artifact-slug: gate-sast
+          artifact-retention-days: 1
+          post-pr-comment: "false"
+      - name: "Scan for secrets"
+        id: gitleaks
+        if: ${{ matrix.scan == 'secrets' }}
+        uses: ./.github/actions/gitleaks
+        with:
+          working-directory: tests/fixtures/secrets/planted
+          history: none
+      - name: "Report gitleaks with the default gate"
+        if: ${{ matrix.scan == 'secrets' }}
+        uses: ./.github/actions/report-findings
+        with:
+          tool: gitleaks
+          scan: secrets
+          document: ${{ steps.gitleaks.outputs.document }}
+          fail-on: HIGH
+          artifact-slug: gate-secrets
+          artifact-retention-days: 1
+          post-pr-comment: "false"
+      - name: "Scan the infrastructure code"
+        id: checkov
+        if: ${{ matrix.scan == 'iac' }}
+        uses: ./.github/actions/checkov
+        with:
+          working-directory: tests/fixtures/iac/planted
+      - name: "Report checkov with the default gate"
+        if: ${{ matrix.scan == 'iac' }}
+        uses: ./.github/actions/report-findings
+        with:
+          tool: checkov
+          scan: iac
+          document: ${{ steps.checkov.outputs.document }}
+          native-sarif: ${{ steps.checkov.outputs.sarif }}
+          sarif: native
+          fail-on: HIGH
+          artifact-slug: gate-iac
+          artifact-retention-days: 1
+          post-pr-comment: "false"
+      - name: "Lint the Dockerfiles"
+        id: hadolint
+        if: ${{ matrix.scan == 'iac' }}
+        uses: ./.github/actions/hadolint
+        with:
+          working-directory: tests/fixtures/iac/planted
+      - name: "Report hadolint with the default gate"
+        if: ${{ matrix.scan == 'iac' }}
+        uses: ./.github/actions/report-findings
+        with:
+          tool: hadolint
+          scan: iac
+          document: ${{ steps.hadolint.outputs.document }}
+          fail-on: HIGH
+          artifact-slug: gate-iac
+          artifact-retention-days: 1
+          post-pr-comment: "false"
+      - name: "Audit the workflows"
+        id: zizmor
+        if: ${{ matrix.scan == 'workflow-lint' }}
+        uses: ./.github/actions/zizmor
+        with:
+          root: tests/fixtures/workflow-lint/planted
+      - name: "Report zizmor with the default gate"
+        if: ${{ matrix.scan == 'workflow-lint' }}
+        uses: ./.github/actions/report-findings
+        with:
+          tool: zizmor
+          scan: workflow-lint
+          document: ${{ steps.zizmor.outputs.document }}
+          fail-on: HIGH
+          artifact-slug: gate-workflow-lint
+          artifact-retention-days: 1
+          post-pr-comment: "false"
+      - name: "Check the workflows"
+        id: actionlint
+        if: ${{ matrix.scan == 'workflow-lint' }}
+        uses: ./.github/actions/actionlint
+        with:
+          root: tests/fixtures/workflow-lint/planted
+      - name: "Report actionlint with the default gate"
+        if: ${{ matrix.scan == 'workflow-lint' }}
+        uses: ./.github/actions/report-findings
+        with:
+          tool: actionlint
+          scan: workflow-lint
+          document: ${{ steps.actionlint.outputs.document }}
+          fail-on: HIGH
+          artifact-slug: gate-workflow-lint
+          artifact-retention-days: 1
+          post-pr-comment: "false"
+      - name: "Resolve the planted image"
+        id: resolve
+        if: ${{ matrix.scan == 'container-scan' }}
+        uses: ./.github/actions/resolve-image
+        with:
+          image-artifact: e2e-image-planted.tar
+      - name: "Build the image SBOM"
+        id: syft-image
+        if: ${{ matrix.scan == 'container-scan' }}
+        uses: ./.github/actions/syft
+        with:
+          mode: image
+          source: ${{ steps.resolve.outputs.source }}
+          image-ref: e2e-image-planted.tar
+          config-digest: ${{ steps.resolve.outputs.image-config-digest }}
+          artifact-slug: gate-container-scan
+          artifact-retention-days: 1
+      - name: "Scan the image"
+        id: grype-image
+        if: ${{ matrix.scan == 'container-scan' }}
+        uses: ./.github/actions/grype
+        with:
+          sbom: ${{ steps.syft-image.outputs.sbom }}
+          tool: grype-image
+          scan: container-scan
+          image-ref: e2e-image-planted.tar
+      - name: "Report grype-image with the default gate"
+        if: ${{ matrix.scan == 'container-scan' }}
+        uses: ./.github/actions/report-findings
+        with:
+          tool: grype-image
+          scan: container-scan
+          document: ${{ steps.grype-image.outputs.document }}
+          fail-on: CRITICAL|fixed
+          artifact-slug: gate-container-scan
+          artifact-retention-days: 1
+          post-pr-comment: "false"
+      - name: "Enforce the default gates (expected to fail)"
+        id: enforce
+        continue-on-error: true
+        uses: ./.github/actions/enforce-gates
+      - name: "Assert the default gate failed, naming the tools and the input"
+        env:
+          SCAN: ${{ matrix.scan }}
+          OUTCOME: ${{ steps.enforce.outcome }}
+          ERRORS: ${{ steps.enforce.outputs.errors }}
+        run: just assert-gate-failure "$SCAN" "$OUTCOME" "$ERRORS"
+
+  security:
+    name: "Security"
+    uses: ./.github/workflows/security.yml
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository and read the dependency graph
+      pull-requests: write # keep one sticky comment per tool on pull requests
+      security-events: write # upload SARIF to Code Scanning
+    with:
+      exclude-paths: tests/fixtures, tests/samples, tests/sast-rules
+      upload-sarif: true
+
+  checks:
+    name: "Checks"
+    if: ${{ always() }}
+    needs: [lint, unit, rules, specs, versions, action-tests, e2e-planted, e2e-clean, e2e-image-build, e2e-image-planted, e2e-image-clean, e2e-registry-image, e2e-assert, gate-tests]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read # check out the repository for the just recipe
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Install pinned tools"
+        uses: ./.github/actions/setup-tools
+        with:
+          tools: just
+      - name: "Require every job to succeed"
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: just assert-needs "$NEEDS"

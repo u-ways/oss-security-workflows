@@ -1,0 +1,45 @@
+name: "Vulnerabilities with grype"
+description: "Scans a syft SBOM with the pinned grype and writes a findings document for report-findings."
+inputs:
+  sbom:
+    description: "Path to the syft JSON SBOM."
+    required: true
+  tool:
+    description: "The tool name in reports: grype for the repository, grype-image for an image."
+    required: false
+    default: "grype"
+  scan:
+    description: "The scan: sca or container-scan."
+    required: false
+    default: "sca"
+  working-directory:
+    description: "The scanned directory, used to make locations repository-relative."
+    required: false
+    default: "."
+  image-ref:
+    description: "The scanned image reference, for image scans."
+    required: false
+    default: ""
+outputs:
+  document:
+    description: "Path to the findings document before exclusions."
+    value: ${{ steps.grype.outputs.document }}
+  native:
+    description: "Path to grype's JSON report."
+    value: ${{ steps.grype.outputs.native }}
+runs:
+  using: "composite"
+  steps:
+    - name: "Install grype"
+      shell: bash
+      run: '"${GITHUB_ACTION_PATH}/../lib/install-tool.sh" grype "${RUNNER_TEMP}/osw/bin"'
+    - name: "Scan the SBOM"
+      id: grype
+      shell: bash
+      env:
+        OSW_SBOM: ${{ inputs.sbom }}
+        OSW_TOOL: ${{ inputs.tool }}
+        OSW_SCAN: ${{ inputs.scan }}
+        OSW_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        OSW_IMAGE_REF: ${{ inputs.image-ref }}
+      run: '"${GITHUB_ACTION_PATH}/grype.sh"'

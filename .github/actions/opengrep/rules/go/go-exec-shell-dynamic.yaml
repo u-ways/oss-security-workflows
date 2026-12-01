@@ -1,0 +1,25 @@
+rules:
+  - id: go-exec-shell-dynamic
+    message: >-
+      This command runs through a shell with a value that is not a literal string, which allows shell
+      injection. Run the program directly with separate arguments.
+    languages: [go]
+    severity: ERROR
+    metadata:
+      license: MIT
+      source: https://github.com/u-ways/oss-security-workflows
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+      security-severity: "8.0"
+      category: security
+      references:
+        - https://pkg.go.dev/os/exec#Command
+    patterns:
+      - pattern-either:
+          - pattern: exec.Command($SH, "-c", $CMD, ...)
+          - pattern: exec.CommandContext($CTX, $SH, "-c", $CMD, ...)
+      - metavariable-regex:
+          metavariable: $SH
+          regex: ^"(sh|bash|zsh|/bin/sh|/bin/bash|/usr/bin/bash)"$
+      - pattern-not: exec.Command($SH, "-c", "...", ...)
+      - pattern-not: exec.CommandContext($CTX, $SH, "-c", "...", ...)

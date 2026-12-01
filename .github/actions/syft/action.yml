@@ -1,0 +1,121 @@
+name: "SBOM with syft"
+description: "Builds an SBOM with the pinned syft, of the working directory (checking lockfile coverage) or of one image, and uploads the SBOM artifacts."
+inputs:
+  mode:
+    description: "dir for the repository, image for one image."
+    required: false
+    default: "dir"
+  source:
+    description: "Image mode: what syft reads, docker-archive:<path> or registry:<reference>."
+    required: false
+    default: ""
+  image-ref:
+    description: "Image mode: the normalised image reference."
+    required: false
+    default: ""
+  config-digest:
+    description: "Image mode: the config digest resolve-image read from a tar, which syft must agree with."
+    required: false
+    default: ""
+  working-directory:
+    description: "The directory to scan, relative to the repository root."
+    required: false
+    default: "."
+  exclude-paths:
+    description: "The plan's normalised exclude-paths, one repository-relative prefix per line."
+    required: false
+    default: ".oss-security-workflows"
+  licences:
+    description: "Whether to look up licences from the package registries for packages whose lockfile entries carry none."
+    required: false
+    default: "false"
+  require-lockfiles:
+    description: "Whether missing lockfiles and declared dependencies without packages fail the scan rather than warn."
+    required: false
+    default: "true"
+  artifact-slug:
+    description: "The plan's sanitised artifact slug, possibly empty."
+    required: false
+    default: ""
+  artifact-retention-days:
+    description: "How many days the SBOM artifacts are kept."
+    required: false
+    default: "30"
+  token:
+    description: "The token used for the artifacts API, and for reading ghcr.io images without registry secrets."
+    required: false
+    default: ${{ github.token }}
+outputs:
+  sbom:
+    description: "Path to the syft JSON SBOM that grype and grant read."
+    value: ${{ steps.scan.outputs.sbom }}
+  sbom-artifact:
+    description: "The name of the CycloneDX SBOM artifact."
+    value: ${{ steps.scan.outputs.sbom-artifact }}
+  packages:
+    description: "The number of packages in the SBOM."
+    value: ${{ steps.scan.outputs.packages }}
+  image-digest:
+    description: "Image mode: the registry manifest digest of the scanned platform image, empty for a tar."
+    value: ${{ steps.scan.outputs.image-digest }}
+  image-config-digest:
+    description: "Image mode: the scanned image's config digest."
+    value: ${{ steps.scan.outputs.image-config-digest }}
+  packages-file:
+    description: "Path to the package list with repository-relative locations."
+    value: ${{ steps.scan.outputs.packages-file }}
+runs:
+  using: "composite"
+  steps:
+    - name: "Install syft and yq"
+      shell: bash
+      run: |
+        "${GITHUB_ACTION_PATH}/../lib/install-tool.sh" syft "${RUNNER_TEMP}/osw/bin"
+        "${GITHUB_ACTION_PATH}/../lib/install-tool.sh" yq "${RUNNER_TEMP}/osw/bin"
+    - name: "Build the SBOM"
+      id: scan
+      shell: bash
+      env:
+        OSW_MODE: ${{ inputs.mode }}
+        OSW_SOURCE: ${{ inputs.source }}
+        OSW_IMAGE_REF: ${{ inputs.image-ref }}
+        OSW_CONFIG_DIGEST: ${{ inputs.config-digest }}
+        OSW_ACTOR: ${{ github.actor }}
+        OSW_TOKEN: ${{ inputs.token }}
+        OSW_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        OSW_EXCLUDE_PATHS: ${{ inputs.exclude-paths }}
+        OSW_LICENCES: ${{ inputs.licences }}
+        OSW_REQUIRE_LOCKFILES: ${{ inputs.require-lockfiles }}
+        OSW_SLUG: ${{ inputs.artifact-slug }}
+      run: '"${GITHUB_ACTION_PATH}/syft.sh" scan'
+    - name: "Upload the CycloneDX SBOM"
+      id: upload-cdx
+      continue-on-error: true
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        path: ${{ steps.scan.outputs.sbom-cdx }}
+        archive: false
+        overwrite: false
+        if-no-files-found: error
+        retention-days: ${{ inputs.artifact-retention-days }}
+    - name: "Upload the syft JSON SBOM"
+      id: upload-syft
+      continue-on-error: true
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        path: ${{ steps.scan.outputs.sbom-syft }}
+        archive: false
+        overwrite: false
+        if-no-files-found: error
+        retention-days: ${{ inputs.artifact-retention-days }}
+    - name: "Check the SBOM uploads for duplicate names"
+      shell: bash
+      env:
+        OSW_MODE: ${{ inputs.mode }}
+        OSW_SLUG: ${{ inputs.artifact-slug }}
+        OSW_CDX_ID: ${{ steps.upload-cdx.outputs.artifact-id }}
+        OSW_CDX_OUTCOME: ${{ steps.upload-cdx.outcome }}
+        OSW_SBOM_ID: ${{ steps.upload-syft.outputs.artifact-id }}
+        OSW_SBOM_OUTCOME: ${{ steps.upload-syft.outcome }}
+        GH_TOKEN: ${{ inputs.token }}
+      run: '"${GITHUB_ACTION_PATH}/syft.sh" check-uploads'

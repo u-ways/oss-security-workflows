@@ -1,0 +1,40 @@
+[
+  {
+    "change_type": "added",
+    "manifest": "web/package-lock.json",
+    "ecosystem": "npm",
+    "name": "lodash",
+    "version": "4.17.20",
+    "package_url": "pkg:npm/lodash@4.17.20",
+    "license": "MIT",
+    "source_repository_url": "https://github.com/lodash/lodash",
+    "scope": "runtime",
+    "vulnerabilities": [
+      {
+        "severity": "moderate",
+        "advisory_ghsa_id": "GHSA-29mw-wpgm-hmr9",
+        "advisory_summary": "Regular Expression Denial of Service (ReDoS) in lodash",
+        "advisory_url": "https://github.com/advisories/GHSA-29mw-wpgm-hmr9"
+      }
+    ]
+  },
+  {
+    "change_type": "removed",
+    "manifest": "web/package-lock.json",
+    "ecosystem": "npm",
+    "name": "lodash",
+    "version": "4.17.15",
+    "package_url": "pkg:npm/lodash@4.17.15",
+    "license": "MIT",
+    "source_repository_url": null,
+    "scope": "runtime",
+    "vulnerabilities": [
+      {
+        "severity": "high",
+        "advisory_ghsa_id": "GHSA-p6mc-m468-83gw",
+        "advisory_summary": "Prototype Pollution in lodash",
+        "advisory_url": "https://github.com/advisories/GHSA-p6mc-m468-83gw"
+      }
+    ]
+  }
+]

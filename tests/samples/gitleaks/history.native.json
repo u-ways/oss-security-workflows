@@ -1,0 +1,22 @@
+[
+ {
+  "RuleID": "generic-api-key",
+  "Description": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations.",
+  "StartLine": 5,
+  "EndLine": 5,
+  "StartColumn": 2,
+  "EndColumn": 53,
+  "Match": "api_key = \"REDACTED\"",
+  "Secret": "REDACTED",
+  "File": "tests/fixtures/secrets/planted/settings.py",
+  "SymlinkFile": "",
+  "Commit": "6ecc054080342f8e774e2d9fa52638011ad89412",
+  "Entropy": 4.603056,
+  "Author": "fixture",
+  "Email": "fixture@example.test",
+  "Date": "2026-12-01T00:01:00Z",
+  "Message": "add settings",
+  "Tags": [],
+  "Fingerprint": "6ecc054080342f8e774e2d9fa52638011ad89412:tests/fixtures/secrets/planted/settings.py:generic-api-key:5"
+ }
+]

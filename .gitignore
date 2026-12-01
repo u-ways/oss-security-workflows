@@ -1,0 +1,4 @@
+# Tools installed by scripts/install-tools.sh
+.tools/
+# Scratch output from local runs
+.render/

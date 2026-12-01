@@ -1,0 +1,303 @@
+{
+  "description": "What each end-to-end call of security.yml must report, checked by tests/e2e/assert.sh against the downloaded artifacts.",
+  "calls": {
+    "e2e-sca-planted": {
+      "reports": {
+        "grype": {
+          "ids": [
+            {
+              "id": "CVE-2020-1747",
+              "path": "tests/fixtures/sca/planted/requirements.txt"
+            }
+          ],
+          "fixable_high_or_above": [
+            "pyyaml",
+            "lodash"
+          ],
+          "default_breached": true
+        }
+      },
+      "sbom": {
+        "name": "syft.sbom.e2e-sca-planted.syft.json",
+        "contains_matched_packages_of": "grype"
+      }
+    },
+    "e2e-sca-clean": {
+      "reports": {
+        "grype": {
+          "max_findings": 0,
+          "gate_breached": false
+        }
+      },
+      "sbom": {
+        "name": "syft.sbom.e2e-sca-clean.syft.json",
+        "only_packages": [
+          "osw-fixture-sca-clean"
+        ]
+      }
+    },
+    "e2e-licences-planted": {
+      "reports": {
+        "grant": {
+          "ids": [
+            {
+              "id": "@osw-fixtures/gpl-component",
+              "severity": "HIGH"
+            }
+          ],
+          "default_breached": true
+        }
+      }
+    },
+    "e2e-licences-clean": {
+      "reports": {
+        "grant": {
+          "gate_breached": false,
+          "max_severity_findings": {
+            "HIGH": 0
+          }
+        }
+      },
+      "sbom": {
+        "name": "syft.sbom.e2e-licences-clean.syft.json",
+        "licences": {
+          "iniconfig": "MIT",
+          "six": "MIT"
+        }
+      }
+    },
+    "e2e-sast-planted": {
+      "reports": {
+        "opengrep": {
+          "ids": [
+            {
+              "id": "python-subprocess-shell-true",
+              "path": "tests/fixtures/sast/planted/app.py",
+              "line": 14
+            },
+            {
+              "id": "js-child-process-exec-dynamic",
+              "path": "tests/fixtures/sast/planted/server.js",
+              "line": 8
+            },
+            {
+              "id": "fixture-print-call",
+              "path": "tests/fixtures/sast/planted/app.py",
+              "line": 22
+            }
+          ],
+          "no_finding_at": [
+            {
+              "path": "tests/fixtures/sast/planted/app.py",
+              "line": 21
+            }
+          ],
+          "default_breached": true
+        }
+      }
+    },
+    "e2e-sast-clean": {
+      "reports": {
+        "opengrep": {
+          "max_findings": 0,
+          "gate_breached": false
+        }
+      }
+    },
+    "e2e-secrets-planted": {
+      "reports": {
+        "gitleaks": {
+          "ids": [],
+          "exactly": [
+            {
+              "rule": "generic-api-key",
+              "count": 1
+            }
+          ],
+          "at": [
+            {
+              "path": "tests/fixtures/secrets/planted/settings.py",
+              "line": 5
+            }
+          ],
+          "default_breached": true
+        }
+      }
+    },
+    "e2e-secrets-clean": {
+      "reports": {
+        "gitleaks": {
+          "max_findings": 0,
+          "gate_breached": false
+        }
+      }
+    },
+    "e2e-iac-planted": {
+      "reports": {
+        "checkov": {
+          "ids": [
+            {
+              "id": "CKV_K8S_16",
+              "path": "tests/fixtures/iac/planted/deployment.yaml"
+            },
+            {
+              "id": "CKV_K8S_19",
+              "path": "tests/fixtures/iac/planted/deployment.yaml"
+            },
+            {
+              "id": "CKV_AWS_24",
+              "path": "tests/fixtures/iac/planted/main.tf"
+            }
+          ],
+          "default_breached": true
+        },
+        "hadolint": {
+          "ids": [
+            {
+              "id": "DL3007",
+              "path": "tests/fixtures/iac/planted/Dockerfile"
+            },
+            {
+              "id": "DL3002",
+              "path": "tests/fixtures/iac/planted/Dockerfile",
+              "severity": "HIGH"
+            }
+          ],
+          "default_breached": true
+        }
+      }
+    },
+    "e2e-iac-clean": {
+      "reports": {
+        "checkov": {
+          "gate_breached": false,
+          "max_severity_findings": {
+            "CRITICAL": 0,
+            "HIGH": 0
+          }
+        },
+        "hadolint": {
+          "gate_breached": false,
+          "max_severity_findings": {
+            "CRITICAL": 0,
+            "HIGH": 0
+          }
+        }
+      }
+    },
+    "e2e-workflow-lint-planted": {
+      "reports": {
+        "zizmor": {
+          "ids": [
+            {
+              "id": "template-injection",
+              "path": "tests/fixtures/workflow-lint/planted/.github/workflows/triage.yml",
+              "line": 13,
+              "severity": "HIGH"
+            }
+          ],
+          "default_breached": true
+        },
+        "actionlint": {
+          "ids": [
+            {
+              "id": "expression",
+              "path": "tests/fixtures/workflow-lint/planted/.github/workflows/triage.yml",
+              "line": 15
+            }
+          ]
+        }
+      }
+    },
+    "e2e-workflow-lint-clean": {
+      "reports": {
+        "zizmor": {
+          "gate_breached": false,
+          "max_severity_findings": {
+            "CRITICAL": 0,
+            "HIGH": 0
+          },
+          "notes_contain": [
+            "Audited: tests/fixtures/workflow-lint/clean/.github/workflows/hello.yml"
+          ]
+        },
+        "actionlint": {
+          "gate_breached": false,
+          "max_severity_findings": {
+            "CRITICAL": 0,
+            "HIGH": 0
+          },
+          "notes_contain": [
+            "Checked: tests/fixtures/workflow-lint/clean/.github/workflows/hello.yml"
+          ]
+        }
+      }
+    },
+    "e2e-image-planted": {
+      "reports": {
+        "grype-image": {
+          "ids": [
+            {
+              "id": "CVE-2020-1747",
+              "severity": "CRITICAL"
+            }
+          ],
+          "default_breached": true
+        }
+      }
+    },
+    "e2e-image-clean": {
+      "reports": {
+        "grype-image": {
+          "max_findings": 0,
+          "gate_breached": false
+        }
+      }
+    },
+    "e2e-registry-image": {
+      "reports": {
+        "grype-image": {
+          "gate_breached": false
+        }
+      }
+    }
+  },
+  "gates": {
+    "sca": [
+      "grype"
+    ],
+    "licences": [
+      "grant"
+    ],
+    "sast": [
+      "opengrep"
+    ],
+    "secrets": [
+      "gitleaks"
+    ],
+    "iac": [
+      "checkov",
+      "hadolint"
+    ],
+    "workflow-lint": [
+      "zizmor"
+    ],
+    "container-scan": [
+      "grype-image"
+    ]
+  },
+  "images": {
+    "e2e-image-planted": {
+      "tar": "e2e-image-planted.tar",
+      "load_matches_image_id": true,
+      "min_critical": 1
+    },
+    "e2e-image-clean": {
+      "tar": "e2e-image-clean.tar",
+      "load_matches_image_id": true
+    },
+    "e2e-registry-image": {
+      "registry_digest": true
+    }
+  }
+}

@@ -1,0 +1,124 @@
+# oss-security-workflows: every command a contributor or CI runs.
+# Recipes are named [verb]-[noun]. Run `just` to list them.
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+set positional-arguments := true
+
+export PATH := justfile_directory() / ".tools/bin" + ":" + env_var("PATH")
+export OPENSPEC_TELEMETRY := "0"
+export OPENSPEC_NO_UPDATE_CHECK := "1"
+
+# Shell sources linted and formatted (fixtures and rule targets are test data).
+shell_dirs := "scripts .github/actions tests/unit tests/e2e"
+
+# List every recipe.
+default:
+    @just --list
+
+# Install every tool pinned in versions.json into .tools/bin (or only the named tools).
+install-tools *tools:
+    ./scripts/install-tools.sh "$@"
+
+# Lint shell scripts with shellcheck and check their formatting with shfmt.
+lint-shell:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mapfile -t files < <(shfmt -f {{ shell_dirs }} | sort)
+    shellcheck -x "${files[@]}"
+    shfmt -d "${files[@]}"
+    echo "Linted ${#files[@]} shell files."
+
+# Format shell scripts with shfmt.
+format-shell:
+    shfmt -w $(shfmt -f {{ shell_dirs }})
+
+# Lint this repository's workflows and actions with actionlint and zizmor.
+lint-workflows:
+    actionlint
+    if [[ -n "${GH_TOKEN:-}" ]]; then zizmor --no-progress .github/workflows .github/actions; else zizmor --no-progress --offline .github/workflows .github/actions; fi
+
+# Run the bats unit tests (or the named test files).
+test-unit *files:
+    bats --timing "${@:-tests/unit}"
+
+# Rewrite the golden files from the current normalisers, for review in the diff.
+update-golden:
+    OSW_UPDATE_GOLDEN=1 bats tests/unit
+
+# Test every default Opengrep rule against its target in tests/sast-rules.
+test-rules:
+    ./scripts/test-rules.sh
+
+# Check versions.json offline: its shape, and no pin written anywhere else.
+check-versions:
+    ./scripts/versions.sh check
+
+# Verify every pin against GitHub release assets and registries (needs GH_TOKEN or gh login).
+verify-versions *tools:
+    ./scripts/versions.sh verify "$@"
+
+# Fill in the digest of every pin for the version written in versions.json.
+pin-versions *tools:
+    ./scripts/versions.sh pin "$@"
+
+# Validate every OpenSpec spec and change strictly.
+validate-specs:
+    openspec validate --all --strict --no-interactive
+
+# Fail unless a step outcome equals the expected one (used by the action tests in CI).
+assert-outcome actual expected:
+    @if [[ "$1" != "$2" ]]; then echo "::error title=Action test::expected outcome $2, got ${1:-<empty>}"; exit 1; fi; echo "outcome $1 as expected"
+
+# Fail unless every job in a needs JSON object succeeded (the Checks aggregate in CI).
+assert-needs needs:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    failed=$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"' <<<"$1")
+    if [[ -n $failed ]]; then
+      while IFS= read -r line; do echo "::error title=Checks::$line"; done <<<"$failed"
+      exit 1
+    fi
+    echo "Every required job succeeded: $(jq -r 'keys | join(", ")' <<<"$1")"
+
+# Build and save the container-scan fixtures for the e2e image calls.
+build-e2e-images:
+    ./scripts/build-e2e-images.sh
+
+# Check the downloaded e2e reports against tests/e2e/expectations.json.
+assert-e2e reports needs="{}":
+    ./tests/e2e/assert.sh "$1" "$2"
+
+# Check a gate test: the enforce outcome was failure and its errors name the expected tools.
+assert-gate-failure scan outcome errors:
+    ./tests/e2e/assert-gate-failure.sh "$1" "$2" "$3"
+
+# Show how the live repository rulesets differ from .github/rulesets (needs gh).
+plan-rulesets:
+    ./scripts/rulesets.sh plan
+
+# Create or update the repository rulesets from .github/rulesets (needs an admin token).
+apply-rulesets:
+    ./scripts/rulesets.sh apply
+
+# Draft the next patch release for the current commit (draft-release.yml runs this on main).
+draft-release:
+    ./scripts/draft-release.sh
+
+# Publish a drafted release and move the floating major tag with your own credentials.
+publish-release tag:
+    ./scripts/publish-release.sh "$1"
+
+# Fail unless the floating major tag points at a published release (publish-release.yml).
+check-release-tags tag:
+    ./scripts/check-release-tags.sh "$1"
+
+# Pin README and docs examples of security.yml to the latest published release.
+pin-docs:
+    ./scripts/pin-docs.sh
+
+# Export each diagram's PNG with the draw.io desktop app and record its .sha256 sidecar.
+export-diagrams:
+    ./scripts/export-diagrams.sh
+
+# Run every local check: the same recipes CI runs.
+check: lint-shell lint-workflows test-unit test-rules check-versions validate-specs

@@ -1,0 +1,31 @@
+name: "Dockerfiles with hadolint"
+description: "Lints every Dockerfile and Containerfile under the working directory with the pinned hadolint."
+inputs:
+  working-directory:
+    description: "The directory to scan, relative to the repository root."
+    required: false
+    default: "."
+  exclude-paths:
+    description: "The plan's normalised exclude-paths, one repository-relative prefix per line."
+    required: false
+    default: ".oss-security-workflows"
+outputs:
+  document:
+    description: "Path to the findings document before exclusions."
+    value: ${{ steps.hadolint.outputs.document }}
+  native:
+    description: "Path to hadolint's JSON report."
+    value: ${{ steps.hadolint.outputs.native }}
+runs:
+  using: "composite"
+  steps:
+    - name: "Install hadolint"
+      shell: bash
+      run: '"${GITHUB_ACTION_PATH}/../lib/install-tool.sh" hadolint "${RUNNER_TEMP}/osw/bin"'
+    - name: "Lint the Dockerfiles"
+      id: hadolint
+      shell: bash
+      env:
+        OSW_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        OSW_EXCLUDE_PATHS: ${{ inputs.exclude-paths }}
+      run: '"${GITHUB_ACTION_PATH}/hadolint.sh"'

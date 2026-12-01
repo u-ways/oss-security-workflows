@@ -1,0 +1,23 @@
+# Planted IaC fixture: insecure on purpose (privileged container on the host network).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: planted
+  namespace: fixtures
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: planted
+  template:
+    metadata:
+      labels:
+        app: planted
+    spec:
+      hostNetwork: true
+      containers:
+        - name: app
+          image: nginx:latest
+          securityContext:
+            privileged: true
+            allowPrivilegeEscalation: true

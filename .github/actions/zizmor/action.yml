@@ -1,0 +1,31 @@
+name: "Workflows with zizmor"
+description: "Audits GitHub Actions workflows and actions with the pinned zizmor, using the job token for its online audits."
+inputs:
+  root:
+    description: "The directory whose workflows and actions are audited, relative to the repository root."
+    required: false
+    default: "."
+  token:
+    description: "The token for zizmor's online audits."
+    required: false
+    default: ${{ github.token }}
+outputs:
+  document:
+    description: "Path to the findings document before exclusions."
+    value: ${{ steps.zizmor.outputs.document }}
+  native:
+    description: "Path to zizmor's JSON report."
+    value: ${{ steps.zizmor.outputs.native }}
+runs:
+  using: "composite"
+  steps:
+    - name: "Install zizmor"
+      shell: bash
+      run: '"${GITHUB_ACTION_PATH}/../lib/install-tool.sh" zizmor "${RUNNER_TEMP}/osw/bin"'
+    - name: "Audit the workflows"
+      id: zizmor
+      shell: bash
+      env:
+        OSW_ROOT: ${{ inputs.root }}
+        GH_TOKEN: ${{ inputs.token }}
+      run: '"${GITHUB_ACTION_PATH}/zizmor.sh"'

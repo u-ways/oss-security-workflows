@@ -1,0 +1,765 @@
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "toolExecutionNotifications": []
+        }
+      ],
+      "results": [
+        {
+          "fingerprints": {
+            "matchBasedId/v1": "e05a6262e7a8dbd193a31adaacfcda2f01f562e3b8e6f8517d15b03464c9ffb51aaa0d7577f021875bd4f9c736807a65bbdb0952c605f561ca4a27f4b3f62d06_0"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/sast/planted/app.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "endColumn": 66,
+                  "endLine": 14,
+                  "snippet": {
+                    "text": "    result = subprocess.run(cmd, shell=True, capture_output=True)"
+                  },
+                  "startColumn": 14,
+                  "startLine": 14
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "subprocess runs this command through a shell with a value that is not a literal string, which allows shell injection. Pass the arguments as a list and drop shell=True."
+          },
+          "properties": {},
+          "ruleId": "python-subprocess-shell-true"
+        },
+        {
+          "fingerprints": {
+            "matchBasedId/v1": "c41d7b2bc369fab81c8bc84dfd6dbb343fbe1f2e5dfaf6cad340099a76d26565cf2d32b5400e73496397fd483aef09abeb2f3ab239bc2ac22ea18573561a76c0_0"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/sast/planted/app.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "endColumn": 53,
+                  "endLine": 21,
+                  "snippet": {
+                    "text": "    subprocess.run(f\"traceroute {host}\", shell=True)  # nosemgrep: python-subprocess-shell-true"
+                  },
+                  "startColumn": 5,
+                  "startLine": 21
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "subprocess runs this command through a shell with a value that is not a literal string, which allows shell injection. Pass the arguments as a list and drop shell=True."
+          },
+          "properties": {},
+          "ruleId": "python-subprocess-shell-true",
+          "suppressions": [
+            {
+              "kind": "inSource"
+            }
+          ]
+        },
+        {
+          "fingerprints": {
+            "matchBasedId/v1": "50e2c18e1935a4f0e69f5e7894bc74c34d529c6cde37c6d3a543c78a118a2a4e51762ee76a104cc18cee68c557726b742cd70a63fad7761b8d7820c7a330edd0_0"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/sast/planted/app.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "endColumn": 26,
+                  "endLine": 22,
+                  "snippet": {
+                    "text": "    print(\"traced\", host)"
+                  },
+                  "startColumn": 5,
+                  "startLine": 22
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "A caller-supplied fixture rule matched a print() call."
+          },
+          "properties": {},
+          "ruleId": "fixture-print-call"
+        },
+        {
+          "fingerprints": {
+            "matchBasedId/v1": "14bd5a2c598c89c8ffa777d7caebe69ba64e897e25a002acba16ffc7a2b946a88dcf711735de2e3afdc6bf97ffc34c7a579baa33daa9cac06cab03f8ca72f180_0"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/sast/planted/server.js",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "endColumn": 7,
+                  "endLine": 10,
+                  "snippet": {
+                    "text": "    exec(`ping -c 1 ${host}`, (error, stdout) => {\n      res.end(stdout);\n    });"
+                  },
+                  "startColumn": 5,
+                  "startLine": 8
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "child_process.exec runs this command through a shell with a value that is not a literal string, which allows shell injection. Use execFile or spawn with an argument array."
+          },
+          "properties": {},
+          "ruleId": "js-child-process-exec-dynamic"
+        }
+      ],
+      "tool": {
+        "driver": {
+          "name": "Opengrep",
+          "rules": [
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "A script downloaded over the network is piped straight into a shell, so whatever the server returns runs unchecked. Download it, verify its checksum, then run it."
+              },
+              "help": {
+                "markdown": "A script downloaded over the network is piped straight into a shell, so whatever the server returns runs unchecked. Download it, verify its checksum, then run it.\n\n<b>References:</b>\n - [Rule](https://github.com/u-ways/oss-security-workflows)\n - [https://www.gnu.org/software/bash/manual/bash.html#Pipelines](https://www.gnu.org/software/bash/manual/bash.html#Pipelines)\n",
+                "text": "A script downloaded over the network is piped straight into a shell, so whatever the server returns runs unchecked. Download it, verify its checksum, then run it."
+              },
+              "helpUri": "https://github.com/u-ways/oss-security-workflows",
+              "id": "bash-curl-pipe-shell",
+              "name": "bash-curl-pipe-shell",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-494: Download of Code Without Integrity Check",
+                  "security"
+                ],
+                "security-severity": "8.0"
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: bash-curl-pipe-shell"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "eval runs a string built from a variable as code, which allows command injection when the value comes from outside. Call the command directly with arrays."
+              },
+              "help": {
+                "markdown": "eval runs a string built from a variable as code, which allows command injection when the value comes from outside. Call the command directly with arrays.\n\n<b>References:</b>\n - [Rule](https://github.com/u-ways/oss-security-workflows)\n - [https://www.gnu.org/software/bash/manual/bash.html#index-eval](https://www.gnu.org/software/bash/manual/bash.html#index-eval)\n",
+                "text": "eval runs a string built from a variable as code, which allows command injection when the value comes from outside. Call the command directly with arrays."
+              },
+              "helpUri": "https://github.com/u-ways/oss-security-workflows",
+              "id": "bash-eval-dynamic",
+              "name": "bash-eval-dynamic",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code ('Eval Injection')",
+                  "security"
+                ],
+                "security-severity": "5.5"
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: bash-eval-dynamic"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "A caller-supplied fixture rule matched a print() call."
+              },
+              "help": {
+                "markdown": "A caller-supplied fixture rule matched a print() call.\n\n<b>References:</b>\n - [Rule](https://github.com/u-ways/oss-security-workflows)\n",
+                "text": "A caller-supplied fixture rule matched a print() call."
+              },
+              "helpUri": "https://github.com/u-ways/oss-security-workflows",
+              "id": "fixture-print-call",
+              "name": "fixture-print-call",
+              "properties": {
+                "precision": "very-high",
+                "tags": []
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: fixture-print-call"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "This command runs through a shell with a value that is not a literal string, which allows shell injection. Run the program directly with separate arguments."
+              },
+              "help": {
+                "markdown": "This command runs through a shell with a value that is not a literal string, which allows shell injection. Run the program directly with separate arguments.\n\n<b>References:</b>\n - [Rule](https://github.com/u-ways/oss-security-workflows)\n - [https://pkg.go.dev/os/exec#Command](https://pkg.go.dev/os/exec#Command)\n",
+                "text": "This command runs through a shell with a value that is not a literal string, which allows shell injection. Run the program directly with separate arguments."
+              },
+              "helpUri": "https://github.com/u-ways/oss-security-workflows",
+              "id": "go-exec-shell-dynamic",
+              "name": "go-exec-shell-dynamic",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')",
+                  "security"
+                ],
+                "security-severity": "8.0"
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: go-exec-shell-dynamic"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "This SQL statement is built with fmt.Sprintf or concatenation, which allows SQL injection. Pass the values as query arguments instead."
+              },
+              "help": {
+                "markdown": "This SQL statement is built with fmt.Sprintf or concatenation, which allows SQL injection. Pass the values as query arguments instead.\n\n<b>References:</b>\n - [Rule](https://github.com/u-ways/oss-security-workflows)\n - [https://go.dev/doc/database/sql-injection](https://go.dev/doc/database/sql-injection)\n",
+                "text": "This SQL statement is built with fmt.Sprintf or concatenation, which allows SQL injection. Pass the values as query arguments instead."
+              },
+              "helpUri": "https://github.com/u-ways/oss-security-workflows",
+              "id": "go-sql-string-format",
+              "name": "go-sql-string-format",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')",
+                  "security"
+                ],
+                "security-severity": "8.0"
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: go-sql-string-format"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "InsecureSkipVerify turns off TLS certificate verification, which allows machine-in-the-middle attacks. Trust the right CA with RootCAs instead."
+              },
+              "help": {
+                "markdown": "InsecureSkipVerify turns off TLS certificate verification, which allows machine-in-the-middle attacks. Trust the right CA with RootCAs instead.\n\n<b>References:</b>\n - [Rule](https://github.com/u-ways/oss-security-workflows)\n - [https://pkg.go.dev/crypto/tls#Config](https://pkg.go.dev/crypto/tls#Config)\n",
+                "text": "InsecureSkipVerify turns off TLS certificate verification, which allows machine-in-the-middle attacks. Trust the right CA with RootCAs instead."
+              },
+              "helpUri": "https://github.com/u-ways/oss-security-workflows",
+              "id": "go-tls-insecure-skip-verify",
+              "name": "go-tls-insecure-skip-verify",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-295: Improper Certificate Validation",
+                  "security"
+                ],
+                "security-severity": "5.5"
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: go-tls-insecure-skip-verify"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "MD5 and SHA-1 are broken for security use. Use crypto/sha256 or stronger."
+              },
+              "help": {
+                "markdown": "MD5 and SHA-1 are broken for security use. Use crypto/sha256 or stronger.\n\n<b>References:</b>\n - [Rule](https://github.com/u-ways/oss-security-workflows)\n - [https://pkg.go.dev/crypto/md5](https://pkg.go.dev/crypto/md5)\n",
+                "text": "MD5 and SHA-1 are broken for security use. Use crypto/sha256 or stronger."
+              },
+              "helpUri": "https://github.com/u-ways/oss-security-workflows",
+              "id": "go-weak-hash",
+              "name": "go-weak-hash",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-328: Use of Weak Hash",
+                  "security"
+                ],
+                "security-severity": "5.5"
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: go-weak-hash"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "child_process.exec runs this command through a shell with a value that is not a literal string, which allows shell injection. Use execFile or spawn with an argument array."
+              },
+              "help": {
+                "markdown": "child_process.exec runs this command through a shell with a value that is not a literal string, which allows shell injection. Use execFile or spawn with an argument array.\n\n<b>References:</b>\n - [Rule](https://github.com/u-ways/oss-security-workflows)\n - [https://nodejs.org/api/child_process.html#child_processexeccommand-options-callback](https://nodejs.org/api/child_process.html#child_processexeccommand-options-callback)\n",
+                "text": "child_process.exec runs this command through a shell with a value that is not a literal string, which allows shell injection. Use execFile or spawn with an argument array."
+              },
+              "helpUri": "https://github.com/u-ways/oss-security-workflows",
+              "id": "js-child-process-exec-dynamic",
+              "name": "js-child-process-exec-dynamic",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')",
+                  "security"
+                ],
+                "security-severity": "8.0"
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: js-child-process-exec-dynamic"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "A value that is not a literal string is written into the page as HTML, which allows cross-site scripting. Use textContent, or sanitise the HTML first."
+              },
+              "help": {
+                "markdown": "A value that is not a literal string is written into the page as HTML, which allows cross-site scripting. Use textContent, or sanitise the HTML first.\n\n<b>References:</b>\n - [Rule](https://github.com/u-ways/oss-security-workflows)\n - [https://developer.mozilla.org/en-US/docs/Web/API/Element/innerHTML#security_considerations](https://developer.mozilla.org/en-US/docs/Web/API/Element/innerHTML#security_considerations)\n",
+                "text": "A value that is not a literal string is written into the page as HTML, which allows cross-site scripting. Use textContent, or sanitise the HTML first."
+              },
+              "helpUri": "https://github.com/u-ways/oss-security-workflows",
+              "id": "js-dom-html-sink",
+              "name": "js-dom-html-sink",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')",
+                  "security"
+                ],
+                "security-severity": "5.5"
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: js-dom-html-sink"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "eval or the Function constructor runs code built from a value that is not a literal string, which allows code injection. Parse the data instead, for example with JSON.parse."
+              },
+              "help": {
+                "markdown": "eval or the Function constructor runs code built from a value that is not a literal string, which allows code injection. Parse the data instead, for example with JSON.parse.\n\n<b>References:</b>\n - [Rule](https://github.com/u-ways/oss-security-workflows)\n - [https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval#never_use_direct_eval!](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/eval#never_use_direct_eval!)\n",
+                "text": "eval or the Function constructor runs code built from a value that is not a literal string, which allows code injection. Parse the data instead, for example with JSON.parse."
+              },
+              "helpUri": "https://github.com/u-ways/oss-security-workflows",
+              "id": "js-eval-dynamic",
+              "name": "js-eval-dynamic",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code ('Eval Injection')",
+                  "security"
+                ],
+                "security-severity": "8.0"
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: js-eval-dynamic"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "This JWT accepts or uses the 'none' algorithm, so tokens need no signature and anyone can forge them. List only signing algorithms you expect."
+              },
+              "help": {
+                "markdown": "This JWT accepts or uses the 'none' algorithm, so tokens need no signature and anyone can forge them. List only signing algorithms you expect.\n\n<b>References:</b>\n - [Rule](https://github.com/u-ways/oss-security-workflows)\n - [https://github.com/auth0/node-jsonwebtoken#algorithms-supported](https://github.com/auth0/node-jsonwebtoken#algorithms-supported)\n",
+                "text": "This JWT accepts or uses the 'none' algorithm, so tokens need no signature and anyone can forge them. List only signing algorithms you expect."
+              },
+              "helpUri": "https://github.com/u-ways/oss-security-workflows",
+              "id": "js-jwt-none-algorithm",
+              "name": "js-jwt-none-algorithm",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-347: Improper Verification of Cryptographic Signature",
+                  "security"
+                ],
+                "security-severity": "8.0"
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: js-jwt-none-algorithm"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "TLS certificate verification is turned off, which allows machine-in-the-middle attacks. Keep rejectUnauthorized at true and trust the right CA instead."
+              },
+              "help": {
+                "markdown": "TLS certificate verification is turned off, which allows machine-in-the-middle attacks. Keep rejectUnauthorized at true and trust the right CA instead.\n\n<b>References:</b>\n - [Rule](https://github.com/u-ways/oss-security-workflows)\n - [https://nodejs.org/api/tls.html#tlsconnectoptions-callback](https://nodejs.org/api/tls.html#tlsconnectoptions-callback)\n",
+                "text": "TLS certificate verification is turned off, which allows machine-in-the-middle attacks. Keep rejectUnauthorized at true and trust the right CA instead."
+              },
+              "helpUri": "https://github.com/u-ways/oss-security-workflows",
+              "id": "js-tls-reject-unauthorized-false",
+              "name": "js-tls-reject-unauthorized-false",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-295: Improper Certificate Validation",
+                  "security"
+                ],
+                "security-severity": "5.5"
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: js-tls-reject-unauthorized-false"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "MD5 and SHA-1 are broken for security use. Use SHA-256 or stronger."
+              },
+              "help": {
+                "markdown": "MD5 and SHA-1 are broken for security use. Use SHA-256 or stronger.\n\n<b>References:</b>\n - [Rule](https://github.com/u-ways/oss-security-workflows)\n - [https://nodejs.org/api/crypto.html#cryptocreatehashalgorithm-options](https://nodejs.org/api/crypto.html#cryptocreatehashalgorithm-options)\n",
+                "text": "MD5 and SHA-1 are broken for security use. Use SHA-256 or stronger."
+              },
+              "helpUri": "https://github.com/u-ways/oss-security-workflows",
+              "id": "js-weak-hash",
+              "name": "js-weak-hash",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-328: Use of Weak Hash",
+                  "security"
+                ],
+                "security-severity": "5.5"
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: js-weak-hash"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "This CORS policy allows credentials from any origin, so any website can make authenticated requests as the user. List the allowed origins explicitly."
+              },
+              "help": {
+                "markdown": "This CORS policy allows credentials from any origin, so any website can make authenticated requests as the user. List the allowed origins explicitly.\n\n<b>References:</b>\n - [Rule](https://github.com/u-ways/oss-security-workflows)\n - [https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS)\n",
+                "text": "This CORS policy allows credentials from any origin, so any website can make authenticated requests as the user. List the allowed origins explicitly."
+              },
+              "helpUri": "https://github.com/u-ways/oss-security-workflows",
+              "id": "python-cors-wildcard-credentials",
+              "name": "python-cors-wildcard-credentials",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-942: Permissive Cross-domain Policy with Untrusted Domains",
+                  "security"
+                ],
+                "security-severity": "5.5"
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: python-cors-wildcard-credentials"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "eval or exec runs code built from a value that is not a literal string, which allows code injection. Parse the data instead, for example with ast.literal_eval or json.loads."
+              },
+              "help": {
+                "markdown": "eval or exec runs code built from a value that is not a literal string, which allows code injection. Parse the data instead, for example with ast.literal_eval or json.loads.\n\n<b>References:</b>\n - [Rule](https://github.com/u-ways/oss-security-workflows)\n - [https://docs.python.org/3/library/functions.html#eval](https://docs.python.org/3/library/functions.html#eval)\n",
+                "text": "eval or exec runs code built from a value that is not a literal string, which allows code injection. Parse the data instead, for example with ast.literal_eval or json.loads."
+              },
+              "helpUri": "https://github.com/u-ways/oss-security-workflows",
+              "id": "python-eval-exec-dynamic",
+              "name": "python-eval-exec-dynamic",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code ('Eval Injection')",
+                  "security"
+                ],
+                "security-severity": "8.0"
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: python-eval-exec-dynamic"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "This JWT is decoded without verifying its signature, so anyone can forge it. Verify the signature with the expected key and algorithms."
+              },
+              "help": {
+                "markdown": "This JWT is decoded without verifying its signature, so anyone can forge it. Verify the signature with the expected key and algorithms.\n\n<b>References:</b>\n - [Rule](https://github.com/u-ways/oss-security-workflows)\n - [https://pyjwt.readthedocs.io/en/stable/usage.html](https://pyjwt.readthedocs.io/en/stable/usage.html)\n",
+                "text": "This JWT is decoded without verifying its signature, so anyone can forge it. Verify the signature with the expected key and algorithms."
+              },
+              "helpUri": "https://github.com/u-ways/oss-security-workflows",
+              "id": "python-jwt-verify-disabled",
+              "name": "python-jwt-verify-disabled",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-347: Improper Verification of Cryptographic Signature",
+                  "security"
+                ],
+                "security-severity": "8.0"
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: python-jwt-verify-disabled"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "os.system and os.popen run this command through a shell with a value that is not a literal string, which allows shell injection. Use subprocess.run with an argument list."
+              },
+              "help": {
+                "markdown": "os.system and os.popen run this command through a shell with a value that is not a literal string, which allows shell injection. Use subprocess.run with an argument list.\n\n<b>References:</b>\n - [Rule](https://github.com/u-ways/oss-security-workflows)\n - [https://docs.python.org/3/library/os.html#os.system](https://docs.python.org/3/library/os.html#os.system)\n",
+                "text": "os.system and os.popen run this command through a shell with a value that is not a literal string, which allows shell injection. Use subprocess.run with an argument list."
+              },
+              "helpUri": "https://github.com/u-ways/oss-security-workflows",
+              "id": "python-os-system-dynamic",
+              "name": "python-os-system-dynamic",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')",
+                  "security"
+                ],
+                "security-severity": "8.0"
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: python-os-system-dynamic"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "pickle runs code from the data it loads. Never unpickle data that could come from outside the program; use JSON or another data-only format."
+              },
+              "help": {
+                "markdown": "pickle runs code from the data it loads. Never unpickle data that could come from outside the program; use JSON or another data-only format.\n\n<b>References:</b>\n - [Rule](https://github.com/u-ways/oss-security-workflows)\n - [https://docs.python.org/3/library/pickle.html](https://docs.python.org/3/library/pickle.html)\n",
+                "text": "pickle runs code from the data it loads. Never unpickle data that could come from outside the program; use JSON or another data-only format."
+              },
+              "helpUri": "https://github.com/u-ways/oss-security-workflows",
+              "id": "python-pickle-load",
+              "name": "python-pickle-load",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-502: Deserialization of Untrusted Data",
+                  "security"
+                ],
+                "security-severity": "8.0"
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: python-pickle-load"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "TLS certificate verification is turned off for this request, which allows machine-in-the-middle attacks. Keep verify=True, or pass the path of a CA bundle."
+              },
+              "help": {
+                "markdown": "TLS certificate verification is turned off for this request, which allows machine-in-the-middle attacks. Keep verify=True, or pass the path of a CA bundle.\n\n<b>References:</b>\n - [Rule](https://github.com/u-ways/oss-security-workflows)\n - [https://requests.readthedocs.io/en/latest/user/advanced/#ssl-cert-verification](https://requests.readthedocs.io/en/latest/user/advanced/#ssl-cert-verification)\n",
+                "text": "TLS certificate verification is turned off for this request, which allows machine-in-the-middle attacks. Keep verify=True, or pass the path of a CA bundle."
+              },
+              "helpUri": "https://github.com/u-ways/oss-security-workflows",
+              "id": "python-requests-verify-false",
+              "name": "python-requests-verify-false",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-295: Improper Certificate Validation",
+                  "security"
+                ],
+                "security-severity": "5.5"
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: python-requests-verify-false"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "This SQL statement is built with string formatting or concatenation, which allows SQL injection. Pass the values as query parameters instead."
+              },
+              "help": {
+                "markdown": "This SQL statement is built with string formatting or concatenation, which allows SQL injection. Pass the values as query parameters instead.\n\n<b>References:</b>\n - [Rule](https://github.com/u-ways/oss-security-workflows)\n - [https://peps.python.org/pep-0249/#paramstyle](https://peps.python.org/pep-0249/#paramstyle)\n",
+                "text": "This SQL statement is built with string formatting or concatenation, which allows SQL injection. Pass the values as query parameters instead."
+              },
+              "helpUri": "https://github.com/u-ways/oss-security-workflows",
+              "id": "python-sql-string-format",
+              "name": "python-sql-string-format",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')",
+                  "security"
+                ],
+                "security-severity": "8.0"
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: python-sql-string-format"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "subprocess runs this command through a shell with a value that is not a literal string, which allows shell injection. Pass the arguments as a list and drop shell=True."
+              },
+              "help": {
+                "markdown": "subprocess runs this command through a shell with a value that is not a literal string, which allows shell injection. Pass the arguments as a list and drop shell=True.\n\n<b>References:</b>\n - [Rule](https://github.com/u-ways/oss-security-workflows)\n - [https://docs.python.org/3/library/subprocess.html#security-considerations](https://docs.python.org/3/library/subprocess.html#security-considerations)\n",
+                "text": "subprocess runs this command through a shell with a value that is not a literal string, which allows shell injection. Pass the arguments as a list and drop shell=True."
+              },
+              "helpUri": "https://github.com/u-ways/oss-security-workflows",
+              "id": "python-subprocess-shell-true",
+              "name": "python-subprocess-shell-true",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')",
+                  "security"
+                ],
+                "security-severity": "8.0"
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: python-subprocess-shell-true"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "fullDescription": {
+                "text": "tempfile.mktemp returns a name without creating the file, so another process can create it first. Use tempfile.mkstemp or tempfile.NamedTemporaryFile."
+              },
+              "help": {
+                "markdown": "tempfile.mktemp returns a name without creating the file, so another process can create it first. Use tempfile.mkstemp or tempfile.NamedTemporaryFile.\n\n<b>References:</b>\n - [Rule](https://github.com/u-ways/oss-security-workflows)\n - [https://docs.python.org/3/library/tempfile.html#tempfile.mktemp](https://docs.python.org/3/library/tempfile.html#tempfile.mktemp)\n",
+                "text": "tempfile.mktemp returns a name without creating the file, so another process can create it first. Use tempfile.mkstemp or tempfile.NamedTemporaryFile."
+              },
+              "helpUri": "https://github.com/u-ways/oss-security-workflows",
+              "id": "python-tempfile-mktemp",
+              "name": "python-tempfile-mktemp",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-377: Insecure Temporary File",
+                  "security"
+                ],
+                "security-severity": "3.0"
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: python-tempfile-mktemp"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "MD5 and SHA-1 are broken for security use. Use SHA-256 or stronger, or pass usedforsecurity=False when the hash protects nothing."
+              },
+              "help": {
+                "markdown": "MD5 and SHA-1 are broken for security use. Use SHA-256 or stronger, or pass usedforsecurity=False when the hash protects nothing.\n\n<b>References:</b>\n - [Rule](https://github.com/u-ways/oss-security-workflows)\n - [https://docs.python.org/3/library/hashlib.html](https://docs.python.org/3/library/hashlib.html)\n",
+                "text": "MD5 and SHA-1 are broken for security use. Use SHA-256 or stronger, or pass usedforsecurity=False when the hash protects nothing."
+              },
+              "helpUri": "https://github.com/u-ways/oss-security-workflows",
+              "id": "python-weak-hash",
+              "name": "python-weak-hash",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-328: Use of Weak Hash",
+                  "security"
+                ],
+                "security-severity": "5.5"
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: python-weak-hash"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "This PyYAML call can build arbitrary Python objects from the document, which allows code execution. Use yaml.safe_load, or yaml.load with Loader=yaml.SafeLoader."
+              },
+              "help": {
+                "markdown": "This PyYAML call can build arbitrary Python objects from the document, which allows code execution. Use yaml.safe_load, or yaml.load with Loader=yaml.SafeLoader.\n\n<b>References:</b>\n - [Rule](https://github.com/u-ways/oss-security-workflows)\n - [https://pyyaml.org/wiki/PyYAMLDocumentation](https://pyyaml.org/wiki/PyYAMLDocumentation)\n",
+                "text": "This PyYAML call can build arbitrary Python objects from the document, which allows code execution. Use yaml.safe_load, or yaml.load with Loader=yaml.SafeLoader."
+              },
+              "helpUri": "https://github.com/u-ways/oss-security-workflows",
+              "id": "python-yaml-unsafe-load",
+              "name": "python-yaml-unsafe-load",
+              "properties": {
+                "precision": "very-high",
+                "tags": [
+                  "CWE-502: Deserialization of Untrusted Data",
+                  "security"
+                ],
+                "security-severity": "8.0"
+              },
+              "shortDescription": {
+                "text": "Opengrep Finding: python-yaml-unsafe-load"
+              }
+            }
+          ],
+          "semanticVersion": "2.0.0"
+        }
+      }
+    }
+  ],
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/schemas/sarif-schema-2.1.0.json"
+}

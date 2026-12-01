@@ -1,0 +1,885 @@
+# The reusable security workflow. Callers pin this file by commit SHA and require
+# "<caller job name> / Result". Every composite action runs from a checkout of
+# this repository at the workflow's own commit (docs/adr/001-compose-actions-from-the-workflows-own-commit.md).
+name: "Security"
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: "The directory to scan, relative to the repository root. SCA, licences, SAST, secrets and IaC scan only this directory."
+        type: string
+        default: "."
+      exclude-paths:
+        description: "Repository-relative path prefixes to leave out of every scan, separated by new lines or commas. Findings under them are reported as excluded by path."
+        type: string
+        default: ""
+      artifact-slug:
+        description: "A suffix for every artifact name, needed when one workflow run calls this workflow more than once. It is lower-cased and reduced to letters, digits, dots, underscores and hyphens."
+        type: string
+        default: ""
+      artifact-retention-days:
+        description: "How many days to keep the report and SBOM artifacts, from 1 to 90."
+        type: number
+        default: 30
+      post-pr-comment:
+        description: "Whether to keep one sticky comment per tool on pull requests while that tool has active findings."
+        type: boolean
+        default: true
+      upload-sarif:
+        description: "Whether to upload the SARIF reports to GitHub Code Scanning. Excluded findings are left out of the upload."
+        type: boolean
+        default: false
+      scan-in-merge-queue:
+        description: "Whether to run the scans on merge_group events. By default they are skipped there, because the pull request was already scanned."
+        type: boolean
+        default: false
+      runs-on:
+        description: "The runner for every job: a label, or a JSON array of labels such as [\"self-hosted\", \"linux\", \"x64\"]. Only Linux x86-64 runners are supported."
+        type: string
+        default: "ubuntu-26.04"
+      timeout-minutes:
+        description: "The timeout of each scan job, in minutes."
+        type: number
+        default: 20
+      sca:
+        description: "Whether to scan the dependencies in the repository's lockfiles for known vulnerabilities with syft and grype."
+        type: boolean
+        default: true
+      licences:
+        description: "Whether to check the licences of the repository's dependencies against a policy with grant."
+        type: boolean
+        default: true
+      sast:
+        description: "Whether to scan the code for insecure patterns with Opengrep."
+        type: boolean
+        default: true
+      secrets:
+        description: "Whether to scan the working tree and the changed commits for secrets with gitleaks."
+        type: boolean
+        default: true
+      iac:
+        description: "Whether to scan infrastructure as code, Kubernetes and Helm manifests and Dockerfiles with checkov and hadolint."
+        type: boolean
+        default: true
+      workflow-lint:
+        description: "Whether to lint the GitHub Actions workflows and actions with zizmor and actionlint."
+        type: boolean
+        default: true
+      dependency-review:
+        description: "Whether to review the dependencies a pull request adds against GitHub's advisory database. It runs on pull_request events only."
+        type: boolean
+        default: true
+      scorecard:
+        description: "Whether to run the OpenSSF Scorecard checks. They run on public repositories only."
+        type: boolean
+        default: false
+      sca-fail-on:
+        description: "The lowest severity of dependency vulnerability that fails the scan: CRITICAL, HIGH, MEDIUM or LOW, with |fixed to count only vulnerabilities that have a fix, or empty to report only."
+        type: string
+        default: "HIGH|fixed"
+      licences-fail-on:
+        description: "The lowest severity of licence finding that fails the scan: CRITICAL, HIGH, MEDIUM or LOW, or empty to report only. Denied licences are HIGH and missing licences LOW."
+        type: string
+        default: "HIGH"
+      sast-fail-on:
+        description: "The lowest severity of code finding that fails the scan: CRITICAL, HIGH, MEDIUM or LOW, or empty to report only."
+        type: string
+        default: "HIGH"
+      secrets-fail-on:
+        description: "The lowest severity of secret finding that fails the scan: CRITICAL, HIGH, MEDIUM or LOW, or empty to report only. Every secret is CRITICAL."
+        type: string
+        default: "HIGH"
+      iac-fail-on:
+        description: "The lowest severity of infrastructure finding that fails the scan: CRITICAL, HIGH, MEDIUM or LOW, or empty to report only."
+        type: string
+        default: "HIGH"
+      workflow-lint-fail-on:
+        description: "The lowest severity of workflow finding that fails the scan: CRITICAL, HIGH, MEDIUM or LOW, or empty to report only."
+        type: string
+        default: "HIGH"
+      container-scan-fail-on:
+        description: "The lowest severity of image vulnerability that fails the scan: CRITICAL, HIGH, MEDIUM or LOW, with |fixed to count only vulnerabilities that have a fix, or empty to report only."
+        type: string
+        default: "CRITICAL|fixed"
+      dependency-review-fail-on:
+        description: "The lowest severity of advisory on an added dependency that fails the review: CRITICAL, HIGH, MEDIUM or LOW, or empty to report only."
+        type: string
+        default: "HIGH"
+      scorecard-fail-on:
+        description: "The lowest risk of a Scorecard check below the top score that fails the scan: CRITICAL, HIGH, MEDIUM or LOW, or empty to report only."
+        type: string
+        default: ""
+      sca-exclusions:
+        description: "Time-boxed exclusions for dependency vulnerabilities, one ID,YYYY-MM-DD[,reason] per line, where the ID is a CVE, GHSA or other vulnerability ID. Each lasts until the day before its date, for at most 366 days."
+        type: string
+        default: ""
+      licences-exclusions:
+        description: "Time-boxed exclusions for licence findings, one ID,YYYY-MM-DD[,reason] per line, where the ID is a package name or package URL. Each lasts until the day before its date, for at most 366 days."
+        type: string
+        default: ""
+      sast-exclusions:
+        description: "Time-boxed exclusions for code findings, one ID,YYYY-MM-DD[,reason] per line, where the ID is a rule ID. Each lasts until the day before its date, for at most 366 days."
+        type: string
+        default: ""
+      secrets-exclusions:
+        description: "Time-boxed exclusions for secrets, one ID,YYYY-MM-DD[,reason] per line, where the ID is a gitleaks fingerprint. Each lasts until the day before its date, for at most 366 days."
+        type: string
+        default: ""
+      iac-exclusions:
+        description: "Time-boxed exclusions for infrastructure findings, one ID,YYYY-MM-DD[,reason] per line, where the ID is a checkov check ID or a hadolint rule ID. Each lasts until the day before its date, for at most 366 days."
+        type: string
+        default: ""
+      workflow-lint-exclusions:
+        description: "Time-boxed exclusions for workflow findings, one ID,YYYY-MM-DD[,reason] per line, where the ID is a zizmor audit ID or an actionlint kind. Each lasts until the day before its date, for at most 366 days."
+        type: string
+        default: ""
+      container-scan-exclusions:
+        description: "Time-boxed exclusions for image vulnerabilities, one ID,YYYY-MM-DD[,reason] per line, where the ID is a CVE, GHSA or other vulnerability ID. Each lasts until the day before its date, for at most 366 days."
+        type: string
+        default: ""
+      dependency-review-exclusions:
+        description: "Time-boxed exclusions for dependency review findings, one ID,YYYY-MM-DD[,reason] per line, where the ID is a GHSA ID. Each lasts until the day before its date, for at most 366 days."
+        type: string
+        default: ""
+      scorecard-exclusions:
+        description: "Time-boxed exclusions for Scorecard findings, one ID,YYYY-MM-DD[,reason] per line, where the ID is a check name. Each lasts until the day before its date, for at most 366 days."
+        type: string
+        default: ""
+      sca-require-lockfiles:
+        description: "Whether a manifest that declares dependencies without a lockfile, or declared dependencies that resolve to no packages, fail the SCA scan. When false they only warn."
+        type: boolean
+        default: true
+      licences-policy:
+        description: "A grant policy file, relative to the repository root, that replaces the built-in licence policy."
+        type: string
+        default: ""
+      sast-rules:
+        description: "Opengrep rule files or directories, relative to the repository root, one per line, that run in addition to the default rules. Registry rules and URLs are not accepted."
+        type: string
+        default: ""
+      sast-default-rules:
+        description: "Whether to run this workflow's default Opengrep rules."
+        type: boolean
+        default: true
+      secrets-history:
+        description: "Which commits to scan for secrets besides the working tree: changes (the commits a pull request or push adds), full (the whole history) or none."
+        type: string
+        default: "changes"
+      workflow-lint-root:
+        description: "The directory whose .github/workflows/ and actions are linted, relative to the repository root. It is independent of working-directory."
+        type: string
+        default: "."
+      image:
+        description: "One container image to scan, with a tag, a sha256 digest or both, for example ghcr.io/owner/app:1.2.3. With image-artifact it names a tag inside the tar and must not carry a digest."
+        type: string
+        default: ""
+      image-artifact:
+        description: "The name of an artifact from this run holding one tar written by docker save with one image, to scan an image before it is pushed."
+        type: string
+        default: ""
+    secrets:
+      REGISTRY_USERNAME:
+        description: "The user name for reading a private image from a registry other than GitHub Container Registry. Pass it together with REGISTRY_PASSWORD."
+        required: false
+      REGISTRY_PASSWORD:
+        description: "The password or token for reading a private image from a registry other than GitHub Container Registry. Pass it together with REGISTRY_USERNAME."
+        required: false
+      SCORECARD_TOKEN:
+        description: "A token for the Scorecard checks the job token cannot read, such as Branch-Protection. The job token is used when it is not set."
+        required: false
+    outputs:
+      results:
+        description: "The result of every scan as JSON keyed by scan job id, each with result (passed, failed or skipped) and detail."
+        value: ${{ jobs.result.outputs.results }}
+      image-id:
+        description: "For an image-artifact tar, the ID that docker image inspect reports after docker load of that tar under the image store that wrote it; compare it before pushing. Empty for a registry image."
+        value: ${{ jobs.container-scan.outputs.image-id }}
+      image-digest:
+        description: "For a registry image, the manifest digest of the platform image that was scanned. Empty for a tar."
+        value: ${{ jobs.container-scan.outputs.image-digest }}
+      image-config-digest:
+        description: "The scanned platform image's config digest, the same under every image store."
+        value: ${{ jobs.container-scan.outputs.image-config-digest }}
+      image-counts:
+        description: "The image's active findings per severity as JSON, whatever their fix state, with a fixable object counting only those that have a fixed version."
+        value: ${{ jobs.container-scan.outputs.image-counts }}
+      image-sbom-artifact:
+        description: "The name of the image SBOM artifact (CycloneDX 1.6 JSON), empty when no image was scanned. It is one unarchived file, so download it with actions/download-artifact v8 or later."
+        value: ${{ jobs.container-scan.outputs.image-sbom-artifact }}
+      sbom-artifact:
+        description: "The name of the repository SBOM artifact (CycloneDX 1.6 JSON), empty when SCA did not run. It is one unarchived file, so download it with actions/download-artifact v8 or later."
+        value: ${{ jobs.sca.outputs.sbom-artifact }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    name: "Plan"
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: 5
+    permissions: {} # Plan reads only public metadata and this public repository
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+      reasons: ${{ steps.plan.outputs.reasons }}
+      artifact-slug: ${{ steps.plan.outputs.artifact-slug }}
+      exclude-paths: ${{ steps.plan.outputs.exclude-paths }}
+      image-ref: ${{ steps.plan.outputs.image-ref }}
+      visibility: ${{ steps.plan.outputs.visibility }}
+    steps:
+      - name: "Reserve the workflow's directory"
+        # language=bash
+        run: |
+          if [[ -d .git ]] && git ls-files --error-unmatch .oss-security-workflows >/dev/null 2>&1; then
+            echo "::error title=Security::.oss-security-workflows is reserved by the security workflow. Rename it in your repository."
+            exit 1
+          fi
+          rm -rf .oss-security-workflows # a leftover from an earlier run on a persistent runner
+          if [[ -d .git ]]; then printf '/.oss-security-workflows/\n' >>.git/info/exclude; fi
+      - name: "Check out the security workflow at its own commit"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .oss-security-workflows
+          sparse-checkout: .github/actions
+          persist-credentials: false
+      - name: "Validate the inputs and plan the scans"
+        id: plan
+        uses: ./.oss-security-workflows/.github/actions/plan-scans
+        with:
+          inputs: ${{ toJSON(inputs) }}
+          event-name: ${{ github.event_name }}
+          repository: ${{ github.repository }}
+
+  sca:
+    name: "SCA"
+    needs: plan
+    if: ${{ fromJSON(needs.plan.outputs.run).sca }}
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository
+      pull-requests: write # keep one sticky comment per tool on pull requests
+      security-events: write # upload SARIF to Code Scanning when upload-sarif is true
+    outputs:
+      summary: ${{ steps.enforce.outputs.summary }}
+      sbom-artifact: ${{ steps.syft.outputs.sbom-artifact }}
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Reserve the workflow's directory"
+        # language=bash
+        run: |
+          if [[ -d .git ]] && git ls-files --error-unmatch .oss-security-workflows >/dev/null 2>&1; then
+            echo "::error title=Security::.oss-security-workflows is reserved by the security workflow. Rename it in your repository."
+            exit 1
+          fi
+          rm -rf .oss-security-workflows # a leftover from an earlier run on a persistent runner
+          if [[ -d .git ]]; then printf '/.oss-security-workflows/\n' >>.git/info/exclude; fi
+      - name: "Check out the security workflow at its own commit"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .oss-security-workflows
+          sparse-checkout: .github/actions
+          persist-credentials: false
+      - name: "Check the licence policy"
+        if: ${{ inputs.licences }}
+        uses: ./.oss-security-workflows/.github/actions/grant
+        with:
+          mode: check-policy
+          policy: ${{ inputs.licences-policy }}
+      - name: "Build the SBOM"
+        id: syft
+        uses: ./.oss-security-workflows/.github/actions/syft
+        with:
+          working-directory: ${{ inputs.working-directory }}
+          exclude-paths: ${{ needs.plan.outputs.exclude-paths }}
+          licences: ${{ inputs.licences }}
+          require-lockfiles: ${{ inputs.sca-require-lockfiles }}
+          artifact-slug: ${{ needs.plan.outputs.artifact-slug }}
+          artifact-retention-days: ${{ inputs.artifact-retention-days }}
+      - name: "Scan the dependencies"
+        id: grype
+        if: ${{ inputs.sca }}
+        uses: ./.oss-security-workflows/.github/actions/grype
+        with:
+          sbom: ${{ steps.syft.outputs.sbom }}
+          working-directory: ${{ inputs.working-directory }}
+      - name: "Report the dependency findings"
+        if: ${{ inputs.sca }}
+        uses: ./.oss-security-workflows/.github/actions/report-findings
+        with:
+          tool: grype
+          scan: sca
+          document: ${{ steps.grype.outputs.document }}
+          native-report: ${{ steps.grype.outputs.native }}
+          sarif: derived
+          exclude-paths: ${{ needs.plan.outputs.exclude-paths }}
+          exclusions: ${{ inputs.sca-exclusions }}
+          fail-on: ${{ inputs.sca-fail-on }}
+          artifact-slug: ${{ needs.plan.outputs.artifact-slug }}
+          artifact-retention-days: ${{ inputs.artifact-retention-days }}
+          upload-sarif: ${{ inputs.upload-sarif }}
+          post-pr-comment: ${{ inputs.post-pr-comment }}
+          workflow-sha: ${{ job.workflow_sha }}
+      - name: "Check the licences"
+        id: grant
+        if: ${{ inputs.licences }}
+        uses: ./.oss-security-workflows/.github/actions/grant
+        with:
+          policy: ${{ inputs.licences-policy }}
+          sbom: ${{ steps.syft.outputs.sbom }}
+          packages: ${{ steps.syft.outputs.packages-file }}
+          working-directory: ${{ inputs.working-directory }}
+      - name: "Report the licence findings"
+        if: ${{ inputs.licences }}
+        uses: ./.oss-security-workflows/.github/actions/report-findings
+        with:
+          tool: grant
+          scan: licences
+          document: ${{ steps.grant.outputs.document }}
+          native-report: ${{ steps.grant.outputs.native }}
+          sarif: none
+          exclude-paths: ${{ needs.plan.outputs.exclude-paths }}
+          exclusions: ${{ inputs.licences-exclusions }}
+          fail-on: ${{ inputs.licences-fail-on }}
+          artifact-slug: ${{ needs.plan.outputs.artifact-slug }}
+          artifact-retention-days: ${{ inputs.artifact-retention-days }}
+          upload-sarif: ${{ inputs.upload-sarif }}
+          post-pr-comment: ${{ inputs.post-pr-comment }}
+          workflow-sha: ${{ job.workflow_sha }}
+      - name: "Enforce the gates"
+        id: enforce
+        uses: ./.oss-security-workflows/.github/actions/enforce-gates
+
+  sast:
+    name: "SAST"
+    needs: plan
+    if: ${{ fromJSON(needs.plan.outputs.run)['sast'] }}
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository
+      pull-requests: write # keep one sticky comment per tool on pull requests
+      security-events: write # upload SARIF to Code Scanning when upload-sarif is true
+    outputs:
+      summary: ${{ steps.enforce.outputs.summary }}
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Reserve the workflow's directory"
+        # language=bash
+        run: |
+          if [[ -d .git ]] && git ls-files --error-unmatch .oss-security-workflows >/dev/null 2>&1; then
+            echo "::error title=Security::.oss-security-workflows is reserved by the security workflow. Rename it in your repository."
+            exit 1
+          fi
+          rm -rf .oss-security-workflows # a leftover from an earlier run on a persistent runner
+          if [[ -d .git ]]; then printf '/.oss-security-workflows/\n' >>.git/info/exclude; fi
+      - name: "Check out the security workflow at its own commit"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .oss-security-workflows
+          sparse-checkout: .github/actions
+          persist-credentials: false
+      - name: "Scan the code"
+        id: opengrep
+        uses: ./.oss-security-workflows/.github/actions/opengrep
+        with:
+          working-directory: ${{ inputs.working-directory }}
+          exclude-paths: ${{ needs.plan.outputs.exclude-paths }}
+          sast-rules: ${{ inputs.sast-rules }}
+          default-rules: ${{ inputs.sast-default-rules }}
+      - name: "Report the opengrep findings"
+        uses: ./.oss-security-workflows/.github/actions/report-findings
+        with:
+          tool: opengrep
+          scan: sast
+          document: ${{ steps.opengrep.outputs.document }}
+          native-report: ${{ steps.opengrep.outputs.native }}
+          native-sarif: ${{ steps.opengrep.outputs.sarif }}
+          sarif: native
+          exclude-paths: ${{ needs.plan.outputs.exclude-paths }}
+          exclusions: ${{ inputs.sast-exclusions }}
+          fail-on: ${{ inputs.sast-fail-on }}
+          artifact-slug: ${{ needs.plan.outputs.artifact-slug }}
+          artifact-retention-days: ${{ inputs.artifact-retention-days }}
+          upload-sarif: ${{ inputs.upload-sarif }}
+          post-pr-comment: ${{ inputs.post-pr-comment }}
+          workflow-sha: ${{ job.workflow_sha }}
+      - name: "Enforce the gates"
+        id: enforce
+        uses: ./.oss-security-workflows/.github/actions/enforce-gates
+
+  iac:
+    name: "IaC"
+    needs: plan
+    if: ${{ fromJSON(needs.plan.outputs.run)['iac'] }}
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository
+      pull-requests: write # keep one sticky comment per tool on pull requests
+      security-events: write # upload SARIF to Code Scanning when upload-sarif is true
+    outputs:
+      summary: ${{ steps.enforce.outputs.summary }}
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Reserve the workflow's directory"
+        # language=bash
+        run: |
+          if [[ -d .git ]] && git ls-files --error-unmatch .oss-security-workflows >/dev/null 2>&1; then
+            echo "::error title=Security::.oss-security-workflows is reserved by the security workflow. Rename it in your repository."
+            exit 1
+          fi
+          rm -rf .oss-security-workflows # a leftover from an earlier run on a persistent runner
+          if [[ -d .git ]]; then printf '/.oss-security-workflows/\n' >>.git/info/exclude; fi
+      - name: "Check out the security workflow at its own commit"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .oss-security-workflows
+          sparse-checkout: .github/actions
+          persist-credentials: false
+      - name: "Scan the infrastructure code"
+        id: checkov
+        uses: ./.oss-security-workflows/.github/actions/checkov
+        with:
+          working-directory: ${{ inputs.working-directory }}
+          exclude-paths: ${{ needs.plan.outputs.exclude-paths }}
+      - name: "Report the checkov findings"
+        uses: ./.oss-security-workflows/.github/actions/report-findings
+        with:
+          tool: checkov
+          scan: iac
+          document: ${{ steps.checkov.outputs.document }}
+          native-report: ${{ steps.checkov.outputs.native }}
+          native-sarif: ${{ steps.checkov.outputs.sarif }}
+          sarif: native
+          exclude-paths: ${{ needs.plan.outputs.exclude-paths }}
+          exclusions: ${{ inputs.iac-exclusions }}
+          fail-on: ${{ inputs.iac-fail-on }}
+          artifact-slug: ${{ needs.plan.outputs.artifact-slug }}
+          artifact-retention-days: ${{ inputs.artifact-retention-days }}
+          upload-sarif: ${{ inputs.upload-sarif }}
+          post-pr-comment: ${{ inputs.post-pr-comment }}
+          workflow-sha: ${{ job.workflow_sha }}
+      - name: "Lint the Dockerfiles"
+        id: hadolint
+        uses: ./.oss-security-workflows/.github/actions/hadolint
+        with:
+          working-directory: ${{ inputs.working-directory }}
+          exclude-paths: ${{ needs.plan.outputs.exclude-paths }}
+      - name: "Report the hadolint findings"
+        uses: ./.oss-security-workflows/.github/actions/report-findings
+        with:
+          tool: hadolint
+          scan: iac
+          document: ${{ steps.hadolint.outputs.document }}
+          native-report: ${{ steps.hadolint.outputs.native }}
+          sarif: derived
+          exclude-paths: ${{ needs.plan.outputs.exclude-paths }}
+          exclusions: ${{ inputs.iac-exclusions }}
+          fail-on: ${{ inputs.iac-fail-on }}
+          artifact-slug: ${{ needs.plan.outputs.artifact-slug }}
+          artifact-retention-days: ${{ inputs.artifact-retention-days }}
+          upload-sarif: ${{ inputs.upload-sarif }}
+          post-pr-comment: ${{ inputs.post-pr-comment }}
+          workflow-sha: ${{ job.workflow_sha }}
+      - name: "Enforce the gates"
+        id: enforce
+        uses: ./.oss-security-workflows/.github/actions/enforce-gates
+
+  secrets:
+    name: "Secrets"
+    needs: plan
+    if: ${{ fromJSON(needs.plan.outputs.run)['secrets'] }}
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository
+      pull-requests: write # keep one sticky comment per tool on pull requests
+      security-events: write # upload SARIF to Code Scanning when upload-sarif is true
+    outputs:
+      summary: ${{ steps.enforce.outputs.summary }}
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the history scan reads the commits a change adds
+          persist-credentials: false
+      - name: "Reserve the workflow's directory"
+        # language=bash
+        run: |
+          if [[ -d .git ]] && git ls-files --error-unmatch .oss-security-workflows >/dev/null 2>&1; then
+            echo "::error title=Security::.oss-security-workflows is reserved by the security workflow. Rename it in your repository."
+            exit 1
+          fi
+          rm -rf .oss-security-workflows # a leftover from an earlier run on a persistent runner
+          if [[ -d .git ]]; then printf '/.oss-security-workflows/\n' >>.git/info/exclude; fi
+      - name: "Check out the security workflow at its own commit"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .oss-security-workflows
+          sparse-checkout: .github/actions
+          persist-credentials: false
+      - name: "Scan for secrets"
+        id: gitleaks
+        uses: ./.oss-security-workflows/.github/actions/gitleaks
+        with:
+          working-directory: ${{ inputs.working-directory }}
+          exclude-paths: ${{ needs.plan.outputs.exclude-paths }}
+          history: ${{ inputs.secrets-history }}
+      - name: "Report the gitleaks findings"
+        uses: ./.oss-security-workflows/.github/actions/report-findings
+        with:
+          tool: gitleaks
+          scan: secrets
+          document: ${{ steps.gitleaks.outputs.document }}
+          native-report: ${{ steps.gitleaks.outputs.native }}
+          sarif: derived
+          exclude-paths: ${{ needs.plan.outputs.exclude-paths }}
+          exclusions: ${{ inputs.secrets-exclusions }}
+          fail-on: ${{ inputs.secrets-fail-on }}
+          artifact-slug: ${{ needs.plan.outputs.artifact-slug }}
+          artifact-retention-days: ${{ inputs.artifact-retention-days }}
+          upload-sarif: ${{ inputs.upload-sarif }}
+          post-pr-comment: ${{ inputs.post-pr-comment }}
+          workflow-sha: ${{ job.workflow_sha }}
+      - name: "Enforce the gates"
+        id: enforce
+        uses: ./.oss-security-workflows/.github/actions/enforce-gates
+
+  workflow-lint:
+    name: "Workflow lint"
+    needs: plan
+    if: ${{ fromJSON(needs.plan.outputs.run)['workflow-lint'] }}
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository
+      pull-requests: write # keep one sticky comment per tool on pull requests
+      security-events: write # upload SARIF to Code Scanning when upload-sarif is true
+    outputs:
+      summary: ${{ steps.enforce.outputs.summary }}
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Reserve the workflow's directory"
+        # language=bash
+        run: |
+          if [[ -d .git ]] && git ls-files --error-unmatch .oss-security-workflows >/dev/null 2>&1; then
+            echo "::error title=Security::.oss-security-workflows is reserved by the security workflow. Rename it in your repository."
+            exit 1
+          fi
+          rm -rf .oss-security-workflows # a leftover from an earlier run on a persistent runner
+          if [[ -d .git ]]; then printf '/.oss-security-workflows/\n' >>.git/info/exclude; fi
+      - name: "Check out the security workflow at its own commit"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .oss-security-workflows
+          sparse-checkout: .github/actions
+          persist-credentials: false
+      - name: "Audit the workflows"
+        id: zizmor
+        uses: ./.oss-security-workflows/.github/actions/zizmor
+        with:
+          root: ${{ inputs.workflow-lint-root }}
+      - name: "Report the zizmor findings"
+        uses: ./.oss-security-workflows/.github/actions/report-findings
+        with:
+          tool: zizmor
+          scan: workflow-lint
+          document: ${{ steps.zizmor.outputs.document }}
+          native-report: ${{ steps.zizmor.outputs.native }}
+          sarif: derived
+          exclude-paths: ${{ needs.plan.outputs.exclude-paths }}
+          exclusions: ${{ inputs.workflow-lint-exclusions }}
+          fail-on: ${{ inputs.workflow-lint-fail-on }}
+          artifact-slug: ${{ needs.plan.outputs.artifact-slug }}
+          artifact-retention-days: ${{ inputs.artifact-retention-days }}
+          upload-sarif: ${{ inputs.upload-sarif }}
+          post-pr-comment: ${{ inputs.post-pr-comment }}
+          workflow-sha: ${{ job.workflow_sha }}
+      - name: "Check the workflows"
+        id: actionlint
+        uses: ./.oss-security-workflows/.github/actions/actionlint
+        with:
+          root: ${{ inputs.workflow-lint-root }}
+      - name: "Report the actionlint findings"
+        uses: ./.oss-security-workflows/.github/actions/report-findings
+        with:
+          tool: actionlint
+          scan: workflow-lint
+          document: ${{ steps.actionlint.outputs.document }}
+          native-report: ${{ steps.actionlint.outputs.native }}
+          sarif: derived
+          exclude-paths: ${{ needs.plan.outputs.exclude-paths }}
+          exclusions: ${{ inputs.workflow-lint-exclusions }}
+          fail-on: ${{ inputs.workflow-lint-fail-on }}
+          artifact-slug: ${{ needs.plan.outputs.artifact-slug }}
+          artifact-retention-days: ${{ inputs.artifact-retention-days }}
+          upload-sarif: ${{ inputs.upload-sarif }}
+          post-pr-comment: ${{ inputs.post-pr-comment }}
+          workflow-sha: ${{ job.workflow_sha }}
+      - name: "Enforce the gates"
+        id: enforce
+        uses: ./.oss-security-workflows/.github/actions/enforce-gates
+
+  container-scan:
+    name: "Container scan"
+    needs: plan
+    if: ${{ fromJSON(needs.plan.outputs.run)['container-scan'] }}
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    # No permissions block: the job inherits the caller's grant, so it can read a
+    # private ghcr.io image only when the caller grants packages: read. It checks
+    # out no repository code and runs none.
+    # zizmor: ignore[excessive-permissions] the job must inherit packages: read from the caller (docs/adr/005-grant-least-privilege-per-job.md)
+    outputs:
+      summary: ${{ steps.enforce.outputs.summary }}
+      image-id: ${{ steps.resolve.outputs.image-id }}
+      image-config-digest: ${{ steps.syft.outputs.image-config-digest }}
+      image-digest: ${{ steps.syft.outputs.image-digest }}
+      image-counts: ${{ steps.report.outputs.counts }}
+      image-sbom-artifact: ${{ steps.syft.outputs.sbom-artifact }}
+    steps:
+      - name: "Reserve the workflow's directory"
+        # language=bash
+        run: |
+          if [[ -d .git ]] && git ls-files --error-unmatch .oss-security-workflows >/dev/null 2>&1; then
+            echo "::error title=Security::.oss-security-workflows is reserved by the security workflow. Rename it in your repository."
+            exit 1
+          fi
+          rm -rf .oss-security-workflows # a leftover from an earlier run on a persistent runner
+          if [[ -d .git ]]; then printf '/.oss-security-workflows/\n' >>.git/info/exclude; fi
+      - name: "Check out the security workflow at its own commit"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .oss-security-workflows
+          sparse-checkout: .github/actions
+          persist-credentials: false
+      - name: "Resolve the image"
+        id: resolve
+        uses: ./.oss-security-workflows/.github/actions/resolve-image
+        with:
+          image: ${{ needs.plan.outputs.image-ref }}
+          image-artifact: ${{ inputs.image-artifact }}
+      - name: "Build the image SBOM"
+        id: syft
+        uses: ./.oss-security-workflows/.github/actions/syft
+        env:
+          REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+        with:
+          mode: image
+          source: ${{ steps.resolve.outputs.source }}
+          image-ref: ${{ steps.resolve.outputs.image-ref || inputs.image-artifact }}
+          config-digest: ${{ steps.resolve.outputs.image-config-digest }}
+          artifact-slug: ${{ needs.plan.outputs.artifact-slug }}
+          artifact-retention-days: ${{ inputs.artifact-retention-days }}
+      - name: "Scan the image"
+        id: grype
+        uses: ./.oss-security-workflows/.github/actions/grype
+        with:
+          sbom: ${{ steps.syft.outputs.sbom }}
+          tool: grype-image
+          scan: container-scan
+          image-ref: ${{ steps.resolve.outputs.image-ref || inputs.image-artifact }}
+      - name: "Report the image findings"
+        id: report
+        uses: ./.oss-security-workflows/.github/actions/report-findings
+        with:
+          tool: grype-image
+          scan: container-scan
+          document: ${{ steps.grype.outputs.document }}
+          native-report: ${{ steps.grype.outputs.native }}
+          sarif: derived
+          exclude-paths: ${{ needs.plan.outputs.exclude-paths }}
+          exclusions: ${{ inputs.container-scan-exclusions }}
+          fail-on: ${{ inputs.container-scan-fail-on }}
+          artifact-slug: ${{ needs.plan.outputs.artifact-slug }}
+          artifact-retention-days: ${{ inputs.artifact-retention-days }}
+          upload-sarif: ${{ inputs.upload-sarif }}
+          post-pr-comment: ${{ inputs.post-pr-comment }}
+          workflow-sha: ${{ job.workflow_sha }}
+      - name: "Enforce the gates"
+        id: enforce
+        uses: ./.oss-security-workflows/.github/actions/enforce-gates
+
+  dependency-review:
+    name: "Dependency review"
+    needs: plan
+    if: ${{ fromJSON(needs.plan.outputs.run)['dependency-review'] }}
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # read the dependency graph compare API
+      pull-requests: write # keep one sticky comment per tool on pull requests
+      security-events: write # upload SARIF to Code Scanning when upload-sarif is true
+    outputs:
+      summary: ${{ steps.enforce.outputs.summary }}
+    steps:
+      - name: "Reserve the workflow's directory"
+        # language=bash
+        run: |
+          if [[ -d .git ]] && git ls-files --error-unmatch .oss-security-workflows >/dev/null 2>&1; then
+            echo "::error title=Security::.oss-security-workflows is reserved by the security workflow. Rename it in your repository."
+            exit 1
+          fi
+          rm -rf .oss-security-workflows # a leftover from an earlier run on a persistent runner
+          if [[ -d .git ]]; then printf '/.oss-security-workflows/\n' >>.git/info/exclude; fi
+      - name: "Check out the security workflow at its own commit"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .oss-security-workflows
+          sparse-checkout: .github/actions
+          persist-credentials: false
+      - name: "Review the added dependencies"
+        id: review
+        uses: ./.oss-security-workflows/.github/actions/dependency-review
+        with:
+          repository: ${{ github.repository }}
+          base-sha: ${{ github.event.pull_request.base.sha }}
+          head-sha: ${{ github.event.pull_request.head.sha }}
+      - name: "Report the dependency review findings"
+        uses: ./.oss-security-workflows/.github/actions/report-findings
+        with:
+          tool: dependency-review
+          scan: dependency-review
+          document: ${{ steps.review.outputs.document }}
+          native-report: ${{ steps.review.outputs.native }}
+          sarif: derived
+          exclude-paths: ${{ needs.plan.outputs.exclude-paths }}
+          exclusions: ${{ inputs.dependency-review-exclusions }}
+          fail-on: ${{ inputs.dependency-review-fail-on }}
+          artifact-slug: ${{ needs.plan.outputs.artifact-slug }}
+          artifact-retention-days: ${{ inputs.artifact-retention-days }}
+          upload-sarif: ${{ inputs.upload-sarif }}
+          post-pr-comment: ${{ inputs.post-pr-comment }}
+          workflow-sha: ${{ job.workflow_sha }}
+      - name: "Enforce the gates"
+        id: enforce
+        uses: ./.oss-security-workflows/.github/actions/enforce-gates
+
+  scorecard:
+    name: "Scorecard"
+    needs: plan
+    if: ${{ fromJSON(needs.plan.outputs.run).scorecard }}
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # let Scorecard read the repository through the API
+      pull-requests: write # keep one sticky comment per tool on pull requests
+    outputs:
+      summary: ${{ steps.enforce.outputs.summary }}
+    steps:
+      - name: "Reserve the workflow's directory"
+        # language=bash
+        run: |
+          if [[ -d .git ]] && git ls-files --error-unmatch .oss-security-workflows >/dev/null 2>&1; then
+            echo "::error title=Security::.oss-security-workflows is reserved by the security workflow. Rename it in your repository."
+            exit 1
+          fi
+          rm -rf .oss-security-workflows # a leftover from an earlier run on a persistent runner
+          if [[ -d .git ]]; then printf '/.oss-security-workflows/\n' >>.git/info/exclude; fi
+      - name: "Check out the security workflow at its own commit"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .oss-security-workflows
+          sparse-checkout: .github/actions
+          persist-credentials: false
+      - name: "Score the repository"
+        id: scorecard
+        uses: ./.oss-security-workflows/.github/actions/scorecard
+        env:
+          OSW_SCORECARD_TOKEN: ${{ secrets.SCORECARD_TOKEN }}
+        with:
+          repository: ${{ github.repository }}
+      - name: "Report the Scorecard findings"
+        uses: ./.oss-security-workflows/.github/actions/report-findings
+        with:
+          tool: scorecard
+          scan: scorecard
+          document: ${{ steps.scorecard.outputs.document }}
+          native-report: ${{ steps.scorecard.outputs.native }}
+          sarif: none
+          exclude-paths: ${{ needs.plan.outputs.exclude-paths }}
+          exclusions: ${{ inputs.scorecard-exclusions }}
+          fail-on: ${{ inputs.scorecard-fail-on }}
+          artifact-slug: ${{ needs.plan.outputs.artifact-slug }}
+          artifact-retention-days: ${{ inputs.artifact-retention-days }}
+          post-pr-comment: ${{ inputs.post-pr-comment }}
+          workflow-sha: ${{ job.workflow_sha }}
+      - name: "Enforce the gates"
+        id: enforce
+        uses: ./.oss-security-workflows/.github/actions/enforce-gates
+
+  result:
+    name: "Result"
+    if: ${{ always() }}
+    needs: [plan, sca, sast, secrets, iac, workflow-lint, container-scan, dependency-review, scorecard]
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: 5
+    permissions: {} # Result reads only the needs context and this public repository
+    outputs:
+      results: ${{ steps.result.outputs.results }}
+    steps:
+      - name: "Reserve the workflow's directory"
+        # language=bash
+        run: |
+          if [[ -d .git ]] && git ls-files --error-unmatch .oss-security-workflows >/dev/null 2>&1; then
+            echo "::error title=Security::.oss-security-workflows is reserved by the security workflow. Rename it in your repository."
+            exit 1
+          fi
+          rm -rf .oss-security-workflows # a leftover from an earlier run on a persistent runner
+          if [[ -d .git ]]; then printf '/.oss-security-workflows/\n' >>.git/info/exclude; fi
+      - name: "Check out the security workflow at its own commit"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .oss-security-workflows
+          sparse-checkout: .github/actions
+          persist-credentials: false
+      - name: "Summarise the scans"
+        id: result
+        uses: ./.oss-security-workflows/.github/actions/summarise-result
+        with:
+          needs: ${{ toJSON(needs) }}
+          run: ${{ needs.plan.outputs.run }}
+          reasons: ${{ needs.plan.outputs.reasons }}

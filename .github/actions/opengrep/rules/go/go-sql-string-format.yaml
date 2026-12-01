@@ -1,0 +1,27 @@
+rules:
+  - id: go-sql-string-format
+    message: >-
+      This SQL statement is built with fmt.Sprintf or concatenation, which allows SQL injection. Pass the
+      values as query arguments instead.
+    languages: [go]
+    severity: ERROR
+    metadata:
+      license: MIT
+      source: https://github.com/u-ways/oss-security-workflows
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+      security-severity: "8.0"
+      category: security
+      references:
+        - https://go.dev/doc/database/sql-injection
+    patterns:
+      - pattern-either:
+          - pattern: $DB.$METHOD(fmt.Sprintf(...), ...)
+          - pattern: $DB.$METHOD($CTX, fmt.Sprintf(...), ...)
+          - pattern: $DB.$METHOD("..." + $X, ...)
+          - pattern: $DB.$METHOD($CTX, "..." + $X, ...)
+          - pattern: $DB.$METHOD($X + "...", ...)
+          - pattern: $DB.$METHOD($CTX, $X + "...", ...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(Query|QueryRow|Exec|QueryContext|QueryRowContext|ExecContext|Prepare|PrepareContext)$

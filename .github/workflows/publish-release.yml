@@ -1,0 +1,31 @@
+name: "Publish release"
+
+# Releases are published with `just publish-release <tag>`, which also moves the
+# floating major tag. This check fails, naming that command, when a release was
+# published some other way and the tag did not follow.
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  check:
+    name: "Check the floating major tag"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read # read the tags
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Install pinned tools"
+        uses: ./.github/actions/setup-tools
+        with:
+          tools: just
+      - name: "Wait for v<major> to reach the release"
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: just check-release-tags "$TAG"

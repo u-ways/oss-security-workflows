@@ -1,0 +1,10 @@
+rules:
+  - id: fixture-print-call
+    message: A caller-supplied fixture rule matched a print() call.
+    languages: [python]
+    severity: WARNING
+    metadata:
+      license: MIT
+      source: https://github.com/u-ways/oss-security-workflows
+      description: Test rule for the e2e call; proves caller rules run beside the default rules.
+    pattern: print(...)

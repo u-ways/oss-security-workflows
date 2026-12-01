@@ -1,0 +1,6 @@
+{
+  "description": "Overrides of hadolint's levels (error HIGH, warning MEDIUM, info and style LOW) for single rules.",
+  "rules": {
+    "DL3002": "HIGH"
+  }
+}

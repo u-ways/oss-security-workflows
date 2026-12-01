@@ -1,0 +1,20 @@
+rules:
+  - id: go-tls-insecure-skip-verify
+    message: >-
+      InsecureSkipVerify turns off TLS certificate verification, which allows machine-in-the-middle attacks.
+      Trust the right CA with RootCAs instead.
+    languages: [go]
+    severity: WARNING
+    metadata:
+      license: MIT
+      source: https://github.com/u-ways/oss-security-workflows
+      cwe:
+        - "CWE-295: Improper Certificate Validation"
+      security-severity: "5.5"
+      category: security
+      references:
+        - https://pkg.go.dev/crypto/tls#Config
+    pattern-either:
+      - pattern: |
+          tls.Config{..., InsecureSkipVerify: true, ...}
+      - pattern: $CFG.InsecureSkipVerify = true

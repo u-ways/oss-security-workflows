@@ -1,0 +1,23 @@
+rules:
+  - id: bash-eval-dynamic
+    message: >-
+      eval runs a string built from a variable as code, which allows command injection when the value comes
+      from outside. Call the command directly with arrays.
+    languages: [bash]
+    severity: WARNING
+    metadata:
+      license: MIT
+      source: https://github.com/u-ways/oss-security-workflows
+      cwe:
+        - "CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code ('Eval Injection')"
+      security-severity: "5.5"
+      category: security
+      references:
+        - https://www.gnu.org/software/bash/manual/bash.html#index-eval
+    pattern-either:
+      - pattern: eval "$...ARGS"
+      - patterns:
+          - pattern: eval $ARG
+          - metavariable-regex:
+              metavariable: $ARG
+              regex: \$

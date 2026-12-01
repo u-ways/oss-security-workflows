@@ -1,0 +1,1 @@
+{"schemaVersion":2,"mediaType":"application/vnd.oci.image.index.v1+json","manifests":[{"mediaType":"application/vnd.oci.image.index.v1+json","digest":"sha256:8fa33576dac5d1032a4a9b0849c0d6bd79963991fca0c9ba220506b720ec5861","size":855,"annotations":{"io.containerd.image.name":"docker.io/osw-e2e/planted:default","org.opencontainers.image.ref.name":"default"}}]}

@@ -1,0 +1,47 @@
+name: "Plan scans"
+description: "Validates every security.yml input, then decides which scans run and why the others skip."
+inputs:
+  inputs:
+    description: "The workflow's inputs as JSON (toJSON(inputs))."
+    required: true
+  event-name:
+    description: "The triggering event's name."
+    required: true
+  repository:
+    description: "The caller repository, owner/name."
+    required: true
+  token:
+    description: "A token that can read the repository's metadata (its visibility)."
+    required: false
+    default: ${{ github.token }}
+outputs:
+  run:
+    description: "JSON object: for each scan job id, whether it runs."
+    value: ${{ steps.plan.outputs.run }}
+  reasons:
+    description: "JSON object: for each skipped scan job id, why it skips."
+    value: ${{ steps.plan.outputs.reasons }}
+  artifact-slug:
+    description: "The sanitised artifact slug, possibly empty."
+    value: ${{ steps.plan.outputs.artifact-slug }}
+  exclude-paths:
+    description: "The normalised exclude-paths, one per line, always with .oss-security-workflows."
+    value: ${{ steps.plan.outputs.exclude-paths }}
+  image-ref:
+    description: "The normalised image reference, or empty."
+    value: ${{ steps.plan.outputs.image-ref }}
+  visibility:
+    description: "The repository visibility: public, private, internal or unknown."
+    value: ${{ steps.plan.outputs.visibility }}
+runs:
+  using: "composite"
+  steps:
+    - name: "Validate the inputs and plan the scans"
+      id: plan
+      shell: bash
+      env:
+        OSW_INPUTS: ${{ inputs.inputs }}
+        OSW_EVENT_NAME: ${{ inputs.event-name }}
+        OSW_REPOSITORY: ${{ inputs.repository }}
+        GH_TOKEN: ${{ inputs.token }}
+      run: '"${GITHUB_ACTION_PATH}/plan-scans.sh"'

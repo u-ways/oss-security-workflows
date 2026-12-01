@@ -1,0 +1,28 @@
+rules:
+  - id: js-dom-html-sink
+    message: >-
+      A value that is not a literal string is written into the page as HTML, which allows cross-site scripting.
+      Use textContent, or sanitise the HTML first.
+    languages: [javascript, typescript]
+    severity: WARNING
+    metadata:
+      license: MIT
+      source: https://github.com/u-ways/oss-security-workflows
+      cwe:
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+      security-severity: "5.5"
+      category: security
+      references:
+        - https://developer.mozilla.org/en-US/docs/Web/API/Element/innerHTML#security_considerations
+    patterns:
+      - pattern-either:
+          - pattern: $EL.innerHTML = $HTML
+          - pattern: $EL.outerHTML = $HTML
+          - pattern: document.write($HTML)
+          - pattern: document.writeln($HTML)
+          - pattern: $EL.insertAdjacentHTML($POS, $HTML)
+      - pattern-not: $EL.innerHTML = "..."
+      - pattern-not: $EL.outerHTML = "..."
+      - pattern-not: document.write("...")
+      - pattern-not: document.writeln("...")
+      - pattern-not: $EL.insertAdjacentHTML($POS, "...")

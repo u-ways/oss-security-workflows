@@ -1,0 +1,92 @@
+#!/usr/bin/env bats
+# Tests for tests/e2e/assert.sh and assert-gate-failure.sh on stored reports.
+
+load helpers
+
+setup() {
+  reports="$BATS_TEST_TMPDIR/reports"
+  mkdir -p "$reports"
+  cp "$OSW_SAMPLES/grype/sca-planted.golden.json" "$reports/grype.scan.e2e-sca-planted.json"
+  jq '{artifacts: [.packages[] | {name, version, licenses: []}]}' "$OSW_SAMPLES/syft/sca-planted.golden.json" >"$reports/syft.sbom.e2e-sca-planted.syft.json"
+  expectations="$BATS_TEST_TMPDIR/expectations.json"
+  jq '{calls: {"e2e-sca-planted": .calls["e2e-sca-planted"]}, gates: .gates}' "$OSW_REPO_ROOT/tests/e2e/expectations.json" >"$expectations"
+}
+
+assert_e2e() { osw_run OSW_EXPECTATIONS="$expectations" "$@" "$OSW_REPO_ROOT/tests/e2e/assert.sh" "$reports" '{"e2e-planted": {"result": "success"}}'; }
+
+@test "the stored planted SCA reports meet their expectations" {
+  assert_e2e
+  assert_success
+  assert_output_contains "ok: e2e-sca-planted: grype.scan.e2e-sca-planted.json holds what was expected" "ok: e2e-sca-planted: syft.sbom.e2e-sca-planted.syft.json holds what was expected"
+}
+
+@test "a planted expectation pointed at a missing ID fails and names it" {
+  jq '.calls["e2e-sca-planted"].reports.grype.ids += [{"id": "CVE-0000-0000"}]' "$expectations" >"$expectations.new" && mv "$expectations.new" "$expectations"
+  assert_e2e
+  assert_failure
+  assert_output_contains 'grype.scan.e2e-sca-planted.json has no finding {"id":"CVE-0000-0000"}'
+}
+
+@test "an empty planted report fails and names the report" {
+  jq '.findings = []' "$reports/grype.scan.e2e-sca-planted.json" >"$reports/x" && mv "$reports/x" "$reports/grype.scan.e2e-sca-planted.json"
+  assert_e2e
+  assert_failure
+  assert_output_contains "the planted report grype.scan.e2e-sca-planted.json is empty"
+}
+
+@test "an SBOM that lacks a matched package fails" {
+  jq '.artifacts |= map(select(.name != "pyyaml"))' "$reports/syft.sbom.e2e-sca-planted.syft.json" >"$reports/x" && mv "$reports/x" "$reports/syft.sbom.e2e-sca-planted.syft.json"
+  assert_e2e
+  assert_failure
+  assert_output_contains "lacks the matched package pyyaml@5.3"
+}
+
+@test "a failed e2e call fails the assertions" {
+  osw_run OSW_EXPECTATIONS="$expectations" "$OSW_REPO_ROOT/tests/e2e/assert.sh" "$reports" '{"e2e-clean": {"result": "failure"}}'
+  assert_failure
+  assert_output_contains "e2e-clean ended failure; every e2e call must succeed"
+}
+
+@test "the planted secret must appear in no artifact" {
+  printf 'leaked value: plantedvalue\n' >"$reports/gitleaks.scan.e2e-secrets-planted.native.json"
+  assert_e2e OSW_PLANTED_SECRET=plantedvalue
+  assert_failure
+  assert_output_contains "the planted secret value appears in gitleaks.scan.e2e-secrets-planted.native.json"
+}
+
+@test "a gate test passes when enforce failed with errors naming the tool and the input" {
+  osw_run "$OSW_REPO_ROOT/tests/e2e/assert-gate-failure.sh" sca failure '["grype: 4 blocking findings breach sca-fail-on (HIGH|fixed). Fix them."]'
+  assert_success
+  osw_run "$OSW_REPO_ROOT/tests/e2e/assert-gate-failure.sh" iac failure '["checkov: 3 blocking findings breach iac-fail-on (HIGH)."]'
+  assert_failure
+  assert_output_contains "no enforce error names hadolint and iac-fail-on"
+}
+
+@test "a gate that stops failing fails the gate test, saying the outcome was success" {
+  osw_run "$OSW_REPO_ROOT/tests/e2e/assert-gate-failure.sh" iac success '[]'
+  assert_failure
+  assert_output_contains "the iac enforce step's outcome was success"
+}
+
+@test "image calls: docker load must give the image-id output, counts need a critical and a fixable object, registry digests are sha256" {
+  osw_use_stubs docker
+  osw_stub_handler docker <<'HANDLER'
+case $1 in
+  load) echo "Loaded image: osw-e2e/planted:e2e" ;;
+  image) echo "sha256:$(printf '1%.0s' {1..64})" ;;
+esac
+HANDLER
+  : >"$reports/e2e-image-planted.tar"
+  jq '{calls: {}, images: {"e2e-image-planted": {"tar": "e2e-image-planted.tar", "load_matches_image_id": true, "min_critical": 1}, "e2e-registry-image": {"registry_digest": true}}}' -n >"$expectations"
+  id="sha256:$(printf '1%.0s' {1..64})"
+  counts='{"critical":1,"high":0,"medium":0,"low":0,"unknown":0,"fixable":{"critical":1,"high":0,"medium":0,"low":0,"unknown":0}}'
+  needs=$(jq -nc --arg id "$id" --arg counts "$counts" --arg digest "sha256:$(printf 'a%.0s' {1..64})" \
+    '{"e2e-image-planted": {result: "success", outputs: {"image-id": $id, "image-counts": $counts}}, "e2e-registry-image": {result: "success", outputs: {"image-digest": $digest}}}')
+  osw_run OSW_EXPECTATIONS="$expectations" PATH="$PATH" "$OSW_REPO_ROOT/tests/e2e/assert.sh" "$reports" "$needs"
+  assert_success
+  assert_output_contains "docker load gives the image-id output $id" "image-counts $counts" "e2e-registry-image: image-digest sha256:aaaa"
+  needs=$(jq -c '.["e2e-image-planted"].outputs["image-id"] = "sha256:other" | .["e2e-registry-image"].outputs["image-digest"] = ""' <<<"$needs")
+  osw_run OSW_EXPECTATIONS="$expectations" PATH="$PATH" "$OSW_REPO_ROOT/tests/e2e/assert.sh" "$reports" "$needs"
+  assert_failure
+  assert_output_contains "but the image-id output is sha256:other" 'image-digest "" is not a sha256 digest'
+}

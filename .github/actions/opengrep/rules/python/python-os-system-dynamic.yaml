@@ -1,0 +1,22 @@
+rules:
+  - id: python-os-system-dynamic
+    message: >-
+      os.system and os.popen run this command through a shell with a value that is not a literal string, which
+      allows shell injection. Use subprocess.run with an argument list.
+    languages: [python]
+    severity: ERROR
+    metadata:
+      license: MIT
+      source: https://github.com/u-ways/oss-security-workflows
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+      security-severity: "8.0"
+      category: security
+      references:
+        - https://docs.python.org/3/library/os.html#os.system
+    patterns:
+      - pattern-either:
+          - pattern: os.system($CMD)
+          - pattern: os.popen($CMD, ...)
+      - pattern-not: os.system("...")
+      - pattern-not: os.popen("...", ...)

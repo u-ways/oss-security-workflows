@@ -1,0 +1,20 @@
+rules:
+  - id: go-weak-hash
+    message: >-
+      MD5 and SHA-1 are broken for security use. Use crypto/sha256 or stronger.
+    languages: [go]
+    severity: WARNING
+    metadata:
+      license: MIT
+      source: https://github.com/u-ways/oss-security-workflows
+      cwe:
+        - "CWE-328: Use of Weak Hash"
+      security-severity: "5.5"
+      category: security
+      references:
+        - https://pkg.go.dev/crypto/md5
+    pattern-either:
+      - pattern: md5.New()
+      - pattern: md5.Sum(...)
+      - pattern: sha1.New()
+      - pattern: sha1.Sum(...)

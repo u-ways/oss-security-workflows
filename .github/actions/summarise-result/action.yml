@@ -1,0 +1,29 @@
+name: "Summarise result"
+description: "Writes the table of every scan's outcome, outputs the results and fails when Plan or any scan failed, or a planned scan did not run."
+inputs:
+  needs:
+    description: "The Result job's needs context as JSON (toJSON(needs))."
+    required: true
+  run:
+    description: "Plan's run output."
+    required: false
+    default: "{}"
+  reasons:
+    description: "Plan's reasons output."
+    required: false
+    default: "{}"
+outputs:
+  results:
+    description: "JSON object keyed by scan job id, each with result (passed, failed or skipped) and detail."
+    value: ${{ steps.summarise.outputs.results }}
+runs:
+  using: "composite"
+  steps:
+    - name: "Summarise the scans"
+      id: summarise
+      shell: bash
+      env:
+        OSW_NEEDS: ${{ inputs.needs }}
+        OSW_RUN: ${{ inputs.run }}
+        OSW_REASONS: ${{ inputs.reasons }}
+      run: '"${GITHUB_ACTION_PATH}/summarise-result.sh"'

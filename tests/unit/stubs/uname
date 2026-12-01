@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# uname stub: reports STUB_UNAME_S (default Linux) and STUB_UNAME_M (default x86_64).
+case ${1:-} in
+  -s) echo "${STUB_UNAME_S:-Linux}" ;;
+  -m) echo "${STUB_UNAME_M:-x86_64}" ;;
+  *) echo "${STUB_UNAME_S:-Linux}" ;;
+esac

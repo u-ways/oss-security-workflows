@@ -1,0 +1,19 @@
+name: "Set up pinned tools"
+description: "Installs the named tools from versions.json, each verified by SHA-256 and version, into a directory on PATH."
+inputs:
+  tools:
+    description: "The tools to install, as named in versions.json, separated by spaces or new lines."
+    required: true
+  bin-dir:
+    description: "The directory to install into. Defaults to osw/bin under the runner's temporary directory."
+    required: false
+    default: ""
+runs:
+  using: "composite"
+  steps:
+    - name: "Install pinned tools"
+      shell: bash
+      env:
+        OSW_TOOLS: ${{ inputs.tools }}
+        OSW_BIN_DIR: ${{ inputs.bin-dir }}
+      run: '"${GITHUB_ACTION_PATH}/setup-tools.sh"'

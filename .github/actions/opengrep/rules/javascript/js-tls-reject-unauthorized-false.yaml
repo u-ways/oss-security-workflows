@@ -1,0 +1,21 @@
+rules:
+  - id: js-tls-reject-unauthorized-false
+    message: >-
+      TLS certificate verification is turned off, which allows machine-in-the-middle attacks. Keep
+      rejectUnauthorized at true and trust the right CA instead.
+    languages: [javascript, typescript]
+    severity: WARNING
+    metadata:
+      license: MIT
+      source: https://github.com/u-ways/oss-security-workflows
+      cwe:
+        - "CWE-295: Improper Certificate Validation"
+      security-severity: "5.5"
+      category: security
+      references:
+        - https://nodejs.org/api/tls.html#tlsconnectoptions-callback
+    pattern-either:
+      - pattern: |
+          {..., rejectUnauthorized: false, ...}
+      - pattern: process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0"
+      - pattern: process.env["NODE_TLS_REJECT_UNAUTHORIZED"] = "0"

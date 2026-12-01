@@ -1,0 +1,306 @@
+{
+  "schema": "oss-security-workflows/findings/v1",
+  "tool": {
+    "name": "scorecard",
+    "version": "5.7.0"
+  },
+  "scan": "scorecard",
+  "slug": "",
+  "target": {
+    "kind": "repository",
+    "ref": "github.com/u-ways/oss-security-workflows"
+  },
+  "evaluated_on": "2026-12-01",
+  "findings": [
+    {
+      "id": "Branch-Protection",
+      "aliases": [],
+      "rule": "Branch-Protection",
+      "severity": "HIGH",
+      "title": "Branch-Protection scored 0/10: branch protection not enabled on development/release branches",
+      "location": null,
+      "package": {
+        "name": "github.com/u-ways/oss-security-workflows",
+        "version": "92c29d8",
+        "type": "repository",
+        "purl": null,
+        "fixed_in": []
+      },
+      "fixable": false,
+      "url": "https://github.com/ossf/scorecard/blob/d7552fb3cdc05e9f6426177d3328887304fce554/docs/checks.md#branch-protection",
+      "excluded": null
+    },
+    {
+      "id": "Code-Review",
+      "aliases": [],
+      "rule": "Code-Review",
+      "severity": "HIGH",
+      "title": "Code-Review scored 0/10: Found 0/2 approved changesets -- score normalized to 0",
+      "location": null,
+      "package": {
+        "name": "github.com/u-ways/oss-security-workflows",
+        "version": "92c29d8",
+        "type": "repository",
+        "purl": null,
+        "fixed_in": []
+      },
+      "fixable": false,
+      "url": "https://github.com/ossf/scorecard/blob/d7552fb3cdc05e9f6426177d3328887304fce554/docs/checks.md#code-review",
+      "excluded": null
+    },
+    {
+      "id": "Dependency-Update-Tool",
+      "aliases": [],
+      "rule": "Dependency-Update-Tool",
+      "severity": "HIGH",
+      "title": "Dependency-Update-Tool scored 0/10: no update tool detected",
+      "location": null,
+      "package": {
+        "name": "github.com/u-ways/oss-security-workflows",
+        "version": "92c29d8",
+        "type": "repository",
+        "purl": null,
+        "fixed_in": []
+      },
+      "fixable": false,
+      "url": "https://github.com/ossf/scorecard/blob/d7552fb3cdc05e9f6426177d3328887304fce554/docs/checks.md#dependency-update-tool",
+      "excluded": null
+    },
+    {
+      "id": "Maintained",
+      "aliases": [],
+      "rule": "Maintained",
+      "severity": "HIGH",
+      "title": "Maintained scored 0/10: project was created within the last 90 days. Please review its contents carefully",
+      "location": null,
+      "package": {
+        "name": "github.com/u-ways/oss-security-workflows",
+        "version": "92c29d8",
+        "type": "repository",
+        "purl": null,
+        "fixed_in": []
+      },
+      "fixable": false,
+      "url": "https://github.com/ossf/scorecard/blob/d7552fb3cdc05e9f6426177d3328887304fce554/docs/checks.md#maintained",
+      "excluded": null
+    },
+    {
+      "id": "Fuzzing",
+      "aliases": [],
+      "rule": "Fuzzing",
+      "severity": "MEDIUM",
+      "title": "Fuzzing scored 0/10: project is not fuzzed",
+      "location": null,
+      "package": {
+        "name": "github.com/u-ways/oss-security-workflows",
+        "version": "92c29d8",
+        "type": "repository",
+        "purl": null,
+        "fixed_in": []
+      },
+      "fixable": false,
+      "url": "https://github.com/ossf/scorecard/blob/d7552fb3cdc05e9f6426177d3328887304fce554/docs/checks.md#fuzzing",
+      "excluded": null
+    },
+    {
+      "id": "SAST",
+      "aliases": [],
+      "rule": "SAST",
+      "severity": "MEDIUM",
+      "title": "SAST scored 0/10: SAST tool is not run on all commits -- score normalized to 0",
+      "location": null,
+      "package": {
+        "name": "github.com/u-ways/oss-security-workflows",
+        "version": "92c29d8",
+        "type": "repository",
+        "purl": null,
+        "fixed_in": []
+      },
+      "fixable": false,
+      "url": "https://github.com/ossf/scorecard/blob/d7552fb3cdc05e9f6426177d3328887304fce554/docs/checks.md#sast",
+      "excluded": null
+    },
+    {
+      "id": "Security-Policy",
+      "aliases": [],
+      "rule": "Security-Policy",
+      "severity": "MEDIUM",
+      "title": "Security-Policy scored 0/10: security policy file not detected",
+      "location": null,
+      "package": {
+        "name": "github.com/u-ways/oss-security-workflows",
+        "version": "92c29d8",
+        "type": "repository",
+        "purl": null,
+        "fixed_in": []
+      },
+      "fixable": false,
+      "url": "https://github.com/ossf/scorecard/blob/d7552fb3cdc05e9f6426177d3328887304fce554/docs/checks.md#security-policy",
+      "excluded": null
+    },
+    {
+      "id": "CI-Tests",
+      "aliases": [],
+      "rule": "CI-Tests",
+      "severity": "LOW",
+      "title": "CI-Tests scored 0/10: 0 out of 1 merged PRs checked by a CI test -- score normalized to 0",
+      "location": null,
+      "package": {
+        "name": "github.com/u-ways/oss-security-workflows",
+        "version": "92c29d8",
+        "type": "repository",
+        "purl": null,
+        "fixed_in": []
+      },
+      "fixable": false,
+      "url": "https://github.com/ossf/scorecard/blob/d7552fb3cdc05e9f6426177d3328887304fce554/docs/checks.md#ci-tests",
+      "excluded": null
+    },
+    {
+      "id": "CII-Best-Practices",
+      "aliases": [],
+      "rule": "CII-Best-Practices",
+      "severity": "LOW",
+      "title": "CII-Best-Practices scored 0/10: no effort to earn an OpenSSF best practices badge detected",
+      "location": null,
+      "package": {
+        "name": "github.com/u-ways/oss-security-workflows",
+        "version": "92c29d8",
+        "type": "repository",
+        "purl": null,
+        "fixed_in": []
+      },
+      "fixable": false,
+      "url": "https://github.com/ossf/scorecard/blob/d7552fb3cdc05e9f6426177d3328887304fce554/docs/checks.md#cii-best-practices",
+      "excluded": null
+    },
+    {
+      "id": "Contributors",
+      "aliases": [],
+      "rule": "Contributors",
+      "severity": "LOW",
+      "title": "Contributors scored 0/10: project has 0 contributing companies or organizations -- score normalized to 0",
+      "location": null,
+      "package": {
+        "name": "github.com/u-ways/oss-security-workflows",
+        "version": "92c29d8",
+        "type": "repository",
+        "purl": null,
+        "fixed_in": []
+      },
+      "fixable": false,
+      "url": "https://github.com/ossf/scorecard/blob/d7552fb3cdc05e9f6426177d3328887304fce554/docs/checks.md#contributors",
+      "excluded": null
+    },
+    {
+      "id": "Dangerous-Workflow",
+      "aliases": [],
+      "rule": "Dangerous-Workflow",
+      "severity": "UNKNOWN",
+      "title": "Dangerous-Workflow is inconclusive: no workflows found",
+      "location": null,
+      "package": {
+        "name": "github.com/u-ways/oss-security-workflows",
+        "version": "92c29d8",
+        "type": "repository",
+        "purl": null,
+        "fixed_in": []
+      },
+      "fixable": false,
+      "url": "https://github.com/ossf/scorecard/blob/d7552fb3cdc05e9f6426177d3328887304fce554/docs/checks.md#dangerous-workflow",
+      "excluded": null
+    },
+    {
+      "id": "Packaging",
+      "aliases": [],
+      "rule": "Packaging",
+      "severity": "UNKNOWN",
+      "title": "Packaging is inconclusive: packaging workflow not detected",
+      "location": null,
+      "package": {
+        "name": "github.com/u-ways/oss-security-workflows",
+        "version": "92c29d8",
+        "type": "repository",
+        "purl": null,
+        "fixed_in": []
+      },
+      "fixable": false,
+      "url": "https://github.com/ossf/scorecard/blob/d7552fb3cdc05e9f6426177d3328887304fce554/docs/checks.md#packaging",
+      "excluded": null
+    },
+    {
+      "id": "Pinned-Dependencies",
+      "aliases": [],
+      "rule": "Pinned-Dependencies",
+      "severity": "UNKNOWN",
+      "title": "Pinned-Dependencies is inconclusive: no dependencies found",
+      "location": null,
+      "package": {
+        "name": "github.com/u-ways/oss-security-workflows",
+        "version": "92c29d8",
+        "type": "repository",
+        "purl": null,
+        "fixed_in": []
+      },
+      "fixable": false,
+      "url": "https://github.com/ossf/scorecard/blob/d7552fb3cdc05e9f6426177d3328887304fce554/docs/checks.md#pinned-dependencies",
+      "excluded": null
+    },
+    {
+      "id": "Signed-Releases",
+      "aliases": [],
+      "rule": "Signed-Releases",
+      "severity": "UNKNOWN",
+      "title": "Signed-Releases is inconclusive: no releases found",
+      "location": null,
+      "package": {
+        "name": "github.com/u-ways/oss-security-workflows",
+        "version": "92c29d8",
+        "type": "repository",
+        "purl": null,
+        "fixed_in": []
+      },
+      "fixable": false,
+      "url": "https://github.com/ossf/scorecard/blob/d7552fb3cdc05e9f6426177d3328887304fce554/docs/checks.md#signed-releases",
+      "excluded": null
+    },
+    {
+      "id": "Token-Permissions",
+      "aliases": [],
+      "rule": "Token-Permissions",
+      "severity": "UNKNOWN",
+      "title": "Token-Permissions is inconclusive: No tokens found",
+      "location": null,
+      "package": {
+        "name": "github.com/u-ways/oss-security-workflows",
+        "version": "92c29d8",
+        "type": "repository",
+        "purl": null,
+        "fixed_in": []
+      },
+      "fixable": false,
+      "url": "https://github.com/ossf/scorecard/blob/d7552fb3cdc05e9f6426177d3328887304fce554/docs/checks.md#token-permissions",
+      "excluded": null
+    }
+  ],
+  "counts": {
+    "critical": 0,
+    "high": 4,
+    "medium": 3,
+    "low": 3,
+    "unknown": 5,
+    "excluded": 0
+  },
+  "gate": {
+    "input": "scorecard-fail-on",
+    "fail_on": "",
+    "breached": false,
+    "blocking": 0,
+    "default": {
+      "fail_on": "",
+      "breached": false,
+      "blocking": 0
+    }
+  },
+  "notes": []
+}

@@ -1,0 +1,211 @@
+{
+  "schema": "oss-security-workflows/findings/v1",
+  "tool": {
+    "name": "grype",
+    "version": "0.122.1"
+  },
+  "scan": "sca",
+  "slug": "",
+  "target": {
+    "kind": "repository",
+    "ref": "tests/fixtures/sca/planted"
+  },
+  "evaluated_on": "2026-12-01",
+  "findings": [
+    {
+      "id": "CVE-2020-14343",
+      "aliases": [
+        "GHSA-8q59-q68h-6hv4"
+      ],
+      "rule": null,
+      "severity": "CRITICAL",
+      "title": "Improper Input Validation in PyYAML",
+      "location": {
+        "path": "tests/fixtures/sca/planted/requirements.txt",
+        "line": null
+      },
+      "package": {
+        "name": "pyyaml",
+        "version": "5.3",
+        "type": "python",
+        "purl": "pkg:pypi/pyyaml@5.3",
+        "fixed_in": [
+          "5.4"
+        ]
+      },
+      "fixable": true,
+      "url": "https://github.com/advisories/GHSA-8q59-q68h-6hv4",
+      "excluded": null
+    },
+    {
+      "id": "CVE-2020-1747",
+      "aliases": [
+        "GHSA-6757-jp84-gxfx"
+      ],
+      "rule": null,
+      "severity": "CRITICAL",
+      "title": "Improper Input Validation in PyYAML",
+      "location": {
+        "path": "tests/fixtures/sca/planted/requirements.txt",
+        "line": null
+      },
+      "package": {
+        "name": "pyyaml",
+        "version": "5.3",
+        "type": "python",
+        "purl": "pkg:pypi/pyyaml@5.3",
+        "fixed_in": [
+          "5.3.1"
+        ]
+      },
+      "fixable": true,
+      "url": "https://github.com/advisories/GHSA-6757-jp84-gxfx",
+      "excluded": null
+    },
+    {
+      "id": "CVE-2020-8203",
+      "aliases": [
+        "GHSA-p6mc-m468-83gw"
+      ],
+      "rule": null,
+      "severity": "HIGH",
+      "title": "Prototype Pollution in lodash",
+      "location": {
+        "path": "tests/fixtures/sca/planted/package-lock.json",
+        "line": null
+      },
+      "package": {
+        "name": "lodash",
+        "version": "4.17.15",
+        "type": "npm",
+        "purl": "pkg:npm/lodash@4.17.15",
+        "fixed_in": [
+          "4.17.19"
+        ]
+      },
+      "fixable": true,
+      "url": "https://github.com/advisories/GHSA-p6mc-m468-83gw",
+      "excluded": null
+    },
+    {
+      "id": "CVE-2021-23337",
+      "aliases": [
+        "GHSA-35jh-r3h4-6jhm"
+      ],
+      "rule": null,
+      "severity": "HIGH",
+      "title": "Command Injection in lodash",
+      "location": {
+        "path": "tests/fixtures/sca/planted/package-lock.json",
+        "line": null
+      },
+      "package": {
+        "name": "lodash",
+        "version": "4.17.15",
+        "type": "npm",
+        "purl": "pkg:npm/lodash@4.17.15",
+        "fixed_in": [
+          "4.17.21"
+        ]
+      },
+      "fixable": true,
+      "url": "https://github.com/advisories/GHSA-35jh-r3h4-6jhm",
+      "excluded": null
+    },
+    {
+      "id": "CVE-2026-4800",
+      "aliases": [
+        "GHSA-r5fr-rjxr-66jc"
+      ],
+      "rule": null,
+      "severity": "HIGH",
+      "title": "lodash vulnerable to Code Injection via `_.template` imports key names",
+      "location": {
+        "path": "tests/fixtures/sca/planted/package-lock.json",
+        "line": null
+      },
+      "package": {
+        "name": "lodash",
+        "version": "4.17.15",
+        "type": "npm",
+        "purl": "pkg:npm/lodash@4.17.15",
+        "fixed_in": [
+          "4.18.0"
+        ]
+      },
+      "fixable": true,
+      "url": "https://github.com/advisories/GHSA-r5fr-rjxr-66jc",
+      "excluded": null
+    },
+    {
+      "id": "CVE-2020-28500",
+      "aliases": [
+        "GHSA-29mw-wpgm-hmr9"
+      ],
+      "rule": null,
+      "severity": "MEDIUM",
+      "title": "Regular Expression Denial of Service (ReDoS) in lodash",
+      "location": {
+        "path": "tests/fixtures/sca/planted/package-lock.json",
+        "line": null
+      },
+      "package": {
+        "name": "lodash",
+        "version": "4.17.15",
+        "type": "npm",
+        "purl": "pkg:npm/lodash@4.17.15",
+        "fixed_in": [
+          "4.17.21"
+        ]
+      },
+      "fixable": true,
+      "url": "https://github.com/advisories/GHSA-29mw-wpgm-hmr9",
+      "excluded": null
+    },
+    {
+      "id": "CVE-2025-13465",
+      "aliases": [
+        "GHSA-xxjr-mmjv-4gpg"
+      ],
+      "rule": null,
+      "severity": "MEDIUM",
+      "title": "Lodash has Prototype Pollution Vulnerability in `_.unset`, `_.omit`, and `_.pullAt` functions",
+      "location": {
+        "path": "tests/fixtures/sca/planted/package-lock.json",
+        "line": null
+      },
+      "package": {
+        "name": "lodash",
+        "version": "4.17.15",
+        "type": "npm",
+        "purl": "pkg:npm/lodash@4.17.15",
+        "fixed_in": [
+          "4.17.23"
+        ]
+      },
+      "fixable": true,
+      "url": "https://github.com/advisories/GHSA-xxjr-mmjv-4gpg",
+      "excluded": null
+    }
+  ],
+  "counts": {
+    "critical": 2,
+    "high": 3,
+    "medium": 2,
+    "low": 0,
+    "unknown": 0,
+    "excluded": 0
+  },
+  "gate": {
+    "input": "sca-fail-on",
+    "fail_on": "HIGH|fixed",
+    "breached": true,
+    "blocking": 5,
+    "default": {
+      "fail_on": "HIGH|fixed",
+      "breached": true,
+      "blocking": 5
+    }
+  },
+  "notes": []
+}

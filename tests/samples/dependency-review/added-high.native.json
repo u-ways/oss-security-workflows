@@ -1,0 +1,27 @@
+[
+  {
+    "change_type": "added",
+    "manifest": "spike/sca/requirements.txt",
+    "ecosystem": "pip",
+    "name": "pyyaml",
+    "version": "5.3",
+    "package_url": "pkg:pypi/pyyaml@5.3",
+    "license": "MIT",
+    "source_repository_url": "https://github.com/yaml/pyyaml",
+    "scope": "runtime",
+    "vulnerabilities": [
+      {
+        "severity": "high",
+        "advisory_ghsa_id": "GHSA-8q59-q68h-6hv4",
+        "advisory_summary": "Improper Input Validation in PyYAML",
+        "advisory_url": "https://github.com/advisories/GHSA-8q59-q68h-6hv4"
+      },
+      {
+        "severity": "high",
+        "advisory_ghsa_id": "GHSA-6757-jp84-gxfx",
+        "advisory_summary": "Improper Input Validation in PyYAML",
+        "advisory_url": "https://github.com/advisories/GHSA-6757-jp84-gxfx"
+      }
+    ]
+  }
+]

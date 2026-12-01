@@ -1,0 +1,26 @@
+rules:
+  - id: js-child-process-exec-dynamic
+    message: >-
+      child_process.exec runs this command through a shell with a value that is not a literal string, which
+      allows shell injection. Use execFile or spawn with an argument array.
+    languages: [javascript, typescript]
+    severity: ERROR
+    metadata:
+      license: MIT
+      source: https://github.com/u-ways/oss-security-workflows
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+      security-severity: "8.0"
+      category: security
+      references:
+        - https://nodejs.org/api/child_process.html#child_processexeccommand-options-callback
+    patterns:
+      - pattern-either:
+          - pattern: require("child_process").$EXEC($CMD, ...)
+          - pattern: $CP.$EXEC($CMD, ...)
+          - pattern: $EXEC($CMD, ...)
+      - metavariable-regex:
+          metavariable: $EXEC
+          regex: ^(exec|execSync)$
+      - pattern-not: $X.$EXEC("...", ...)
+      - pattern-not: $EXEC("...", ...)

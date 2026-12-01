@@ -1,0 +1,49 @@
+name: "Resolve the image"
+description: "Validates the image reference and, for a same-run docker save tar, downloads it and reads its identity from the metadata."
+inputs:
+  image:
+    description: "The image reference: a tag, a sha256 digest or both. With image-artifact, a tag inside the tar."
+    required: false
+    default: ""
+  image-artifact:
+    description: "The name of an artifact from this run holding one tar written by docker save."
+    required: false
+    default: ""
+outputs:
+  image-ref:
+    description: "The normalised image reference."
+    value: ${{ steps.validate.outputs.image-ref }}
+  source:
+    description: "What syft reads: docker-archive:<path> or registry:<reference>."
+    value: ${{ steps.inspect.outputs.source || steps.validate.outputs.source }}
+  image-id:
+    description: "For a tar, the ID docker image inspect reports after docker load; empty for a registry image."
+    value: ${{ steps.inspect.outputs.image-id || steps.validate.outputs.image-id }}
+  image-config-digest:
+    description: "For a tar, the platform image's config digest."
+    value: ${{ steps.inspect.outputs.image-config-digest || steps.validate.outputs.image-config-digest }}
+runs:
+  using: "composite"
+  steps:
+    - name: "Validate the image reference"
+      id: validate
+      shell: bash
+      env:
+        OSW_IMAGE: ${{ inputs.image }}
+        OSW_IMAGE_ARTIFACT: ${{ inputs.image-artifact }}
+      run: '"${GITHUB_ACTION_PATH}/resolve-image.sh" validate'
+    - name: "Download the image artifact"
+      if: ${{ inputs.image-artifact != '' }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: ${{ inputs.image-artifact }}
+        path: ${{ runner.temp }}/osw/image-artifact
+    - name: "Read the image's identity from the tar"
+      id: inspect
+      if: ${{ inputs.image-artifact != '' }}
+      shell: bash
+      env:
+        OSW_IMAGE: ${{ steps.validate.outputs.image-ref }}
+        OSW_IMAGE_ARTIFACT: ${{ inputs.image-artifact }}
+        OSW_ARTIFACT_DIR: ${{ runner.temp }}/osw/image-artifact
+      run: '"${GITHUB_ACTION_PATH}/resolve-image.sh" inspect'

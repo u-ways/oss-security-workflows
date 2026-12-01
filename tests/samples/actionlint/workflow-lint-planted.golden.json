@@ -1,0 +1,66 @@
+{
+  "schema": "oss-security-workflows/findings/v1",
+  "tool": {
+    "name": "actionlint",
+    "version": "1.7.12"
+  },
+  "scan": "workflow-lint",
+  "slug": "",
+  "target": {
+    "kind": "repository",
+    "ref": "tests/fixtures/workflow-lint/planted"
+  },
+  "evaluated_on": "2026-12-01",
+  "findings": [
+    {
+      "id": "expression",
+      "aliases": [],
+      "rule": "expression",
+      "severity": "MEDIUM",
+      "title": "\"github.event.issue.title\" is potentially untrusted. avoid using it directly in inline scripts. instead, pass it through an environment variable. see https://docs.github.com/en/actions/reference/security/secure-use#good-practices-for-mitigating-script-injection-attacks for more details",
+      "location": {
+        "path": "tests/fixtures/workflow-lint/planted/.github/workflows/triage.yml",
+        "line": 13
+      },
+      "package": null,
+      "fixable": false,
+      "url": "https://github.com/rhysd/actionlint/blob/main/docs/checks.md",
+      "excluded": null
+    },
+    {
+      "id": "expression",
+      "aliases": [],
+      "rule": "expression",
+      "severity": "MEDIUM",
+      "title": "property \"undefined_property\" is not defined in object type {action: string; action_path: string; action_ref: string; action_repository: string; action_status: string; actor: string; actor_id: string; api_url: string; artifact_cache_size_limit: number; base_ref: string; env: string; event: object; event_name: string; event_path: string; graphql_url: string; head_ref: string; job: string; output: string; path: string; ref: string; ref_name: string; ref_protected: bool; ref_type: string; repository: string; repository_id: string; repository_owner: string; repository_owner_id: string; repository_visibility: string; repositoryurl: string; retention_days: number; run_attempt: string; run_id: string; run_number: string; secret_source: string; server_url: string; sha: string; state: string; step_summary: string; token: string; triggering_actor: string; workflow: string; workflow_ref: string; workflow_sha: string; workspace: string}",
+      "location": {
+        "path": "tests/fixtures/workflow-lint/planted/.github/workflows/triage.yml",
+        "line": 15
+      },
+      "package": null,
+      "fixable": false,
+      "url": "https://github.com/rhysd/actionlint/blob/main/docs/checks.md",
+      "excluded": null
+    }
+  ],
+  "counts": {
+    "critical": 0,
+    "high": 0,
+    "medium": 2,
+    "low": 0,
+    "unknown": 0,
+    "excluded": 0
+  },
+  "gate": {
+    "input": "workflow-lint-fail-on",
+    "fail_on": "HIGH",
+    "breached": false,
+    "blocking": 0,
+    "default": {
+      "fail_on": "HIGH",
+      "breached": false,
+      "blocking": 0
+    }
+  },
+  "notes": []
+}

@@ -1,0 +1,4 @@
+[
+  {"id": 101, "user": {"login": "someone", "type": "User"}, "body": "<!-- oss-security-workflows:opengrep -->\nA person quoting the marker"},
+  {"id": 102, "user": {"login": "github-actions[bot]", "type": "Bot"}, "body": "<!-- oss-security-workflows:grype -->\n### SCA: grype"}
+]

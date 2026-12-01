@@ -1,0 +1,43 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Keeps every pin current: the tools and images in versions.json and the third-party actions in workflows and actions. Updates wait 7 days after a release. Renovate cannot compute release asset digests, so the Versions job fails on its pull requests until someone runs just pin-versions.",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigestsToSemver"],
+  "labels": ["dependencies"],
+  "minimumReleaseAge": "7 days",
+  "internalChecksFilter": "strict",
+  "rebaseWhen": "conflicted",
+  "ignorePaths": ["tests/fixtures/**", "tests/samples/**", "tests/sast-rules/**"],
+  "customManagers": [
+    {
+      "customType": "jsonata",
+      "description": "Tools pinned in versions.json, from their GitHub releases.",
+      "fileFormat": "json",
+      "managerFilePatterns": ["/^versions\\.json$/"],
+      "matchStrings": [
+        "$each(tools, function($v) { {\"depName\": $v.repository, \"packageName\": $v.repository, \"currentValue\": $v.version, \"datasource\": \"github-releases\", \"extractVersion\": \"^v?(?<version>.+)$\"} })"
+      ]
+    },
+    {
+      "customType": "jsonata",
+      "description": "Images pinned in versions.json, by tag and digest.",
+      "fileFormat": "json",
+      "managerFilePatterns": ["/^versions\\.json$/"],
+      "matchStrings": [
+        "$each(images, function($v) { {\"depName\": $v.image, \"currentValue\": $v.version, \"currentDigest\": $v.digest, \"datasource\": \"docker\"} })"
+      ]
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Pins in versions.json wait 7 days after a release.",
+      "matchManagers": ["custom.jsonata"],
+      "minimumReleaseAge": "7 days"
+    },
+    {
+      "description": "Third-party actions stay pinned by digest with a version comment and wait 7 days after a release.",
+      "matchManagers": ["github-actions"],
+      "pinDigests": true,
+      "minimumReleaseAge": "7 days"
+    }
+  ]
+}
