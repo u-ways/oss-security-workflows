@@ -70,13 +70,13 @@ check() { osw_run "$OSW_ACTIONS/attest-sbom/check-sbom.sh" "$1"; }
   assert_output_contains "The image SBOM is 17000000 bytes; actions/attest accepts at most 16 MiB (16777216 bytes)."
 }
 
-@test "the summary holds the URL and a ready-to-run verify command with the digest, repository, signer and predicate type" {
-  osw_run GITHUB_STEP_SUMMARY="$summary" GITHUB_REPOSITORY=u-ways/example OSW_WORKFLOW_REPOSITORY=u-ways/oss-security-workflows \
+@test "the summary holds the URL and a ready-to-run verify command with the digest, repository, signer, predicate type and source ref" {
+  osw_run GITHUB_STEP_SUMMARY="$summary" GITHUB_REPOSITORY=u-ways/example GITHUB_REF=refs/tags/v2.3.0 OSW_WORKFLOW_REPOSITORY=u-ways/oss-security-workflows \
     OSW_SUBJECT_NAME=ghcr.io/u-ways/example OSW_SUBJECT_DIGEST="$digest" OSW_ATTESTATION_URL=https://github.com/u-ways/example/attestations/42 OSW_ATTESTATION_ID=42 \
     "$OSW_ACTIONS/attest-sbom/summary.sh"
   assert_success
   assert_file_contains "$summary" "https://github.com/u-ways/example/attestations/42" \
-    "gh attestation verify \"oci://ghcr.io/u-ways/example@$digest\" --repo \"u-ways/example\" --signer-workflow u-ways/oss-security-workflows/.github/workflows/security.yml --predicate-type https://cyclonedx.org/bom"
+    "gh attestation verify \"oci://ghcr.io/u-ways/example@$digest\" --repo \"u-ways/example\" --signer-workflow u-ways/oss-security-workflows/.github/workflows/security.yml --predicate-type https://cyclonedx.org/bom --source-ref \"refs/tags/v2.3.0\""
 }
 
 detail() { osw_run GITHUB_OUTPUT="$out" "$@" "$OSW_ACTIONS/attest-sbom/detail.sh" detail; }

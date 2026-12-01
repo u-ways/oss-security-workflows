@@ -185,7 +185,7 @@ HANDLER
 }
 
 @test "the attestation check fails on an empty URL and names the stored predicate check" {
-  osw_run GITHUB_REPOSITORY=u-ways/example "$OSW_REPO_ROOT/tests/e2e/verify-attestation.sh" "registry.k8s.io/pause:3.10@sha256:$(printf 'a%.0s' {1..64})" ""
+  osw_run GITHUB_REPOSITORY=u-ways/example GITHUB_REF=refs/heads/main "$OSW_REPO_ROOT/tests/e2e/verify-attestation.sh" "registry.k8s.io/pause:3.10@sha256:$(printf 'a%.0s' {1..64})" ""
   assert_failure
   assert_output_contains "the attestation call made no attestation: sbom-attestation-url is empty"
   osw_use_stubs gh
@@ -193,8 +193,8 @@ HANDLER
   osw_stub_handler gh <<'HANDLER'
 echo '[{"verificationResult": {"statement": {"predicate": {"specVersion": "1.6", "bomFormat": "CycloneDX"}}}}]'
 HANDLER
-  osw_run GITHUB_REPOSITORY=u-ways/example PATH="$PATH" "$OSW_REPO_ROOT/tests/e2e/verify-attestation.sh" "registry.k8s.io/pause:3.10@sha256:$(printf 'a%.0s' {1..64})" https://example.test/a "$BATS_TEST_TMPDIR/sbom.json"
+  osw_run GITHUB_REPOSITORY=u-ways/example GITHUB_REF=refs/heads/main PATH="$PATH" "$OSW_REPO_ROOT/tests/e2e/verify-attestation.sh" "registry.k8s.io/pause:3.10@sha256:$(printf 'a%.0s' {1..64})" https://example.test/a "$BATS_TEST_TMPDIR/sbom.json"
   assert_success
   assert_output_contains "ok: the attested predicate is JSON-equal to sbom.json"
-  assert_file_contains "$STUB_LOG" "gh attestation verify oci://registry.k8s.io/pause@sha256:aaaa" "--repo u-ways/example --signer-workflow u-ways/example/.github/workflows/security.yml --predicate-type https://cyclonedx.org/bom --format json"
+  assert_file_contains "$STUB_LOG" "gh attestation verify oci://registry.k8s.io/pause@sha256:aaaa" "--repo u-ways/example --signer-workflow u-ways/example/.github/workflows/security.yml --predicate-type https://cyclonedx.org/bom --source-ref refs/heads/main --format json"
 }

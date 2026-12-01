@@ -292,16 +292,22 @@ it. Nothing is pushed to any registry.
 digest you pushed; for a multi-arch image, the index digest), not
 `image-artifact`. The calling job must grant `id-token: write` (the Sigstore
 signing certificate) and `attestations: write` (storing the attestation). It
-runs only outside pull requests and the merge queue, so `Result` shows it as
-skipped there. It runs after the container scan whenever that job published
+runs only on `push`, `release`, `schedule` and `workflow_dispatch` events, so
+`Result` shows it as skipped for pull requests, in the merge queue, and on
+events such as `workflow_run` that unreviewed changes can trigger. It runs
+after the container scan whenever that job published
 the SBOM, even when the vulnerability gate failed: the attestation says what
 the image holds, not that it passed.
 
 **Permissions are inherited.** The job, like `container-scan` and `zap`,
 declares no `permissions` block, so it inherits what the calling job grants.
 When a call grants `id-token: write`, every such job holds it. Make the
-attestation a separate call that turns every other scan off, so no job that
-reads or runs the image holds the grant.
+attestation a separate call that turns every other scan off: then only
+`container-scan`, which must run to produce the SBOM, and `attest-sbom` hold
+the grant, and no job runs the image. `container-scan` still reads the image
+with syft and grype while holding the grant, and its OIDC token names the same
+signer workflow, so the remaining risk rests on those scanners being pinned by
+SHA-256.
 
 **Scan before push, attest after.** A caller that scans a saved image before
 pushing it cannot attest in that call: a tar has no registry digest yet. After
@@ -316,6 +322,7 @@ the push, make a second call:
       contents: read
       pull-requests: write
       security-events: write
+      packages: read # read a private ghcr.io image for the container scan
       id-token: write # the Sigstore signing certificate, on this call only
       attestations: write # store the attestation, on this call only
     with:
@@ -331,15 +338,20 @@ the push, make a second call:
       container-scan-fail-on: ""
 ```
 
-**Verify.** The job's summary prints the command, with the digest filled in:
+**Verify.** The job's summary prints the command, with the digest and the ref
+the call ran on filled in:
 
 ```bash
 gh attestation verify "oci://ghcr.io/owner/app@sha256:<digest>" --repo "owner/app" \
   --signer-workflow u-ways/oss-security-workflows/.github/workflows/security.yml \
-  --predicate-type https://cyclonedx.org/bom
+  --predicate-type https://cyclonedx.org/bom --source-ref "refs/heads/main"
 ```
 
-The signer is this reusable workflow, not your caller workflow. The outputs
+The signer is this reusable workflow, not your caller workflow. In a
+deploy-time policy, keep `--source-ref` set to the ref your release was built
+from, such as `refs/heads/main` or `refs/tags/v1.2.0`: without it the command
+accepts an attestation made from any branch of the repository by a run that
+granted the permissions. The outputs
 `sbom-attestation-id` and `sbom-attestation-url` hold the attestation, and are
 empty when none was made.
 

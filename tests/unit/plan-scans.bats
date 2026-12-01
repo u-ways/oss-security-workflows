@@ -214,10 +214,10 @@ reason() { osw_output_get "$out" reasons | jq -r --arg j "$1" '.[$j] // ""'; }
   assert_equal "$(runs scorecard)" true
 }
 
-@test "each of the six reasons appears in docs/REPORTING.md word for word" {
+@test "each of the seven reasons appears in docs/REPORTING.md word for word" {
   local reasons
   reasons=$(sed -nE "s/^REASON_[A-Z_]+='(.*)'$/\\1/p; s/^reason_turned_off\\(\\) \\{ printf '([^%]*)%s([^']*)'.*/\\1<input>\\2/p" "$OSW_ACTIONS/plan-scans/plan-scans.sh")
-  [[ $(wc -l <<<"$reasons") -eq 6 ]] || fail "expected 6 reasons, found: $reasons"
+  [[ $(wc -l <<<"$reasons") -eq 7 ]] || fail "expected 7 reasons, found: $reasons"
   while IFS= read -r text; do
     assert_file_contains "$OSW_REPO_ROOT/docs/REPORTING.md" "\`$text\`"
   done <<<"$reasons"
@@ -260,7 +260,7 @@ reason() { osw_output_get "$out" reasons | jq -r --arg j "$1" '.[$j] // ""'; }
 
 @test "the attestation never runs on pull requests or in the merge queue, even on request" {
   local image='.image = "ghcr.io/u-ways/example@sha256:ee6521f290b2168b6e0935a181d4cff9be1ac3f505666ef0e3c98fae8199917a"'
-  for event in pull_request pull_request_target merge_group; do
+  for event in pull_request pull_request_target pull_request_review pull_request_review_comment merge_group; do
     plan "$event" "$image | .[\"attest-sbom\"] = true | .[\"scan-in-merge-queue\"] = true"
     assert_success
     assert_equal "$(runs attest-sbom)" false
@@ -269,6 +269,22 @@ reason() { osw_output_get "$out" reasons | jq -r --arg j "$1" '.[$j] // ""'; }
   plan push "$image | .[\"attest-sbom\"] = true"
   assert_equal "$(runs attest-sbom)" true
   assert_equal "$(runs container-scan)" true
+}
+
+@test "the attestation runs only on push, release, schedule and workflow_dispatch events" {
+  local image='.image = "ghcr.io/u-ways/example@sha256:ee6521f290b2168b6e0935a181d4cff9be1ac3f505666ef0e3c98fae8199917a"'
+  for event in push release schedule workflow_dispatch; do
+    plan "$event" "$image | .[\"attest-sbom\"] = true"
+    assert_success
+    assert_equal "$(runs attest-sbom)" true
+  done
+  for event in workflow_run issue_comment repository_dispatch deployment; do
+    plan "$event" "$image | .[\"attest-sbom\"] = true"
+    assert_success
+    assert_equal "$(runs attest-sbom)" false
+    assert_equal "$(reason attest-sbom)" "runs only on push, release, schedule and workflow_dispatch events"
+    assert_equal "$(runs container-scan)" true
+  done
 }
 
 @test "a turned-off attestation keeps the turned-off reason on a pull request" {

@@ -50,6 +50,7 @@ REASON_PULL_REQUEST='runs only on pull_request events'
 REASON_NO_IMAGE='not requested (no image or image-artifact)'
 REASON_PUBLIC='runs only on public repositories'
 REASON_OUTSIDE_PR='runs only outside pull requests and the merge queue'
+REASON_ATTEST_EVENTS='runs only on push, release, schedule and workflow_dispatch events'
 
 errors=0
 problem() { # problem <input> <message>
@@ -266,10 +267,18 @@ plan() {
   for toggle in sast secrets iac workflow-lint dependency-review scorecard "${optional_jobs[@]}"; do
     flag "$toggle" || reasons[$toggle]=$(reason_turned_off "$toggle")
   done
-  # An attestation signs rather than scans, so scan-in-merge-queue never applies to it.
-  case $event in
-    pull_request | pull_request_target | merge_group) [[ -n ${reasons["attest-sbom"]:-} ]] || reasons["attest-sbom"]=$REASON_OUTSIDE_PR ;;
-  esac
+  # An attestation signs rather than scans, so scan-in-merge-queue never applies
+  # to it. It runs only on the events that build what a maintainer let in:
+  # never for a pull request (pull_request_review and the like included), in
+  # the merge queue, or on events such as workflow_run and issue_comment that
+  # unreviewed changes can trigger.
+  if [[ -z ${reasons["attest-sbom"]:-} ]]; then
+    case $event in
+      pull_request* | merge_group) reasons["attest-sbom"]=$REASON_OUTSIDE_PR ;;
+      push | release | schedule | workflow_dispatch) ;;
+      *) reasons["attest-sbom"]=$REASON_ATTEST_EVENTS ;;
+    esac
+  fi
   if [[ $event == merge_group ]] && ! flag scan-in-merge-queue; then
     for job in "${scan_jobs[@]}"; do [[ -n ${reasons[$job]:-} ]] || reasons[$job]=$REASON_MERGE_QUEUE; done
   fi

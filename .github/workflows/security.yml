@@ -263,7 +263,7 @@ on:
         type: string
         default: ""
       attest-sbom:
-        description: "Whether to sign the container scan's image SBOM against the digest in image with actions/attest, outside pull requests and the merge queue. It needs image with a sha256 digest, and id-token: write and attestations: write on the calling job."
+        description: "Whether to sign the container scan's image SBOM against the digest in image with actions/attest, only on push, release, schedule and workflow_dispatch events. It needs image with a sha256 digest, and id-token: write and attestations: write on the calling job."
         type: boolean
         default: false
     secrets:

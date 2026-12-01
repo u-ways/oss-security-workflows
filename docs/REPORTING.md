@@ -239,7 +239,11 @@ not run:
 - `not requested (no image or image-artifact)`
 - `runs only on public repositories`
 - `runs only outside pull requests and the merge queue`
+- `runs only on push, release, schedule and workflow_dispatch events`
 
-The last applies to `attest-sbom` on `pull_request`, `pull_request_target` and
-`merge_group` events, whatever `scan-in-merge-queue` says: an attestation signs
-rather than scans.
+The last two apply to `attest-sbom` only. It skips with the first of them on
+every `pull_request*` event (`pull_request`, `pull_request_target`,
+`pull_request_review` …) and on `merge_group`, whatever `scan-in-merge-queue`
+says: an attestation signs rather than scans. It skips with the second on any
+other event outside `push`, `release`, `schedule` and `workflow_dispatch`, such
+as `workflow_run` or `issue_comment`, which unreviewed changes can trigger.

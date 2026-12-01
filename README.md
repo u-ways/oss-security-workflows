@@ -72,7 +72,7 @@ this workflow asks for more.
 | `pull-requests: write` | Keep one sticky comment per tool on pull requests. |
 | `security-events: write` | Upload SARIF to Code Scanning when `upload-sarif` is `true`. |
 | `packages: read` | Only to scan, or run for the ZAP API scan, a private image on `ghcr.io`; the container scan and the `zap` job inherit it. |
-| `id-token: write` | Only with `attest-sbom: true`, for the Sigstore signing certificate. Every job without a `permissions` block inherits it, including `container-scan` and `zap`, so make the attestation a separate call with every other scan off. |
+| `id-token: write` | Only with `attest-sbom: true`, for the Sigstore signing certificate. Every job without a `permissions` block inherits it, including `container-scan` and `zap`, so make the attestation a separate call with every other scan off; `container-scan` still runs there, to produce the SBOM, and holds the grant. |
 | `attestations: write` | Only with `attest-sbom: true`, to store the attestation. |
 
 `Plan` and `Result` run with no permissions. The Scorecard job does not hold
@@ -411,7 +411,7 @@ permissions, runtime and licence terms.
 | `osv-scanner: true` | OSV-Scanner checks the exact versions in your lockfiles against OSV, including malicious-package advisories (`MAL-`, always `CRITICAL`). It resolves and builds nothing, and `sca-exclusions` apply to it too. |
 | `trufflehog: true` | TruffleHog over the commits the secrets scan reads, asking each issuer whether a found credential is live. It reports verified secrets by default and keeps no secret value in any log or report. |
 | `zap: true` | An OWASP ZAP API scan of your image, run as a container on an internal network with no route out. For an app built from `fastapi-app-template`, add `zap-container-env: AUTH_ENABLED=false`; ZAP then reaches every endpoint without credentials. |
-| `attest-sbom: true` | Signs the container scan's image SBOM against the digest in `image` with `actions/attest`, outside pull requests. Grant `id-token: write` and `attestations: write` on that call only. A caller that scans before pushing attests in a second call after the push, with `image: <repository>@<pushed digest>` and every default scan off. |
+| `attest-sbom: true` | Signs the container scan's image SBOM against the digest in `image` with `actions/attest`, only on `push`, `release`, `schedule` and `workflow_dispatch` events. Grant `id-token: write` and `attestations: write` on that call only. A caller that scans before pushing attests in a second call after the push, with `image: <repository>@<pushed digest>` and every default scan off. |
 | `codeql: true` | CodeQL from the pinned bundle in build mode `none`, for `actions`, `c-cpp`, `javascript-typescript`, `python` and `ruby`, on public repositories with an OSI-approved licence, as the CodeQL terms require. |
 
 ```yaml
@@ -491,7 +491,7 @@ The tables repeat the descriptions in `security.yml` word for word.
 | `zap-container-env` | string | empty | Environment for the container under test, one NAME=value per line, such as AUTH_ENABLED=false. The values are not secret and must hold no credentials, because inputs are visible in the calling workflow. |
 | `zap-fail-on` | string | `HIGH` | The lowest risk of ZAP alert that fails the scan: HIGH, MEDIUM or LOW, or empty to report only. ZAP never reports CRITICAL, so it is not accepted. |
 | `zap-exclusions` | string | empty | Time-boxed exclusions for ZAP alerts, one ID,YYYY-MM-DD[,reason] per line, where the ID is a ZAP alert reference such as 10035-1 or a rule ID such as 90020. Each lasts until the day before its date, for at most 366 days. |
-| `attest-sbom` | boolean | `false` | Whether to sign the container scan's image SBOM against the digest in image with actions/attest, outside pull requests and the merge queue. It needs image with a sha256 digest, and id-token: write and attestations: write on the calling job. |
+| `attest-sbom` | boolean | `false` | Whether to sign the container scan's image SBOM against the digest in image with actions/attest, only on push, release, schedule and workflow_dispatch events. It needs image with a sha256 digest, and id-token: write and attestations: write on the calling job. |
 
 ### Secrets
 

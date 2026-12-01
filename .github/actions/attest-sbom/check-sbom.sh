@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Refuses, before signing, an SBOM that actions/attest v4.2.2 would refuse
-# (its src/sbom.ts): larger than 16 MiB, or JSON that is neither CycloneDX
+# Refuses, before signing, an SBOM that the pinned actions/attest (action.yml)
+# would refuse (its src/sbom.ts): larger than 16 MiB, or JSON that is neither CycloneDX
 # (bomFormat, serialNumber and specVersion) nor SPDX (spdxVersion and SPDXID).
 #
 # Usage: check-sbom.sh <sbom file>
