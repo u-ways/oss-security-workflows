@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Secrets with the pinned gitleaks: the working tree with `gitleaks dir`, and the
 # commits a change adds with `gitleaks git`, both with --redact. The two reports
-# are merged, deduplicated by file, start line and rule, keeping the history
-# finding because it names the commit.
+# are merged by merge.jq, keeping the history finding because it names the
+# commit: a tree finding of the same file and rule merges into it at the same
+# line, or, when a later commit moved the line, with the same entropy, and its
+# fingerprint becomes an alias.
 #
 # Exact commands (samples tests/samples/gitleaks/{tree,history}.native.json):
 #   gitleaks dir tests/fixtures/secrets/planted --config <cfg> --redact --exit-code 0 --no-banner \
@@ -141,14 +143,13 @@ cmd_scan() {
       gitleaks git . "${common[@]}" --log-opts="$range" --report-path "$dir/history.json" || osw_die "gitleaks could not scan the commits $range."
       ;;
   esac
-  # Merge: one finding per file, start line and rule; the history finding wins.
-  jq -s '(.[1] // []) as $history | (.[0] // []) as $tree
-    | ($history | map({key: "\(.File)\u0000\(.StartLine)\u0000\(.RuleID)"}) | map(.key)) as $keys
-    | $history + [$tree[] | select(("\(.File)\u0000\(.StartLine)\u0000\(.RuleID)") as $k | $keys | index($k) | not)]
-    | unique_by(.File, .StartLine, .RuleID, .Fingerprint)' "$dir/tree.json" "$dir/history.json" >"$dir/native.json"
+  # Merge: one finding per secret; the history finding wins.
+  jq -s -f "$script_dir/merge.jq" "$dir/tree.json" "$dir/history.json" >"$dir/merged.json"
+  jq '.findings' "$dir/merged.json" >"$dir/native.json"
   local version
   version=$(gitleaks version 2>/dev/null | head -n1 | tr -d 'v')
-  jq --arg version "${version:-unknown}" --arg ref "$wd" -f "$script_dir/normalise.jq" "$dir/native.json" >"$dir/document.json"
+  jq --arg version "${version:-unknown}" --arg ref "$wd" --argjson aliases "$(jq -c '.aliases' "$dir/merged.json")" \
+    -f "$script_dir/normalise.jq" "$dir/native.json" >"$dir/document.json"
   osw_summary "gitleaks scanned the working tree of \`$wd\`$(case $range in none) echo "" ;; full) echo " and the whole history" ;; *) echo " and the commits \`$range\`" ;; esac)."
   osw_output document "$dir/document.json"
   osw_output native "$dir/native.json"

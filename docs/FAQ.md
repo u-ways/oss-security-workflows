@@ -83,7 +83,9 @@ and `INFO` LOW.
 
 Prefer removing it. If it must stay (a documented example value, a test key),
 add its fingerprint to `secrets-exclusions` with a date, in the working-tree
-form `<file>:<rule>:<line>`, which also covers the same finding in the history:
+form `<file>:<rule>:<line>` with the line where the value is now, which also
+covers the same finding in the history, even when the commit that added it put
+it on another line:
 `config/example.env:generic-api-key:3,2027-03-01,documented example value`. The
 fingerprints are in `gitleaks.scan.json` and in the step summary. A
 `.gitleaksignore` at the repository root works too, but never expires.

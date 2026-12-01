@@ -605,14 +605,18 @@ Under `changes`, any other event scans the working tree only. Both runs use `--r
   `git cat-file -e <before>^{commit}`. When the commit is missing (it was force-pushed away and
   `fetch-depth: 0` cannot fetch it), it scans `<merge-base of after and the default branch>..<after>`,
   or `-1 <after>` when there is no merge base, and writes a notice naming the range it used.
-- **Deduplication.** The two runs are merged into one native document, deduplicated by file, start
-  line and rule; when both runs report a finding, the one from the git run is kept because it
-  names the commit. A pull request that adds the planted file therefore reports it once.
+- **Deduplication.** The two runs are merged into one native document (`merge.jq`); when both
+  runs report a secret, the finding from the git run is kept because it names the commit. A
+  working-tree finding matches a git finding of the same file and rule at the same start line,
+  or, when a later commit in the change moved the line, with the same entropy (`--redact` hides
+  the value, but one value always has one entropy). Each git finding absorbs at most one
+  working-tree finding, so a value repeated on another line stays a finding of its own. A pull
+  request that adds the planted file therefore reports it once.
 - **Fingerprints.** gitleaks' `dir` mode fingerprints are `<file>:<rule>:<line>` and its `git`
   mode fingerprints are `<commit>:<file>:<rule>:<line>`. The finding `id` is the fingerprint of
-  the kept finding, and the `dir` form is always an alias, so one exclusion line in the `dir`
-  form covers the same file, rule and line in both modes. `docs/REPORTING.md` documents both
-  forms.
+  the kept finding. Its own `dir` form and the `dir` fingerprint of the working-tree finding it
+  absorbed are aliases, so one exclusion line in the current `dir` form covers the secret in
+  both modes, even after its line moved. `docs/REPORTING.md` documents both forms.
 
 The gitleaks GitHub Action was rejected because it needs a licence key for organisation accounts
 and hides the binary.

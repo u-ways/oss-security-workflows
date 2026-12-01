@@ -48,11 +48,15 @@ When a push's `before` commit is not in the fetched history (it was force-pushed
 - **THEN** it chooses `<merge base>..<after>`, writes a notice naming that range, and does not fail
 
 ### Requirement: Tree and history findings are merged once
-The working-tree run and the history run SHALL be merged into one report, deduplicated by file, start line and rule, keeping the history finding because it names the commit. Each finding's `id` SHALL be its gitleaks fingerprint and its aliases SHALL include the working-tree form `<file>:<rule>:<line>`, so one exclusion in that form covers the same file, rule and line in both modes. `docs/REPORTING.md` SHALL document both fingerprint forms.
+The working-tree run and the history run SHALL be merged into one report, keeping the history finding because it names the commit. A working-tree finding SHALL merge into a history finding of the same file and rule at the same start line or, when a later commit moved the line, with the same entropy; each history finding SHALL absorb at most one working-tree finding. Each finding's `id` SHALL be its gitleaks fingerprint and its aliases SHALL include its own working-tree form `<file>:<rule>:<line>` and the working-tree fingerprint it absorbed, so one exclusion in the current working-tree form covers the secret in both modes. `docs/REPORTING.md` SHALL document both fingerprint forms.
 
 #### Scenario: Same secret in both runs
 - **WHEN** the unit tests merge stored tree and history reports that both hold the same file, line and rule
 - **THEN** the merged report holds one finding whose `id` is the history fingerprint and whose aliases include the tree fingerprint
+
+#### Scenario: Line moved after the commit that added the secret
+- **WHEN** the unit tests run the pinned gitleaks on a pull request whose first commit adds a secret at line 1 of `settings.py` and whose second commit inserts three lines above it
+- **THEN** the merged report holds one finding, the history fingerprint of line 1, whose aliases include `settings.py:generic-api-key:4`, and an exclusion of `settings.py:generic-api-key:4` leaves the gate passed
 
 #### Scenario: Invalid history mode
 - **WHEN** a caller sets `secrets-history: all`

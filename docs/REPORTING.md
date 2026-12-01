@@ -179,7 +179,11 @@ gitleaks fingerprints have two forms: `<file>:<rule>:<line>` from the working
 tree scan and `<commit>:<file>:<rule>:<line>` from the history scan. A finding's
 `id` is the fingerprint of the finding kept after merging the two scans, and the
 working-tree form is always an alias, so one line in that form excludes the same
-file, rule and line in both scans.
+file, rule and line in both scans. When a later commit in the change moved the
+secret's line, the history finding (at the line it was added) and the
+working-tree finding (at its current line) still merge, matched by file, rule
+and the secret's entropy, and the current working-tree form becomes an alias
+too: exclude the secret with the fingerprint of the line where it is now.
 
 ## Path exclusions
 

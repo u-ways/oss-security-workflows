@@ -219,10 +219,12 @@ A secret added and removed within the same change is still caught. gitleaks runs
 with redaction, so no secret value reaches a log, report, SARIF file, summary
 or comment. Every secret is `CRITICAL`, so the default gate fails on any.
 
-Findings from the tree and the history are merged by file, line and rule. A
+Findings from the tree and the history are merged, one per secret, by file,
+rule and line, or by the secret's entropy when a later commit moved its line. A
 finding's ID is its gitleaks fingerprint: `<file>:<rule>:<line>` from the tree,
-`<commit>:<file>:<rule>:<line>` from the history; the tree form is always an
-alias, so one exclusion line in that form covers both:
+`<commit>:<file>:<rule>:<line>` from the history; the tree form of the line
+where the secret is now is always an alias, so one exclusion line in that form
+covers both:
 
 ```yaml
     with:
