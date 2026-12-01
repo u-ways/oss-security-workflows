@@ -142,7 +142,7 @@ On each push to `main`, a workflow SHALL compute the next version: the patch aft
 - **THEN** the only draft is `v1.0.4`, targeting the new commit
 
 ### Requirement: Publishing moves the floating major tag
-`just publish-release <tag>` SHALL publish the draft release, then force-move `v<major>` to the release commit with the contributor's own git credentials (GitHub refuses the job token such moves when workflow files differ). For a published release it SHALL only move the tag. It SHALL refuse a tag that is not `vX.Y.Z` or whose major differs from `.project-version` there, and when the push is refused it SHALL print GitHub's message and name the missing credential.
+`just publish-release <tag>` SHALL publish the draft release, then force-move `v<major>` to the release commit with the contributor's own git credentials, so that no stored credential and no undocumented job-token behaviour moves the tag. For a published release it SHALL only move the tag. It SHALL refuse a tag that is not `vX.Y.Z` or whose major differs from `.project-version` there, and when the push is refused it SHALL print GitHub's message and name the missing credential.
 
 #### Scenario: Publish v1.0.4
 - **WHEN** the unit tests run `just publish-release v1.0.4` against a temporary repository with a bare remote and a stubbed `gh` holding draft `v1.0.4`

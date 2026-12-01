@@ -64,19 +64,26 @@ For a registry image, syft SHALL read the image directly from the registry, with
 - **THEN** `Plan` fails, naming both inputs
 
 ### Requirement: The scanned image is identified in outputs
-For a tar, the workflow SHALL output `image-id`, the ID `docker image inspect --format '{{.Id}}'` reports after `docker load` of that tar under the same image store: the digest of the index or manifest list naming the image in the tar's `index.json` when there is one (containerd store), else the config digest from `manifest.json` (classic store). It SHALL be empty for a registry image. `image-config-digest` SHALL hold the scanned platform image's config digest.
+For a tar, the workflow SHALL output `image-id`, the ID `docker image inspect --format '{{.Id}}'` reports after `docker load` of that tar under the image store that wrote it. It SHALL be empty for a registry image. `image-config-digest` SHALL hold the scanned platform image's config digest.
+
+#### Scenario: Scan before push
+- **WHEN** CI builds the planted image, saves and scans its tar, then runs `docker load` of the same tar in a later job on `ubuntu-26.04`
+- **THEN** `docker image inspect --format '{{.Id}}'` of the loaded image equals the `image-id` output
+
+### Requirement: The image ID follows the store that wrote the tar
+A tar with an `index.json` and no legacy `repositories` file was written by the containerd store, and its `image-id` SHALL be the digest of the descriptor `index.json` names for the image: an image index when the build attached attestations, otherwise a single image manifest. A tar with a `repositories` file was written by the classic store, and its `image-id` SHALL be the config digest from `manifest.json`.
 
 #### Scenario: Image ID under the containerd store
 - **WHEN** the unit tests resolve stored tar metadata whose `index.json` names the image by an OCI image index
 - **THEN** `image-id` is that index's digest and `image-config-digest` is the platform image's config digest
 
-#### Scenario: Image ID under the classic store
-- **WHEN** the unit tests resolve stored tar metadata from the classic store, in both the `<hex>.json` and `blobs/sha256/<hex>` layouts
-- **THEN** `image-id` and `image-config-digest` both equal the config digest
+#### Scenario: Image ID of a containerd build without attestations
+- **WHEN** the unit tests resolve stored tar metadata whose `index.json` names the image by a single image manifest and that has no `repositories` file
+- **THEN** `image-id` is that manifest's digest and `image-config-digest` is the image's config digest
 
-#### Scenario: Scan before push
-- **WHEN** CI builds the planted image, saves and scans its tar, then runs `docker load` of the same tar in a later job on `ubuntu-26.04`
-- **THEN** `docker image inspect --format '{{.Id}}'` of the loaded image equals the `image-id` output
+#### Scenario: Image ID under the classic store
+- **WHEN** the unit tests resolve stored tar metadata from the classic store, in both the `<hex>.json` layout and the `blobs/sha256/<hex>` layout with its `index.json`
+- **THEN** `image-id` and `image-config-digest` both equal the config digest
 
 ### Requirement: Registry digest and finding counts are output
 The workflow SHALL output `image-digest`, the registry manifest digest of the scanned platform image (empty for a tar), and `image-counts`, a JSON object with the active findings per severity whatever their fix state plus a `fixable` object with the same keys counting only findings that have a fixed version. The README SHALL say which value to compare before pushing and that `image-counts` ignores fix state unless read through `fixable`.

@@ -78,6 +78,14 @@ Hard constraints from the project context:
 - A `workflow_dispatch` trigger only fires for a workflow file that exists on the default branch
   (GitHub docs, `workflow_dispatch` reference), so nothing new can be dispatched before it merges.
 
+- Outcomes of the `add-security-workflow` spikes (2026-12-01) that this change inherits: duplicate
+  artifact names are found by listing the run's artifacts after every upload, because an
+  unarchived upload does not refuse an existing name; the SARIF uploaded to Code Scanning leaves
+  out excluded and suppressed results, because Code Scanning ignores SARIF `suppressions`; a
+  tar's `image-id` follows the store that wrote it (the `index.json` descriptor for the containerd
+  store, the config digest for the classic store); and syft lists a lockfile's own project as a
+  package. None changes a requirement this change modifies.
+
 ## Goals / Non-Goals
 
 **Goals:**

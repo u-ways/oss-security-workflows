@@ -20,7 +20,9 @@ shape the approach. Every fact was checked on 2026-12-01 unless marked otherwise
 - `ubuntu-26.04` is a GA GitHub-hosted runner and the current `ubuntu-latest`. Its image ships
   bash 5.3, jq 1.8.1, yq 4.54.3, GitHub CLI 2.105, Docker 29.4, Python 3.14 and Node 24.
 - `actions/upload-artifact` v7 can upload one file without zipping (`archive: false`, the artifact
-  takes the file's name) and fails when the name exists and `overwrite` is `false`.
+  takes the file's name). Spike S3 showed that with `archive: false` it does not refuse a name that
+  already exists, even with `overwrite: false`: two jobs, or a re-run, leave two artifacts with one
+  name, and a pattern download keeps one of them.
 - The Opengrep rules fork (`opengrep/opengrep-rules`) is archived and licensed LGPL-2.1 with the
   Commons Clause; the Semgrep registry rules use the Semgrep Rules License. Neither is open source,
   so neither may be the default rule source. MIT rule sets that exist (for example
@@ -45,11 +47,21 @@ shape the approach. Every fact was checked on 2026-12-01 unless marked otherwise
   `ubuntu-26.04` image does not override it. Under that store `docker image inspect --format
   '{{.Id}}'` returns the digest of the image's top-level descriptor (an OCI image index when
   BuildKit attaches attestations), not the config digest the classic store reports. Observed on
-  the development server (Docker 29.9.2); not yet observed on a hosted runner (spike S3).
-- GitHub refuses a GitHub App token, which the job token is, any ref update whose old and new
-  targets differ under `.github/workflows/` ("refusing to allow a GitHub App to create or update
-  workflow … without `workflows` permission"), and `permissions:` has no `workflows` scope. This
-  is reported by public projects but not documented by GitHub (spike S4).
+  the development server (Docker 29.9.2) and, in spike S3, on `ubuntu-26.04` (image 20261122.9.1,
+  Docker 29.4.2). Without attestations the containerd store names the image by a single manifest
+  and `.Id` is that manifest's digest. A classic-store `docker save` (Docker 25 and later) also
+  writes an `index.json`, but its `.Id` is the config digest; only the classic store writes the
+  legacy `repositories` file.
+- Public projects report that GitHub refuses a GitHub App token, which the job token is, ref
+  updates whose targets differ under `.github/workflows/` ("refusing to allow a GitHub App to
+  create or update workflow … without `workflows` permission"), and `permissions:` has no
+  `workflows` scope. GitHub does not document this. Spike S4 found the opposite for tags: the job
+  token moved a tag between commits already on the remote, whether or not they differed under
+  `.github/workflows/` (ADR 010).
+- The repository's dependency graph was off, so the compare API answered `403 Forbidden`.
+  Turning on Dependabot alerts on 2026-12-01 turned it on; Dependabot security updates stay off.
+- syft 1.57.2 lists a lockfile's own project (the npm root package, the uv virtual project) as a
+  package (spike S2), so an SBOM of a project with no dependencies still holds that project.
 - The development machine is headless Linux x86-64 without root; tools must install user-space.
   It has neither `just` nor the OpenSpec CLI yet, and `~/.local/bin` is not on the non-interactive
   `PATH`. The owner's workstation has `just` and `gh` but no `kubectl` or `helm`; neither is
@@ -134,6 +146,7 @@ persistent self-hosted runner, so the step removes it without an error.
 | `uses: u-ways/oss-security-workflows/.github/actions/x@v1` or `@main` | A caller's SHA pin no longer covers the actions; a release would need a self-referencing rewrite commit. Kept only as the fallback below. |
 | Check out at `github.workflow_sha` | That is the caller's top-level workflow, not this one. |
 | Read `job_workflow_sha` from an OIDC token | Needs `id-token: write` on every caller. |
+| GitHub's `uses: $/…` self-repository syntax (July 2026) | Resolved at the pinned commit in spike S1 with no checkout, but the pinned actionlint 1.7.12 rejects it and it needs runner 2.336.0 or later. Recorded in ADR 001 to revisit. |
 
 **Fallback (spike S1):** if `job.workflow_*` is empty or the checkout fails in a cross-repository
 call, replace each local `uses:` with `u-ways/oss-security-workflows/.github/actions/<name>@main`
@@ -331,20 +344,22 @@ pre-exclusion normalised document, and outputs their paths. The job then calls
 `.github/actions/report-findings` once per tool:
 
 1. **Prepare** (`report-findings.sh prepare`): apply `exclude-paths` and the time-boxed exclusions,
-   compute counts and the gate (and the default gate), mark excluded results in the SARIF with a
-   `suppressions` entry, stage `<tool>.scan[.<slug>].json|sarif|native.json` (`.sarif` only for
+   compute counts and the gate (and the default gate), mark excluded results in the SARIF artifact
+   with a `suppressions` entry, write a copy for Code Scanning without excluded or inline-suppressed
+   results (spike S3: Code Scanning ignores `suppressions`), stage `<tool>.scan[.<slug>].json|sarif|native.json` (`.sarif` only for
    tools that produce SARIF), and register each name in `$RUNNER_TEMP/osw/artifact-names`; a
    name already registered fails here.
 2. **Upload** each staged file with `actions/upload-artifact` (`archive: false`,
    `overwrite: false`, `if-no-files-found: error`, `retention-days` from
    `artifact-retention-days`, `continue-on-error: true`). Unarchived artifacts can be fetched only
    with `actions/download-artifact` v8 or later; the README and FAQ say so with a pinned example.
-3. **Classify** failed uploads: list the run's artifacts with that name
-   (`GET /repos/{repo}/actions/runs/{run_id}/artifacts?name=`) and compare `created_at` with the
-   current attempt's `run_started_at` (`GET …/runs/{run_id}/attempts/{attempt}`). Created during
-   this attempt means a duplicate and records a failure; earlier means a re-run and records a
-   warning; an API error records a warning.
-4. **Upload SARIF** with `github/codeql-action/upload-sarif` (`category: <tool>[-<slug>]`,
+3. **Check for duplicates** after every upload, because the upload does not refuse an existing
+   name (spike S3): list the run's artifacts with that name
+   (`GET /repos/{repo}/actions/runs/{run_id}/artifacts?name=`) and compare each other artifact's
+   `created_at` with the current attempt's `run_started_at` (`GET …/runs/{run_id}/attempts/{attempt}`).
+   Another artifact created during this attempt means a duplicate and records a failure; one from an
+   earlier attempt means a re-run and records a warning; an API error records a warning.
+4. **Upload SARIF** (the copy without excluded results) with `github/codeql-action/upload-sarif` (`category: <tool>[-<slug>]`,
    `continue-on-error: true`) when `upload-sarif` is `true`.
 5. **Publish**: render the step summary and, on `pull_request` with `post-pr-comment`, upsert the
    sticky comment with `gh api` (paginate comments 100 per page, match `user.type == "Bot"` and
@@ -484,9 +499,13 @@ repository:
 | `Cargo.toml` | `[dependencies]` is non-empty | `Cargo.lock` | warning |
 | `*.csproj` | it holds a `PackageReference` | `packages.lock.json` | warning |
 
-The zero-package check (the SBOM holds no packages) applies only when at least one manifest that
-the check did not prune declares dependencies, so a manifest with no dependencies, such as the
-clean SCA fixture, passes with an empty SBOM.
+The zero-package check (the SBOM holds no dependency packages) applies only when at least one
+manifest that the check did not prune declares dependencies, so a manifest with no dependencies,
+such as the clean SCA fixture, passes. Dependency packages are the SBOM's packages other than the
+projects the manifests themselves name (`package.json` `name`, `pyproject.toml` `[project].name`
+or `[tool.poetry].name`, `Cargo.toml` `[package].name`, `composer.json` `name`), compared after
+lower-casing and treating `-`, `_` and `.` alike, because syft lists a lockfile's own project as a
+package (spike S2).
 
 `.github/actions/grype` runs `grype sbom:<syft.json> --by-cve -o json=…` with
 `GRYPE_CHECK_FOR_APP_UPDATE=false` and `GRYPE_DB_CACHE_DIR=$RUNNER_TEMP/osw/grype-db`; grype
@@ -599,16 +618,19 @@ and hides the binary.
 ### D11. IaC: checkov binary and hadolint
 
 `.github/actions/checkov` installs the pinned `checkov_linux_X86_64.zip` through
-`install-tool.sh` (S2 confirms the archive holds one self-contained executable) and runs, from the
-repository root:
+`install-tool.sh` (S2 confirmed the archive holds one self-contained executable, `dist/checkov`)
+and runs, from `working-directory`:
 
 ```bash
-checkov -d "$wd" --skip-framework secrets github_actions --skip-path "<regex>" \
+checkov -d . --skip-framework secrets github_actions --skip-path "<regex>" \
   -o json -o sarif --output-file-path "$out" --soft-fail --compact --quiet --skip-download
 ```
 
-checkov reports file paths relative to the scanned directory (S2 records the exact form), so
-both reports are rewritten to repository-relative paths by prefixing `working-directory`. The Helm and
+Run from the repository root with `-d <wd>`, checkov 3.4.5 doubled the directory in some paths
+(S2), so it runs from `working-directory`, where JSON paths are `/<file>` and SARIF URIs `<file>`,
+and both reports are rewritten to repository-relative paths by prefixing `working-directory`.
+`--skip-path` entries are translated relative to `working-directory` as for syft. With
+`--skip-download` S2 traced no outbound connection. The Helm and
 Kustomize frameworks call `helm` and `kustomize` from `PATH`; when a `Chart.yaml` or
 `kustomization.yaml` is found and the tool is missing, the action writes a notice naming the
 framework that was skipped. Spike S2 confirms the archive layout, the flags, the frameworks on
@@ -663,9 +685,12 @@ unarchived), checks there is exactly one `.tar`, and reads the tar's metadata:
   `index.json` names the image by an OCI image index or Docker manifest list (the containerd image
   store, the Docker 29 default), it is that descriptor's digest. Otherwise it is the config digest
   from `manifest.json` (the classic store; both `<hex>.json` and `blobs/sha256/<hex>` layouts). A
-  containerd-store image without attestations is named by a single manifest; spike S3 records what
-  `.Id` reports for it and the rule is settled there, with stored metadata for every layout in
-  `resolve-image.bats`.
+  containerd-store image without attestations is named by a single manifest, and spike S3 settled
+  the rule: `.Id` is the digest of whatever descriptor `index.json` names for the image. A tar
+  written by the containerd store is one with an `index.json` and no legacy `repositories` file;
+  a classic-store tar (Docker 25 and later) has both, and Docker before 25 wrote no `index.json`.
+  So: containerd tar, the descriptor's digest; classic tar, the config digest. Stored metadata for
+  every layout is in `tests/samples/resolve-image/`.
 - **`image-config-digest`.** The scanned platform image's config digest, which does not depend on
   the image store.
 
@@ -687,9 +712,11 @@ its `load-image` assertion should match.
 ### D14. Dependency review through the API
 
 `.github/actions/dependency-review` calls
-`gh api repos/{repo}/dependency-graph/compare/{base}...{head}` with the job token and normalises
-added packages' vulnerabilities. A 403 or 404 whose message says the feature is unavailable is a
-notice, not a failure. Findings carry the manifest path as their location, so the job derives
+`gh api repos/{repo}/dependency-graph/compare/{base}...{head}` with the base and head commit SHAs
+(branch names containing `/` answer 404, spike S3) and the job token, and normalises added
+packages' vulnerabilities. A 403 is a notice, not a failure: GitHub answered a plain
+`403 Forbidden` while this repository's dependency graph was off, and documents a 403 for private
+repositories without the feature. Findings carry the manifest path as their location, so the job derives
 SARIF like the others and holds the base set, including `security-events: write`.
 `actions/dependency-review-action` was rejected because it brings its own comment, licence and
 gate logic that would bypass the shared contract.
@@ -874,7 +901,7 @@ IDs.
   `tests/e2e/expectations.json` and `toJSON(needs)`. Expectations that guard upstream traps: the
   planted SAST report is non-empty and has no finding on its `nosemgrep` line; the planted zizmor
   report holds `template-injection` at a path under the fixture; the planted secrets report holds
-  exactly one finding; the clean SCA SBOM is empty.
+  exactly one finding; the clean SCA SBOM holds only the fixture's own projects.
 - **Self-scan**: job `security` named `Security` calls the workflow with default gates,
   `exclude-paths: tests/fixtures, tests/samples, tests/sast-rules` and `upload-sarif: true`.
 - **Aggregate**: job `checks` named `Checks` needs every job except `security`, runs
@@ -919,7 +946,7 @@ IDs.
 
   | Alternative | Why not chosen |
   |---|---|
-  | Move the tag in `publish-release.yml` with the job token | GitHub refuses the job token any ref update whose old and new targets differ under `.github/workflows/`, which is almost every release of a repository whose product is a workflow. Spike S4 records the refusal. |
+  | Move the tag in `publish-release.yml` with the job token | Spike S4 found the job token accepted for tag moves, but the behaviour is undocumented and public projects report refusals when workflow files differ, which is almost every release here; a revoked permission would leave `v1` behind. |
   | A fine-grained token, or a GitHub App, with Contents and Workflows write, stored in a protected `release` environment and used by a job that checks out nothing | Works hands-off, but keeps a long-lived credential that can rewrite the workflow every caller runs. Revisit if the owner wants unattended releases. |
 
 - Rulesets: `default-branch.json` ("Managed: Default branch", `~DEFAULT_BRANCH`, rules
@@ -978,6 +1005,13 @@ request merges.
 | S2 | Do the pinned CLIs accept the planned flags and write the expected files? Opengrep 2.0.0: `scan`, outputs, `--exclude=/<path>`, `--test`, `nosemgrep`, `check_id` with and without `--no-rewrite-rule-ids`, and the built-in ignore list with and without a root `.semgrepignore` (a target under `tests/`). grype JSON output; syft licence and registry settings and its dir-source location format; grant on syft JSON; gitleaks fingerprints in `dir` and `git` modes; checkov binary archive layout, file paths, Helm and Kustomize frameworks on the hosted runner, and outbound connections (traced on the development server), plus one run of the fallback image; zizmor `json-v1` and what it collects for a git root and for a sub-directory root; hadolint JSON; actionlint JSON; Scorecard JSON; archive layouts for every tool; `checkov --list` | Native outputs stored as `tests/samples/<tool>/`; the exact command in each action's header comment | Opengrep 1.33.1; derive SARIF where a native SARIF run fails; checkov image by digest (ADR 002), then `pip install --require-hashes`; explicit zizmor file inputs |
 | S3 | GitHub behaviours: `archive: false` + `overwrite: false` conflict and re-run classification fields; `download-artifact` pattern download of unarchived artifacts; SARIF `suppressions` and image locations in Code Scanning; compare API answers on public and unavailable repositories; push protection against the planted `generic-api-key` value; syft reading a public `ghcr.io` image with a job token that lacks `packages: read`. Image identity on `ubuntu-26.04`: the image store in use, then for a default `docker build` (with attestations) and a `--provenance=false --sbom=false` build of the planted fixture, record `docker image inspect --format '{{.Id}}'`, the saved tar's `index.json` and `manifest.json`, syft's `docker-archive` source metadata, and `.Id` after `docker load` on a second runner | Notes in `docs/E2E_TESTS.md` and ADR 004; stored tar metadata in `tests/samples/resolve-image/` | Drop suppressed results from uploaded SARIF; rewrite image SARIF locations to the Dockerfile path; build the secret fixture from a custom gitleaks rule; use the `ghcr.io` token only when the caller granted `packages: read` (else anonymous); settle the single-manifest `image-id` rule from the recorded `.Id` |
 | S4 | Can the job token move a floating tag? Publish two throwaway pre-releases whose commits differ in a file under `.github/workflows/`, then move a throwaway tag from the first to the second with the job token (`contents: write`) through `git push --force` and through `PATCH /repos/{repo}/git/refs/tags/<tag>`; repeat with commits that differ only outside `.github/workflows/`. Delete the tags and releases afterwards | Outcomes and messages in ADR 010 | None needed: the owner's recipe (D19) is the design either way. If the job token is accepted in every case, ADR 010 records that and the recipe stays, because a later GitHub change could revoke it |
+
+Outcomes (2026-12-01): S1 held, so no fallback was needed. S2 confirmed every flag above, with two
+changes: checkov runs from `working-directory` (D11) and the zero-package check counts dependency
+packages only (D8). S3 needed the suppression fallback (excluded results are left out of the
+uploaded SARIF) and changed duplicate detection to a check after every upload (D6); it settled the
+single-manifest `image-id` rule (D13). S4 found the job token accepted; the owner's recipe stays
+(ADR 010).
 
 ## Risks / Trade-offs
 

@@ -16,7 +16,7 @@ When `sca` is `true` (the default), the `sca` job SHALL build an SBOM of `workin
 
 #### Scenario: Clean lockfile
 - **WHEN** the job scans `tests/fixtures/sca/clean`, whose `pyproject.toml` and `package.json` declare no dependencies and whose `uv.lock` and `package-lock.json` hold only the project itself
-- **THEN** the published SBOM holds no packages, `grype.scan.json` has no findings, and the job passes with default gates
+- **THEN** the published SBOM holds no packages other than the fixture's own projects, `grype.scan.json` has no findings, and the job passes with default gates
 
 ### Requirement: Dependency findings point at repository files
 Every grype finding location SHALL be a repository-relative path: the normaliser SHALL strip the leading `/` that syft records relative to its scan root and prefix `working-directory`. The SARIF for grype SHALL be derived from the normalised document, so its rule IDs are the normalised finding IDs.
@@ -56,15 +56,15 @@ Before scanning, the job SHALL find dependency manifests under `working-director
 - **THEN** the lockfile check and the zero-package check both pass and name no file
 
 ### Requirement: An empty SBOM fails only when dependencies were declared
-The job SHALL fail when at least one manifest that declares dependencies was found but the SBOM holds no packages. A manifest that declares no dependencies SHALL NOT trigger this check or the lockfile check. With `sca-require-lockfiles: false` this SHALL be a warning.
+The job SHALL fail when at least one manifest that declares dependencies was found but the SBOM holds no dependency packages: packages other than the projects that the manifests themselves name, which syft lists from their lockfiles. A manifest that declares no dependencies SHALL NOT trigger this check or the lockfile check. With `sca-require-lockfiles: false` this SHALL be a warning.
 
 #### Scenario: Manifest without dependencies
-- **WHEN** `working-directory` holds only a `package.json` with no dependency fields and the SBOM is empty
+- **WHEN** `working-directory` holds only a `package.json` with no dependency fields and the SBOM holds only that project
 - **THEN** the lockfile check and the zero-package check both pass
 
 #### Scenario: Declared dependencies but nothing resolved
-- **WHEN** the unit tests run the coverage check on a `pyproject.toml` that declares dependencies beside a `requirements.txt` syft could not read, with an empty SBOM
-- **THEN** the check fails, saying the SBOM holds no packages although dependencies are declared
+- **WHEN** the unit tests run the coverage check on a `pyproject.toml` that declares dependencies beside a `requirements.txt` syft could not read, with an SBOM that holds only the project itself
+- **THEN** the check fails, saying the SBOM holds no dependency packages although dependencies are declared
 
 ### Requirement: Weakly resolved ecosystems produce warnings
 The job SHALL warn, naming the file, when it finds `pom.xml`, a Gradle build without `gradle.lockfile`, a `Cargo.toml` without `Cargo.lock`, or a `.csproj` without `packages.lock.json`, because their transitive dependencies are not resolved without a build.
@@ -95,7 +95,7 @@ When `dependency-review` is `true` (the default) and the event is `pull_request`
 When the dependency graph API answers that the feature is not available for the repository, the job SHALL write a notice and a summary saying the review could not run and why, and SHALL pass. Any other API error SHALL fail the job.
 
 #### Scenario: Private repository without the dependency graph
-- **WHEN** the unit tests run the dependency review script with a stubbed `gh` returning the stored 403 answer saying dependency review is not supported on the repository
+- **WHEN** the unit tests run the dependency review script with a stubbed `gh` returning the stored 403 answer that GitHub gives when the dependency graph is not available on the repository
 - **THEN** it exits successfully, writes a notice, and its job summary detail is "not available on this repository"
 
 #### Scenario: Other API error

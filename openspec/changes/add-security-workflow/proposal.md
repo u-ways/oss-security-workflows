@@ -50,8 +50,8 @@ minimum release age are therefore part of the problem, not an implementation det
   planted fixtures with default gates, end-to-end self-calls of `security.yml` on planted and clean
   fixtures with assertions on the reports, and a self-scan with default gates.
 - Release and repository settings: a draft release on every merge to `main`; publishing with
-  `just publish-release`, which moves the floating `v1` tag with the owner's credentials (GitHub
-  refuses the job token tag moves between commits whose workflow files differ), checked by a
+  `just publish-release`, which moves the floating `v1` tag with the owner's credentials (the job
+  token is not relied on: its tag moves are undocumented behaviour, see ADR 010), checked by a
   read-only workflow; rulesets as code, Renovate for pins, `just` recipes as the only command
   surface, a bootstrap script for machines without `just`, README quick start pinned by SHA, FAQ,
   permissions and inputs reference, ADRs and a draw.io diagram.

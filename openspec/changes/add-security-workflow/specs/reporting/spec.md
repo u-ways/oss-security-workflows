@@ -51,10 +51,10 @@ Each tool run SHALL upload `<tool>.scan[.<slug>].json` (the normalised document)
 - **THEN** `Plan` fails with an error naming `artifact-slug`
 
 ### Requirement: Duplicate artifact names fail the scan
-A report name SHALL be registered per job before upload and a second use in the same job SHALL fail before uploading. When an upload is rejected because the name exists, the job SHALL fail if the existing artifact was created during the current run attempt, and SHALL only warn if it came from an earlier attempt.
+A report name SHALL be registered per job before upload and a second use in the same job SHALL fail before uploading. Because an unarchived upload does not refuse a name that already exists, after each upload the job SHALL list the run's artifacts with that name, and SHALL fail if another artifact with the name was created during the current run attempt, and only warn if it came from an earlier attempt.
 
 #### Scenario: Two calls without slugs in one run
-- **WHEN** an upload is rejected because the name exists and the stubbed artifacts API shows that artifact was created during the current run attempt, as when a workflow calls `security.yml` twice without `artifact-slug`
+- **WHEN** after an upload the stubbed artifacts API lists another artifact with the same name created during the current run attempt, as when a workflow calls `security.yml` twice without `artifact-slug`
 - **THEN** the gate record holds a duplicate-name failure whose message tells the caller to set `artifact-slug`, and enforce-gates fails the job
 
 #### Scenario: Duplicate name inside one job
@@ -62,8 +62,8 @@ A report name SHALL be registered per job before upload and a second use in the 
 - **THEN** the second registration fails before uploading and the step outcome is `failure`
 
 #### Scenario: Re-run of a failed job
-- **WHEN** an upload is rejected and the stubbed artifacts API shows the artifact was created before the current attempt started
-- **THEN** the job warns that it kept the earlier artifacts and does not fail for that reason
+- **WHEN** after an upload the stubbed artifacts API lists another artifact with the same name created before the current attempt started
+- **THEN** the job warns that the run also holds the earlier attempt's artifact and does not fail for that reason
 
 ### Requirement: Failed uploads never decide the result
 Artifact and SARIF uploads SHALL be allowed to fail. Each failed upload SHALL produce one `::warning` annotation naming the artifact or SARIF category. Artifact, SARIF and comment failures SHALL never fail a scan job; a duplicate artifact name is not an upload failure and is handled by its own requirement.
@@ -82,6 +82,13 @@ SARIF SHALL be uploaded to Code Scanning only when `upload-sarif` is `true` (def
 #### Scenario: Same IDs in both reports
 - **WHEN** the unit tests compare each golden SARIF file with its golden normalised document
 - **THEN** the sets of finding IDs are equal
+
+### Requirement: Excluded results stay out of uploaded SARIF
+The SARIF artifact SHALL keep every result, marking excluded ones with a `suppressions` entry. The SARIF uploaded to Code Scanning SHALL leave out every result that is excluded or carries a suppression, because Code Scanning opens alerts for suppressed results.
+
+#### Scenario: Excluded finding and Code Scanning
+- **WHEN** the unit tests prepare the reports of a findings document with one active and one excluded finding and `upload-sarif: true`
+- **THEN** the SARIF artifact holds both results with a `suppressions` entry on the excluded one, and the SARIF prepared for upload holds only the active result
 
 ### Requirement: Every tool writes a step summary
 Each tool run SHALL append a section to the job's step summary with the tool and version, the target, the gate and its outcome, a severity count table and the highest-severity active findings. The summary SHALL be written even when uploads fail or the gate is breached.
