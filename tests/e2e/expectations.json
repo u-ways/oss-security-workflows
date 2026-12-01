@@ -103,6 +103,34 @@
           "gate_breached": false
         }
       }
+    },
+    "e2e-secrets-planted": {
+      "reports": {
+        "gitleaks": {
+          "ids": [],
+          "exactly": [
+            {
+              "rule": "generic-api-key",
+              "count": 1
+            }
+          ],
+          "at": [
+            {
+              "path": "tests/fixtures/secrets/planted/settings.py",
+              "line": 5
+            }
+          ],
+          "default_breached": true
+        }
+      }
+    },
+    "e2e-secrets-clean": {
+      "reports": {
+        "gitleaks": {
+          "max_findings": 0,
+          "gate_breached": false
+        }
+      }
     }
   },
   "gates": {

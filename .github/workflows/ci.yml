@@ -192,7 +192,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scan: [sca, licences, sast]
+        scan: [sca, licences, sast, secrets]
     uses: ./.github/workflows/security.yml
     permissions:
       actions: read # list the run's artifacts for the duplicate-name check
@@ -225,7 +225,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scan: [sca, licences, sast]
+        scan: [sca, licences, sast, secrets]
     uses: ./.github/workflows/security.yml
     permissions:
       actions: read # list the run's artifacts for the duplicate-name check
@@ -280,7 +280,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scan: [sca, licences, sast]
+        scan: [sca, licences, sast, secrets]
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -359,6 +359,24 @@ jobs:
           sarif: native
           fail-on: HIGH
           artifact-slug: gate-sast
+          artifact-retention-days: 1
+          post-pr-comment: "false"
+      - name: "Scan for secrets"
+        id: gitleaks
+        if: ${{ matrix.scan == 'secrets' }}
+        uses: ./.github/actions/gitleaks
+        with:
+          working-directory: tests/fixtures/secrets/planted
+          history: none
+      - name: "Report gitleaks with the default gate"
+        if: ${{ matrix.scan == 'secrets' }}
+        uses: ./.github/actions/report-findings
+        with:
+          tool: gitleaks
+          scan: secrets
+          document: ${{ steps.gitleaks.outputs.document }}
+          fail-on: HIGH
+          artifact-slug: gate-secrets
           artifact-retention-days: 1
           post-pr-comment: "false"
       - name: "Enforce the default gates (expected to fail)"

@@ -7,7 +7,8 @@
 # Usage: tests/e2e/assert.sh <reports dir> [needs json]
 #
 # Reads:  OSW_EXPECTATIONS (default: tests/e2e/expectations.json),
-#         OSW_PLANTED_SECRET (optional: a value no artifact may contain).
+#         OSW_PLANTED_SECRET (a value no artifact may contain; by default the
+#         api_key value in tests/fixtures/secrets/planted/settings.py).
 # Writes: one line per check; error annotations; exit 1 on any failure.
 set -euo pipefail
 
@@ -62,6 +63,9 @@ check_report() { # check_report <call> <tool> <expectation json>
     (($e.exactly // [])[] as $x
       | ([$doc.findings[] | select(.rule == $x.rule)] | length) as $n
       | select($n != $x.count) | "\($name) has \($n) findings of rule \($x.rule), expected exactly \($x.count)"),
+    (($e.at // [])[] as $at
+      | select(([$doc.findings[] | select(.location.path == $at.path and .location.line == $at.line)] | length) == 0)
+      | "\($name) has no finding at \($at.path):\($at.line)"),
     (($e.no_finding_at // [])[] as $at
       | select(([$doc.findings[] | select(.location.path == $at.path and .location.line == $at.line)] | length) > 0)
       | "\($name) has a finding at \($at.path):\($at.line), which must be suppressed")
@@ -112,6 +116,10 @@ while IFS= read -r call; do
   [[ -z $sbom ]] || check_sbom "$call" "$sbom"
 done < <(jq -r '.calls | keys[]' "$expectations")
 
+planted_file="$repo_root/tests/fixtures/secrets/planted/settings.py"
+if [[ -z ${OSW_PLANTED_SECRET:-} && -f $planted_file ]]; then
+  OSW_PLANTED_SECRET=$(sed -nE 's/^api_key = "([^"]+)"$/\1/p' "$planted_file")
+fi
 if [[ -n ${OSW_PLANTED_SECRET:-} ]]; then
   if grep -rlF -- "$OSW_PLANTED_SECRET" "$reports" >/dev/null 2>&1; then
     fail "the planted secret value appears in $(grep -rlF -- "$OSW_PLANTED_SECRET" "$reports" | xargs -n1 basename | sort | paste -sd, -)"
