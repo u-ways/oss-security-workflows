@@ -5,25 +5,45 @@
       "reports": {
         "grype": {
           "ids": [
-            {"id": "CVE-2020-1747", "path": "tests/fixtures/sca/planted/requirements.txt"}
+            {
+              "id": "CVE-2020-1747",
+              "path": "tests/fixtures/sca/planted/requirements.txt"
+            }
           ],
-          "fixable_high_or_above": ["pyyaml", "lodash"],
+          "fixable_high_or_above": [
+            "pyyaml",
+            "lodash"
+          ],
           "default_breached": true
         }
       },
-      "sbom": {"name": "syft.sbom.e2e-sca-planted.syft.json", "contains_matched_packages_of": "grype"}
+      "sbom": {
+        "name": "syft.sbom.e2e-sca-planted.syft.json",
+        "contains_matched_packages_of": "grype"
+      }
     },
     "e2e-sca-clean": {
       "reports": {
-        "grype": {"max_findings": 0, "gate_breached": false}
+        "grype": {
+          "max_findings": 0,
+          "gate_breached": false
+        }
       },
-      "sbom": {"name": "syft.sbom.e2e-sca-clean.syft.json", "only_packages": ["osw-fixture-sca-clean"]}
+      "sbom": {
+        "name": "syft.sbom.e2e-sca-clean.syft.json",
+        "only_packages": [
+          "osw-fixture-sca-clean"
+        ]
+      }
     },
     "e2e-licences-planted": {
       "reports": {
         "grant": {
           "ids": [
-            {"id": "@osw-fixtures/gpl-component", "severity": "HIGH"}
+            {
+              "id": "@osw-fixtures/gpl-component",
+              "severity": "HIGH"
+            }
           ],
           "default_breached": true
         }
@@ -31,18 +51,82 @@
     },
     "e2e-licences-clean": {
       "reports": {
-        "grant": {"gate_breached": false, "max_severity_findings": {"HIGH": 0}}
+        "grant": {
+          "gate_breached": false,
+          "max_severity_findings": {
+            "HIGH": 0
+          }
+        }
       },
-      "sbom": {"name": "syft.sbom.e2e-licences-clean.syft.json", "licences": {"iniconfig": "MIT", "six": "MIT"}}
+      "sbom": {
+        "name": "syft.sbom.e2e-licences-clean.syft.json",
+        "licences": {
+          "iniconfig": "MIT",
+          "six": "MIT"
+        }
+      }
+    },
+    "e2e-sast-planted": {
+      "reports": {
+        "opengrep": {
+          "ids": [
+            {
+              "id": "python-subprocess-shell-true",
+              "path": "tests/fixtures/sast/planted/app.py",
+              "line": 14
+            },
+            {
+              "id": "js-child-process-exec-dynamic",
+              "path": "tests/fixtures/sast/planted/server.js",
+              "line": 8
+            },
+            {
+              "id": "fixture-print-call",
+              "path": "tests/fixtures/sast/planted/app.py",
+              "line": 22
+            }
+          ],
+          "no_finding_at": [
+            {
+              "path": "tests/fixtures/sast/planted/app.py",
+              "line": 21
+            }
+          ],
+          "default_breached": true
+        }
+      }
+    },
+    "e2e-sast-clean": {
+      "reports": {
+        "opengrep": {
+          "max_findings": 0,
+          "gate_breached": false
+        }
+      }
     }
   },
   "gates": {
-    "sca": ["grype"],
-    "licences": ["grant"],
-    "sast": ["opengrep"],
-    "secrets": ["gitleaks"],
-    "iac": ["checkov", "hadolint"],
-    "workflow-lint": ["zizmor"],
-    "container-scan": ["grype-image"]
+    "sca": [
+      "grype"
+    ],
+    "licences": [
+      "grant"
+    ],
+    "sast": [
+      "opengrep"
+    ],
+    "secrets": [
+      "gitleaks"
+    ],
+    "iac": [
+      "checkov",
+      "hadolint"
+    ],
+    "workflow-lint": [
+      "zizmor"
+    ],
+    "container-scan": [
+      "grype-image"
+    ]
   }
 }

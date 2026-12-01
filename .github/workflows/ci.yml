@@ -174,7 +174,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scan: [sca, licences]
+        scan: [sca, licences, sast]
     uses: ./.github/workflows/security.yml
     permissions:
       actions: read # list the run's artifacts for the duplicate-name check
@@ -183,6 +183,7 @@ jobs:
       security-events: write # granted because every security.yml job may ask for it
     with:
       working-directory: tests/fixtures/${{ matrix.scan }}/planted
+      sast-rules: ${{ matrix.scan == 'sast' && 'tests/fixtures/sast/rules' || '' }}
       artifact-slug: e2e-${{ matrix.scan }}-planted
       artifact-retention-days: 3
       post-pr-comment: false
@@ -206,7 +207,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scan: [sca, licences]
+        scan: [sca, licences, sast]
     uses: ./.github/workflows/security.yml
     permissions:
       actions: read # list the run's artifacts for the duplicate-name check
@@ -261,7 +262,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scan: [sca, licences]
+        scan: [sca, licences, sast]
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -321,6 +322,25 @@ jobs:
           sarif: none
           fail-on: HIGH
           artifact-slug: gate-licences
+          artifact-retention-days: 1
+          post-pr-comment: "false"
+      - name: "Scan the code"
+        id: opengrep
+        if: ${{ matrix.scan == 'sast' }}
+        uses: ./.github/actions/opengrep
+        with:
+          working-directory: tests/fixtures/sast/planted
+      - name: "Report opengrep with the default gate"
+        if: ${{ matrix.scan == 'sast' }}
+        uses: ./.github/actions/report-findings
+        with:
+          tool: opengrep
+          scan: sast
+          document: ${{ steps.opengrep.outputs.document }}
+          native-sarif: ${{ steps.opengrep.outputs.sarif }}
+          sarif: native
+          fail-on: HIGH
+          artifact-slug: gate-sast
           artifact-retention-days: 1
           post-pr-comment: "false"
       - name: "Enforce the default gates (expected to fail)"
