@@ -1,6 +1,22 @@
 name: "SBOM with syft"
-description: "Builds an SBOM of the working directory with the pinned syft, checks lockfile coverage, and uploads the SBOM artifacts."
+description: "Builds an SBOM with the pinned syft, of the working directory (checking lockfile coverage) or of one image, and uploads the SBOM artifacts."
 inputs:
+  mode:
+    description: "dir for the repository, image for one image."
+    required: false
+    default: "dir"
+  source:
+    description: "Image mode: what syft reads, docker-archive:<path> or registry:<reference>."
+    required: false
+    default: ""
+  image-ref:
+    description: "Image mode: the normalised image reference."
+    required: false
+    default: ""
+  config-digest:
+    description: "Image mode: the config digest resolve-image read from a tar, which syft must agree with."
+    required: false
+    default: ""
   working-directory:
     description: "The directory to scan, relative to the repository root."
     required: false
@@ -26,7 +42,7 @@ inputs:
     required: false
     default: "30"
   token:
-    description: "The token used for the artifacts API."
+    description: "The token used for the artifacts API, and for reading ghcr.io images without registry secrets."
     required: false
     default: ${{ github.token }}
 outputs:
@@ -39,6 +55,12 @@ outputs:
   packages:
     description: "The number of packages in the SBOM."
     value: ${{ steps.scan.outputs.packages }}
+  image-digest:
+    description: "Image mode: the registry manifest digest of the scanned platform image, empty for a tar."
+    value: ${{ steps.scan.outputs.image-digest }}
+  image-config-digest:
+    description: "Image mode: the scanned image's config digest."
+    value: ${{ steps.scan.outputs.image-config-digest }}
   packages-file:
     description: "Path to the package list with repository-relative locations."
     value: ${{ steps.scan.outputs.packages-file }}
@@ -54,7 +76,12 @@ runs:
       id: scan
       shell: bash
       env:
-        OSW_MODE: dir
+        OSW_MODE: ${{ inputs.mode }}
+        OSW_SOURCE: ${{ inputs.source }}
+        OSW_IMAGE_REF: ${{ inputs.image-ref }}
+        OSW_CONFIG_DIGEST: ${{ inputs.config-digest }}
+        OSW_ACTOR: ${{ github.actor }}
+        OSW_TOKEN: ${{ inputs.token }}
         OSW_WORKING_DIRECTORY: ${{ inputs.working-directory }}
         OSW_EXCLUDE_PATHS: ${{ inputs.exclude-paths }}
         OSW_LICENCES: ${{ inputs.licences }}
@@ -84,7 +111,7 @@ runs:
     - name: "Check the SBOM uploads for duplicate names"
       shell: bash
       env:
-        OSW_MODE: dir
+        OSW_MODE: ${{ inputs.mode }}
         OSW_SLUG: ${{ inputs.artifact-slug }}
         OSW_CDX_ID: ${{ steps.upload-cdx.outputs.artifact-id }}
         OSW_CDX_OUTCOME: ${{ steps.upload-cdx.outcome }}
