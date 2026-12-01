@@ -33,3 +33,12 @@ level() {
   run jq -cn -L "$OSW_LIB" 'include "cvss"; ["0.1", "10.0", "8.0", "0", "10.1", "HIGH", ""] | map(cvss_valid)'
   assert_equal "$output" "[true,true,true,false,false,false,false]"
 }
+
+@test "OSV-Scanner max_severity and CodeQL security-severity strings map unchanged" {
+  # The D11 levels for the optional scanners: OSV-Scanner's max_severity and
+  # CodeQL's security-severity are both score strings.
+  for pair in 10.0:CRITICAL 9.8:CRITICAL 9.0:CRITICAL 8.99:HIGH 8.6:HIGH 7.0:HIGH 6.9:MEDIUM 4.0:MEDIUM 0.1:LOW 0:UNKNOWN; do
+    assert_equal "$(level "${pair%%:*}")" "${pair##*:}"
+  done
+  assert_equal "$(level "")" UNKNOWN
+}

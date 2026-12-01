@@ -84,3 +84,13 @@ check_justfile() {
   assert_failure
   assert_output_contains "expected outcome failure, got success"
 }
+
+@test "assert-needs passes success and skipped, and fails on failure or cancelled" {
+  run just --justfile "$OSW_REPO_ROOT/justfile" assert-needs '{"lint":{"result":"success"},"e2e-attest-pr":{"result":"skipped"}}'
+  assert_success
+  assert_output_contains "e2e-attest-pr skipped"
+  run just --justfile "$OSW_REPO_ROOT/justfile" assert-needs '{"lint":{"result":"success"},"unit":{"result":"failure"},"e2e-zap-planted":{"result":"cancelled"},"e2e-assert":{"result":"skipped"}}'
+  assert_failure
+  assert_output_contains "::error title=Checks::unit: failure" "::error title=Checks::e2e-zap-planted: cancelled"
+  refute_output_contains "e2e-assert: skipped"
+}

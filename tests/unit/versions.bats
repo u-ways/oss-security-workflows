@@ -139,3 +139,58 @@ HANDLER
   assert_success
   assert_equal "$(jq -r '.tools.syft.sha256' "$root/versions.json")" "$new"
 }
+
+# registry_stub <created>: a curl stub for the registry API: no token needed, the
+# pinned zap digest for its tag, an index with a linux/amd64 manifest, and a
+# config created at the given date.
+registry_stub() {
+  local digest
+  digest=$(jq -r '.images.zap.digest' "$root/versions.json")
+  rm -f "$BATS_TEST_TMPDIR/stubbin/curl"
+  cat >"$BATS_TEST_TMPDIR/stubbin/curl" <<STUB
+#!/usr/bin/env bash
+url=""
+for arg in "\$@"; do [[ \$arg == https://* ]] && url=\$arg; done
+printf 'curl %s\n' "\$url" >>"$STUB_LOG"
+case \$url in
+  */v2/) printf 'HTTP/2 200\r\n\r\n' ;;
+  */manifests/2.17.0) printf 'HTTP/2 200\r\ndocker-content-digest: %s\r\n\r\n' "$digest" ;;
+  */manifests/$digest) printf '{"manifests": [{"digest": "sha256:arm", "platform": {"os": "linux", "architecture": "arm64"}}, {"digest": "sha256:amd", "platform": {"os": "linux", "architecture": "amd64"}}]}' ;;
+  */manifests/sha256:amd) printf '{"config": {"digest": "sha256:config"}}' ;;
+  */blobs/sha256:config) printf '{"created": "$1"}' ;;
+  *) exit 22 ;;
+esac
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/stubbin/curl"
+}
+
+@test "verify measures an image pin's age from its digest's linux/amd64 image, not its release" {
+  # ZAP 2.17.0 was released a year before, but the tag was rebuilt two days ago.
+  registry_stub 2026-11-28T00:00:00Z
+  versions verify zap
+  assert_failure
+  assert_output_contains "zap: the image ghcr.io/zaproxy/zaproxy:2.17.0 behind the pinned digest was created 2026-11-28, 2 day(s) ago; pins must be at least 7 days old."
+  assert_file_contains "$STUB_LOG" "/manifests/sha256:amd" "/blobs/sha256:config"
+  registry_stub 2026-11-03T12:25:54Z
+  versions verify zap
+  assert_success
+  assert_output_contains "ok zap"
+}
+
+@test "check fails and names the file when a fixture Dockerfile names an image digest" {
+  mkdir -p "$root/tests/fixtures/zap/planted" "$root/tests/fixtures/iac/clean"
+  printf 'FROM python:3.14-slim@sha256:%s\n' "$(printf 'ab%.0s' {1..32})" >"$root/tests/fixtures/zap/planted/Dockerfile"
+  printf 'FROM ubuntu:26.04@sha256:%s\n' "$(printf '0%.0s' {1..64})" >"$root/tests/fixtures/iac/clean/Dockerfile"
+  versions check
+  assert_failure
+  assert_output_contains "$root/tests/fixtures/zap/planted/Dockerfile:1: a fixture Dockerfile names an image digest"
+  refute_output_contains "iac/clean/Dockerfile"
+}
+
+@test "check fails and names the file when a CodeQL script hard-codes the bundle version" {
+  mkdir -p "$root/.github/actions/codeql"
+  printf 'tag=codeql-bundle-v%s\n' "$(jq -r '.tools["codeql-bundle"].version' "$root/versions.json")" >"$root/.github/actions/codeql/codeql.sh"
+  versions check
+  assert_failure
+  assert_output_contains "$root/.github/actions/codeql/codeql.sh:1: codeql-bundle"
+}

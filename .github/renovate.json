@@ -10,11 +10,11 @@
   "customManagers": [
     {
       "customType": "jsonata",
-      "description": "Tools pinned in versions.json, from their GitHub releases.",
+      "description": "Tools pinned in versions.json, from their GitHub releases. A tool with a tag template, such as codeql-bundle-v{version}, reads its version from tags of that form only.",
       "fileFormat": "json",
       "managerFilePatterns": ["/^versions\\.json$/"],
       "matchStrings": [
-        "$each(tools, function($v) { {\"depName\": $v.repository, \"packageName\": $v.repository, \"currentValue\": $v.version, \"datasource\": \"github-releases\", \"extractVersion\": \"^v?(?<version>.+)$\"} })"
+        "$each(tools, function($v) { {\"depName\": $v.repository, \"packageName\": $v.repository, \"currentValue\": $v.version, \"datasource\": \"github-releases\", \"extractVersion\": $v.tag ? \"^\" & $replace($v.tag, \"{version}\", \"(?<version>.+)\") & \"$\" : \"^v?(?<version>.+)$\"} })"
       ]
     },
     {

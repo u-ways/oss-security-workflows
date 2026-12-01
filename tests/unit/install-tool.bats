@@ -163,3 +163,28 @@ entry() {
   run "$BATS_TEST_TMPDIR/tmp/osw/bin/faketool"
   assert_equal "$output" "faketool 1.2.3"
 }
+
+@test "the codeql-bundle handler extracts a .tar.zst tree and writes a wrapper that runs the launcher by its real path" {
+  mkdir -p "$BATS_TEST_TMPDIR/build/codeql/tools"
+  # The launcher prints the directory it runs from, as the real launcher finds its distribution.
+  printf '#!/usr/bin/env bash\nif [[ $1 == version ]]; then echo 1.2.3; else cd "$(dirname "$(readlink -f "$0")")" && pwd; fi\n' >"$BATS_TEST_TMPDIR/build/codeql/codeql"
+  chmod +x "$BATS_TEST_TMPDIR/build/codeql/codeql"
+  tar --zstd -cf "$STUB_CURL_DIR/codeql-bundle-linux64.tar.zst" -C "$BATS_TEST_TMPDIR/build" codeql
+  entry=$(jq -nc '{role: "scanner", repository: "github/codeql-action", version: "1.2.3", tag: "codeql-bundle-v{version}",
+    asset: "codeql-bundle-linux64.tar.zst", install: "codeql-bundle", binary: "faketool", "version-command": ["faketool", "version", "--format=terse"]}')
+  write_versions faketool "$entry" codeql-bundle-linux64.tar.zst
+  install
+  assert_success
+  assert_file_contains "$STUB_LOG" "https://github.com/github/codeql-action/releases/download/codeql-bundle-v1.2.3/codeql-bundle-linux64.tar.zst"
+  [[ ! -L $bin/faketool ]] || fail "the wrapper must not be a symlink"
+  assert_equal "$(wc -l <"$bin/faketool")" 2
+  run "$bin/faketool" where
+  assert_equal "$output" "$(dirname "$bin")/codeql-bundle-1.2.3/codeql"
+}
+
+@test "the pinned OSV-Scanner and TruffleHog entries use the bare-binary and archive handlers" {
+  run jq -r '.tools["osv-scanner"] | [.asset, (.install // "base")] | join(" ")' "$OSW_REPO_ROOT/versions.json"
+  assert_equal "$output" "osv-scanner_linux_amd64 base"
+  run jq -r '.tools.trufflehog | [.asset, (.install // "base")] | join(" ")' "$OSW_REPO_ROOT/versions.json"
+  assert_equal "$output" "trufflehog_{version}_linux_amd64.tar.gz base"
+}

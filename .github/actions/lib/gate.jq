@@ -1,14 +1,22 @@
 # Severity gates: one grammar for every <scan>-fail-on input.
 #   CRITICAL | HIGH | MEDIUM | LOW (case-insensitive), or empty for report only.
-#   "|fixed" counts only findings with a fixed version; only the inputs listed in
-#   fixed_gate_inputs accept it. UNKNOWN findings never fail a gate.
+#   "|fixed" counts only findings with a fixed version, or a "Malicious package: "
+#   title (removing the package is the fix); only the inputs listed in
+#   fixed_gate_inputs accept it. The inputs in no_critical_gate_inputs reject
+#   CRITICAL, which their scanner never reports. UNKNOWN findings never fail a gate.
 
 def severity_order: ["CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"];
 def severity_rank: . as $s | (severity_order | index($s)) // 4;
 
 # The gate inputs whose findings carry fixed-version data. The one place that
 # lists them; later changes add their inputs here.
-def fixed_gate_inputs: ["sca-fail-on", "container-scan-fail-on"];
+def fixed_gate_inputs: ["sca-fail-on", "osv-scanner-fail-on", "container-scan-fail-on"];
+
+# The gate inputs of scanners whose highest level is HIGH.
+def no_critical_gate_inputs: ["zap-fail-on"];
+
+# The title prefix of a malicious-package finding, which |fixed always counts.
+def malicious_prefix: "Malicious package: ";
 
 # The default gate of every scan. security.yml's input defaults must match.
 def default_gates: {
@@ -36,6 +44,8 @@ def gate_problem($input):
       + " or empty for report only; got \"\($v)\"."
     elif ($v | ascii_upcase | endswith("|FIXED")) and ($fixable | not) then
       "\($input) does not accept |fixed; only the inputs whose findings carry fixed-version data do: \(fixed_gate_inputs | join(", "))."
+    elif ($v | ascii_upcase | startswith("CRITICAL")) and ($input | IN(no_critical_gate_inputs[])) then
+      "\($input) does not accept CRITICAL, because this scanner never reports it; use HIGH, MEDIUM, LOW or empty for report only."
     else null
     end;
 
@@ -52,7 +62,7 @@ def gate_blocking($fail_on):
       | .excluded == null
         and .severity != "UNKNOWN"
         and ((.severity | severity_rank) <= ($parts[0] | severity_rank))
-        and (($parts | length) == 1 or .fixable == true)
+        and (($parts | length) == 1 or .fixable == true or ((.title // "") | startswith(malicious_prefix)))
     end;
 
 # gate_eval($fail_on): {fail_on, breached, blocking} for a findings array.

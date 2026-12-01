@@ -56,7 +56,7 @@ adr_index_problems() {
 }
 
 @test "REPORTING.md lists the inputs that accept |fixed, as gate.jq does" {
-  inputs=$(jq -rn -L "$OSW_LIB" 'include "gate"; fixed_gate_inputs | map("`\(.)`") | join(" and ")')
+  inputs=$(jq -rn -L "$OSW_LIB" 'include "gate"; fixed_gate_inputs | map("`\(.)`") | (.[:-1] | join(", ")) + " and " + .[-1]')
   assert_text_contains "$OSW_REPO_ROOT/docs/REPORTING.md" "are those whose findings carry fixed-version data: $inputs."
 }
 
@@ -71,7 +71,7 @@ adr_index_problems() {
 }
 
 @test "REPORTING.md names the tools without SARIF and both gitleaks fingerprint forms" {
-  assert_file_contains "$OSW_REPO_ROOT/docs/REPORTING.md" "| grant, scorecard | None in v1" "\`<file>:<rule>:<line>\`" "\`<commit>:<file>:<rule>:<line>\`"
+  assert_file_contains "$OSW_REPO_ROOT/docs/REPORTING.md" "| grant, scorecard, zap | None in v1" "\`<file>:<rule>:<line>\`" "\`<commit>:<file>:<rule>:<line>\`"
 }
 
 # reference_problems <workflow> <readme>: README reference rows that differ from

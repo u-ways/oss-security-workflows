@@ -104,9 +104,14 @@ osw_exclusions_active() {
   osw_exclusions_json "$1" | jq -c '[.[] | select(.active) | del(.active, .line)]'
 }
 
-# osw_exclusions_expired <input name> <raw>: one message per expired line.
+# osw_exclusions_expired <input name> <raw> [sources json]: one message per
+# expired line. For exclusions merged from several inputs, sources maps an ID to
+# the input it came from; an ID without an entry names <input name>.
 osw_exclusions_expired() {
-  local input=$1
-  osw_exclusions_json "$2" | jq -r --arg input "$input" \
-    '.[] | select(.active | not) | "\($input) line \(.line): the exclusion of \(.id) expired on \(.until); remove the line from \($input) or renew it with a new date."'
+  local input=$1 sources=${3:-}
+  [[ -n $sources ]] || sources='{}'
+  osw_exclusions_json "$2" | jq -r --arg default "$input" --argjson sources "$sources" \
+    '.[] | select(.active | not) | ($sources[.id] // $default) as $input
+      | (if $sources[.id] != null then "\($input): " else "\($input) line \(.line): " end) as $where
+      | "\($where)the exclusion of \(.id) expired on \(.until); remove the line from \($input) or renew it with a new date."'
 }

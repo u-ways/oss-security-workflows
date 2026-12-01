@@ -85,3 +85,19 @@ render() { # render <doc file> [ctx json]
   [[ ${#output} -lt 60000 ]]
   assert_output_contains "to stay within GitHub's size limit"
 }
+
+@test "an endpoint finding is never excluded by path and renders as text without a link" {
+  pre=$(jq -c '.tool = {name: "zap", version: "2.17.0"} | .scan = "zap" | .target = {kind: "image", ref: "e2e-zap-planted.tar"}
+    | .findings = [{id: "90020", aliases: ["90020"], rule: "90020", severity: "HIGH", title: "Remote OS Command Injection",
+        location: {endpoint: "GET /echo"}, package: null, fixable: true, url: null, excluded: null}]' "$OSW_SAMPLES/render/hostile.json")
+  run jq -c -L "$OSW_LIB" 'include "findings"; finalise(["echo", ".oss-security-workflows"]; []; "zap-fail-on"; "HIGH"; "2026-12-01")' <<<"$pre"
+  assert_success
+  printf '%s\n' "$output" >"$BATS_TEST_TMPDIR/zap.json"
+  assert_equal "$(jq -c '[.findings[0].excluded, .gate.breached]' "$BATS_TEST_TMPDIR/zap.json")" '[null,true]'
+  assert_equal "$(jq -c -L "$OSW_LIB" 'include "findings"; schema_problems' "$BATS_TEST_TMPDIR/zap.json")" "[]"
+  for marker in false true; do
+    run render "$BATS_TEST_TMPDIR/zap.json" "$(jq -c --argjson m "$marker" '.marker = $m' <<<"$ctx")"
+    assert_output_contains "| HIGH | 90020 | GET /echo | — | Remote OS Command Injection | **blocking** |"
+    refute_output_contains "/blob/" "](GET"
+  done
+}

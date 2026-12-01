@@ -93,6 +93,35 @@
       "binary": "checkov",
       "version-command": ["checkov", "--version"]
     },
+    "osv-scanner": {
+      "role": "scanner",
+      "repository": "google/osv-scanner",
+      "version": "2.7.1",
+      "asset": "osv-scanner_linux_amd64",
+      "sha256": "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8",
+      "binary": "osv-scanner",
+      "version-command": ["osv-scanner", "--version"]
+    },
+    "codeql-bundle": {
+      "role": "scanner",
+      "repository": "github/codeql-action",
+      "version": "2.27.6",
+      "tag": "codeql-bundle-v{version}",
+      "asset": "codeql-bundle-linux64.tar.zst",
+      "sha256": "ebdb5704296af9751b378a03b24fe1f7ede5727455905bb64a9a82939beb1b4b",
+      "install": "codeql-bundle",
+      "binary": "codeql",
+      "version-command": ["codeql", "version", "--format=terse"]
+    },
+    "trufflehog": {
+      "role": "scanner",
+      "repository": "trufflesecurity/trufflehog",
+      "version": "3.100.1",
+      "asset": "trufflehog_{version}_linux_amd64.tar.gz",
+      "sha256": "b2460688116f29ce33f1afe16d14fef3fa3db928e74ba55a6c9fed392c60ad69",
+      "binary": "trufflehog",
+      "version-command": ["trufflehog", "--version"]
+    },
     "just": {
       "role": "dev",
       "repository": "casey/just",
@@ -158,6 +187,18 @@
       "image": "registry.k8s.io/pause",
       "version": "3.10",
       "digest": "sha256:ee6521f290b2168b6e0935a181d4cff9be1ac3f505666ef0e3c98fae8199917a"
+    },
+    "zap": {
+      "role": "scanner",
+      "image": "ghcr.io/zaproxy/zaproxy",
+      "version": "2.17.0",
+      "digest": "sha256:9624669db72f54d86c4b46a7064518bd9bf79d8c61a4c31befa9923489f328af"
+    },
+    "e2e-zap-base": {
+      "role": "test",
+      "image": "docker.io/library/python",
+      "version": "3.14.10-slim",
+      "digest": "sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604"
     }
   }
 }

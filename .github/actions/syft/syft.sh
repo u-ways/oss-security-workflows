@@ -13,8 +13,8 @@
 #
 # Image mode reads the image straight from the registry or the docker save tar,
 # never through Docker. Registry credentials exist only in syft's own
-# environment: REGISTRY_USERNAME and REGISTRY_PASSWORD when both are set, else
-# the job token for ghcr.io, else none. The config digest syft reports for a tar
+# environment, chosen by lib/registry-auth.sh: REGISTRY_USERNAME and
+# REGISTRY_PASSWORD when both are set, else the job token for ghcr.io, else none. The config digest syft reports for a tar
 # must equal the one resolve-image read from its metadata.
 #
 # Usage: syft.sh scan | check-uploads
@@ -38,6 +38,8 @@ source "$lib/common.sh"
 source "$lib/paths.sh"
 # shellcheck source=SCRIPTDIR/../lib/image.sh
 source "$lib/image.sh"
+# shellcheck source=SCRIPTDIR/../lib/registry-auth.sh
+source "$lib/registry-auth.sh"
 # shellcheck source=SCRIPTDIR/../report-findings/artifacts.sh
 source "$script_dir/../report-findings/artifacts.sh"
 
@@ -57,21 +59,15 @@ scan_image() {
   local -a auth=()
   if [[ $source == registry:* ]]; then
     host=$(osw_image_registry "${source#registry:}")
-    if [[ -n ${REGISTRY_USERNAME:-} && -n ${REGISTRY_PASSWORD:-} ]]; then
-      auth=("SYFT_REGISTRY_AUTH_AUTHORITY=$host" "SYFT_REGISTRY_AUTH_USERNAME=$REGISTRY_USERNAME" "SYFT_REGISTRY_AUTH_PASSWORD=$REGISTRY_PASSWORD")
-    else
-      if [[ -n ${REGISTRY_USERNAME:-} || -n ${REGISTRY_PASSWORD:-} ]]; then
-        osw_warn "Only one of REGISTRY_USERNAME and REGISTRY_PASSWORD is set; both are needed, so neither is used."
-      fi
-      if [[ $host == ghcr.io && -n ${OSW_TOKEN:-} ]]; then
-        auth=("SYFT_REGISTRY_AUTH_AUTHORITY=ghcr.io" "SYFT_REGISTRY_AUTH_USERNAME=${OSW_ACTOR:-github-actions}" "SYFT_REGISTRY_AUTH_PASSWORD=$OSW_TOKEN")
-      fi
+    osw_registry_auth "$host"
+    if [[ $OSW_AUTH_SOURCE != anonymous ]]; then
+      auth=("SYFT_REGISTRY_AUTH_AUTHORITY=$host" "SYFT_REGISTRY_AUTH_USERNAME=$OSW_AUTH_USERNAME" "SYFT_REGISTRY_AUTH_PASSWORD=$OSW_AUTH_PASSWORD")
     fi
   fi
   if ! env "${auth[@]}" syft scan "$source" -c "$syft_config" -q -o "syft-json=$dir/sbom.syft.json" -o "cyclonedx-json@1.6=$dir/sbom.cdx.json" 2>"$log"; then
     cat "$log" >&2
-    if grep -qiE '401|403|unauthori[sz]ed|denied|forbidden' "$log"; then
-      osw_die "The registry refused to let syft read $ref. For a private image on ghcr.io, grant packages: read to the calling job; for another registry, pass REGISTRY_USERNAME and REGISTRY_PASSWORD." "Security: image"
+    if osw_registry_denied "$log"; then
+      osw_die "$(osw_registry_denied_hint syft "$ref")" "Security: image"
     fi
     osw_die "syft could not read the image $ref."
   fi

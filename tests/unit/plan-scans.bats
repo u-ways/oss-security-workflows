@@ -6,7 +6,8 @@ load helpers
 
 setup() {
   osw_use_stubs gh
-  osw_stub_handler gh <<<'echo "${STUB_VISIBILITY:-public}"'
+  # gh api repos/{repo} --jq '[.visibility, .license.spdx_id] | @tsv'
+  osw_stub_handler gh <<<'printf "%s\t%s\n" "${STUB_VISIBILITY:-public}" "${STUB_LICENCE-MIT}"'
   out="$BATS_TEST_TMPDIR/output"
   : >"$out"
   export OSW_TODAY=2026-12-01
@@ -19,7 +20,7 @@ plan() {
   inputs=$(jq -c "$filter" "$OSW_SAMPLES/plan-scans/defaults.json")
   : >"$out"
   osw_run GITHUB_OUTPUT="$out" OSW_INPUTS="$inputs" OSW_EVENT_NAME="$event" OSW_REPOSITORY=u-ways/example \
-    OSW_TODAY="$OSW_TODAY" PATH="$PATH" STUB_VISIBILITY="${STUB_VISIBILITY:-public}" "$OSW_ACTIONS/plan-scans/plan-scans.sh"
+    OSW_TODAY="$OSW_TODAY" PATH="$PATH" STUB_VISIBILITY="${STUB_VISIBILITY:-public}" STUB_LICENCE="${STUB_LICENCE-MIT}" "$OSW_ACTIONS/plan-scans/plan-scans.sh"
 }
 
 runs() { osw_output_get "$out" run | jq -r --arg j "$1" '.[$j]'; }
@@ -28,7 +29,7 @@ reason() { osw_output_get "$out" reasons | jq -r --arg j "$1" '.[$j] // ""'; }
 @test "the defaults plan every default scan on a pull request of a public repository" {
   plan
   assert_success
-  assert_equal "$(osw_output_get "$out" run)" '{"sca":true,"sast":true,"secrets":true,"iac":true,"workflow-lint":true,"container-scan":false,"dependency-review":true,"scorecard":false}'
+  assert_equal "$(osw_output_get "$out" run)" '{"sca":true,"sast":true,"secrets":true,"iac":true,"workflow-lint":true,"container-scan":false,"dependency-review":true,"scorecard":false,"osv-scanner":false,"codeql":false,"trufflehog":false,"zap":false,"attest-sbom":false}'
   assert_equal "$(osw_output_get "$out" exclude-paths)" ".oss-security-workflows"
   assert_equal "$(osw_output_get "$out" visibility)" public
 }
@@ -73,7 +74,7 @@ reason() { osw_output_get "$out" reasons | jq -r --arg j "$1" '.[$j] // ""'; }
 @test "|fixed on sast-fail-on lists the inputs that accept it" {
   plan pull_request '.["sast-fail-on"] = "HIGH|fixed"'
   assert_failure
-  assert_output_contains "sast-fail-on does not accept |fixed; only the inputs whose findings carry fixed-version data do: sca-fail-on, container-scan-fail-on."
+  assert_output_contains "sast-fail-on does not accept |fixed; only the inputs whose findings carry fixed-version data do: sca-fail-on, osv-scanner-fail-on, container-scan-fail-on."
 }
 
 @test "retention out of range fails naming the range" {
@@ -213,11 +214,64 @@ reason() { osw_output_get "$out" reasons | jq -r --arg j "$1" '.[$j] // ""'; }
   assert_equal "$(runs scorecard)" true
 }
 
-@test "each of the five reasons appears in docs/REPORTING.md word for word" {
+@test "each of the six reasons appears in docs/REPORTING.md word for word" {
   local reasons
   reasons=$(sed -nE "s/^REASON_[A-Z_]+='(.*)'$/\\1/p; s/^reason_turned_off\\(\\) \\{ printf '([^%]*)%s([^']*)'.*/\\1<input>\\2/p" "$OSW_ACTIONS/plan-scans/plan-scans.sh")
-  [[ $(wc -l <<<"$reasons") -eq 5 ]] || fail "expected 5 reasons, found: $reasons"
+  [[ $(wc -l <<<"$reasons") -eq 6 ]] || fail "expected 6 reasons, found: $reasons"
   while IFS= read -r text; do
     assert_file_contains "$OSW_REPO_ROOT/docs/REPORTING.md" "\`$text\`"
   done <<<"$reasons"
+}
+
+# --- optional scanners --------------------------------------------------------
+
+@test "every optional scan is turned off by default, with its reason" {
+  plan
+  assert_success
+  for job in osv-scanner codeql trufflehog zap attest-sbom; do
+    assert_equal "$(runs "$job")" false
+    assert_equal "$(reason "$job")" "turned off ($job: false)"
+  done
+}
+
+@test "turning one optional scanner on runs only that scanner" {
+  plan pull_request '.["osv-scanner"] = true'
+  assert_success
+  assert_equal "$(runs osv-scanner)" true
+  for job in codeql trufflehog zap attest-sbom; do assert_equal "$(runs "$job")" false; done
+}
+
+@test "the optional scans follow the merge-queue rule" {
+  plan merge_group '.trufflehog = true | .["osv-scanner"] = true'
+  assert_equal "$(runs trufflehog)" false
+  assert_equal "$(reason trufflehog)" "skipped in the merge queue: the pull request was already scanned (set scan-in-merge-queue to scan here)"
+  plan merge_group '.trufflehog = true | .["scan-in-merge-queue"] = true'
+  assert_equal "$(runs trufflehog)" true
+}
+
+@test "CodeQL runs only on public repositories" {
+  STUB_VISIBILITY=private plan pull_request '.codeql = true'
+  assert_success
+  assert_equal "$(runs codeql)" false
+  assert_equal "$(reason codeql)" "runs only on public repositories"
+  plan pull_request '.codeql = true'
+  assert_equal "$(runs codeql)" true
+}
+
+@test "the attestation never runs on pull requests or in the merge queue, even on request" {
+  local image='.image = "ghcr.io/u-ways/example@sha256:ee6521f290b2168b6e0935a181d4cff9be1ac3f505666ef0e3c98fae8199917a"'
+  for event in pull_request pull_request_target merge_group; do
+    plan "$event" "$image | .[\"attest-sbom\"] = true | .[\"scan-in-merge-queue\"] = true"
+    assert_success
+    assert_equal "$(runs attest-sbom)" false
+    assert_equal "$(reason attest-sbom)" "runs only outside pull requests and the merge queue"
+  done
+  plan push "$image | .[\"attest-sbom\"] = true"
+  assert_equal "$(runs attest-sbom)" true
+  assert_equal "$(runs container-scan)" true
+}
+
+@test "a turned-off attestation keeps the turned-off reason on a pull request" {
+  plan pull_request
+  assert_equal "$(reason attest-sbom)" "turned off (attest-sbom: false)"
 }

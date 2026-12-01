@@ -39,7 +39,7 @@ finalise() { # finalise <doc> <input> <fail-on> [prefixes json] [active json]
 
 @test "|fixed on a scan that does not support it lists the inputs that accept it" {
   run problem sast-fail-on "HIGH|fixed"
-  assert_equal "$output" "sast-fail-on does not accept |fixed; only the inputs whose findings carry fixed-version data do: sca-fail-on, container-scan-fail-on."
+  assert_equal "$output" "sast-fail-on does not accept |fixed; only the inputs whose findings carry fixed-version data do: sca-fail-on, osv-scanner-fail-on, container-scan-fail-on."
 }
 
 @test "the fixed filter passes when the only High finding has no fixed version" {
@@ -107,9 +107,28 @@ finalise() { # finalise <doc> <input> <fail-on> [prefixes json] [active json]
   assert_output_contains "finding 0 has severity SEVERE" "finding 0 location must be repository-relative"
 }
 
-@test "every scan has a default gate and only sca and container-scan accept |fixed" {
+@test "every scan has a default gate and only sca and container-scan default to |fixed" {
   run jq -c -n -L "$OSW_LIB" 'include "gate"; [default_gates | to_entries[] | select(.value | endswith("|fixed")) | .key]'
   assert_equal "$output" '["sca-fail-on","container-scan-fail-on"]'
   run jq -c -n -L "$OSW_LIB" 'include "gate"; default_gates | keys | length'
   assert_equal "$output" 9
+  assert_equal "$(problem osv-scanner-fail-on "MEDIUM|fixed")" ""
+}
+
+@test "|fixed counts an unfixable malicious-package finding, whose fixable stays false" {
+  f=$(finding MAL-2025-20690 CRITICAL false package-lock.json | jq -c '.title = "Malicious package: flatmap-stream"')
+  run finalise "$(doc "$f")" osv-scanner-fail-on "HIGH|fixed"
+  assert_equal "$(jq -c '[.gate.breached, .gate.blocking, .findings[0].fixable]' <<<"$output")" '[true,1,false]'
+  f=$(finding GHSA-x CRITICAL false package-lock.json | jq -c '.title = "Malicious-looking package"')
+  run finalise "$(doc "$f")" osv-scanner-fail-on "HIGH|fixed"
+  assert_equal "$(jq -c '.gate.breached' <<<"$output")" false
+}
+
+@test "zap-fail-on rejects CRITICAL and suggests HIGH; other levels are valid" {
+  run problem zap-fail-on CRITICAL
+  assert_output_contains "zap-fail-on does not accept CRITICAL" "use HIGH"
+  for value in HIGH medium LOW ""; do
+    assert_equal "$(problem zap-fail-on "$value")" ""
+  done
+  assert_equal "$(problem codeql-fail-on CRITICAL)" ""
 }

@@ -26,3 +26,8 @@ setup() { config="$OSW_REPO_ROOT/.github/renovate.json"; }
   assert_equal "$(jq -c '[.customManagers[] | [.customType, .fileFormat, .managerFilePatterns[0]]] | unique' "$config")" '[["jsonata","json","/^versions\\.json$/"]]'
   assert_file_contains "$config" '\"datasource\": \"github-releases\"' '\"currentDigest\": $v.digest, \"datasource\": \"docker\"'
 }
+
+@test "a tool with a tag template reads its version from tags of that form only, as the CodeQL bundle does" {
+  assert_file_contains "$config" '$v.tag ? \"^\" & $replace($v.tag, \"{version}\", \"(?<version>.+)\") & \"$\" : \"^v?(?<version>.+)$\"'
+  assert_equal "$(jq -r '.tools["codeql-bundle"].tag' "$OSW_REPO_ROOT/versions.json")" "codeql-bundle-v{version}"
+}

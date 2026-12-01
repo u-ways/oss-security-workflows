@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The shared reporting pipeline for one tool run (D6).
 #
-# Usage: report-findings.sh prepare | check-uploads | publish
+# Usage: report-findings.sh prepare | check-uploads | publish | comment-body
 #
 #   prepare        Apply exclude-paths and the time-boxed exclusions, compute the
 #                  counts and the gate, derive or mark the SARIF, register and
@@ -12,10 +12,15 @@
 #                  warns once.
 #   publish        Write the step summary, upsert the sticky pull request comment,
 #                  warn about a failed Code Scanning upload and write the gate record.
+#   comment-body   Print the sticky comment's body for the prepared document
+#                  without posting it, whatever the event (the offline dry run
+#                  the gate tests search for secret values).
 #
 # Reads:  OSW_TOOL, OSW_SCAN, OSW_DOCUMENT (pre-exclusion findings document),
 #         OSW_NATIVE_REPORT, OSW_NATIVE_SARIF, OSW_SARIF_MODE (native|derived|none),
-#         OSW_EXCLUDE_PATHS (one per line), OSW_EXCLUSIONS (raw input), OSW_FAIL_ON,
+#         OSW_SARIF_CATEGORY_FROM_RUNS ("true": no category, each run's own),
+#         OSW_EXCLUDE_PATHS (one per line), OSW_EXCLUSIONS (raw input),
+#         OSW_EXCLUSIONS_SOURCES (JSON: exclusion ID to input name), OSW_FAIL_ON,
 #         OSW_SLUG, OSW_UPLOAD_SARIF, OSW_POST_PR_COMMENT, OSW_TODAY,
 #         OSW_JSON, OSW_SARIF, OSW_NATIVE with OSW_<KIND>_ID and OSW_<KIND>_OUTCOME
 #         (check-uploads: each staged file, its artifact ID and upload outcome),
@@ -42,6 +47,8 @@ scan=${OSW_SCAN:?OSW_SCAN is required}
 slug=${OSW_SLUG:-}
 base="$tool.scan${slug:+.$slug}"
 category="$tool${slug:+-$slug}"
+# CodeQL writes one run per language, each with its own automationDetails.id.
+[[ ${OSW_SARIF_CATEGORY_FROM_RUNS:-false} == true ]] && category=""
 temp="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/osw"
 dir="$temp/report/$base"
 gate_input="$scan-fail-on"
@@ -58,6 +65,10 @@ scan_label() {
     container-scan) echo "Container scan" ;;
     dependency-review) echo "Dependency review" ;;
     scorecard) echo "Scorecard" ;;
+    osv-scanner) echo "OSV-Scanner" ;;
+    codeql) echo "CodeQL" ;;
+    trufflehog) echo "TruffleHog" ;;
+    zap) echo "ZAP API scan" ;;
     *) echo "$1" ;;
   esac
 }
@@ -74,7 +85,7 @@ cmd_prepare() {
   today=$(osw_today)
   prefixes=$(prefixes_json)
   active=$(osw_exclusions_active "${OSW_EXCLUSIONS:-}")
-  notes=$(osw_exclusions_expired "$exclusions_input" "${OSW_EXCLUSIONS:-}" || true)
+  notes=$(osw_exclusions_expired "$exclusions_input" "${OSW_EXCLUSIONS:-}" "${OSW_EXCLUSIONS_SOURCES:-}" || true)
   if [[ -n $notes ]]; then
     while IFS= read -r note; do osw_notice "$note"; done <<<"$notes"
   fi
@@ -161,35 +172,55 @@ cmd_check_uploads() {
   fi
 }
 
-cmd_publish() {
-  local document="$dir/$base.json" ctx head_sha pr_number="" uploads='[]'
-  [[ -f $document ]] || osw_die "No prepared report for $tool at $document."
-  [[ -f $dir/uploads.json ]] && uploads=$(<"$dir/uploads.json")
+# render_context: the render.jq context of this run as JSON.
+render_context() {
+  local head_sha run_url=""
   head_sha=${GITHUB_SHA:-}
   if [[ -n ${GITHUB_EVENT_PATH:-} && -f $GITHUB_EVENT_PATH ]]; then
     head_sha=$(jq -r --arg sha "$head_sha" '.pull_request.head.sha // $sha' "$GITHUB_EVENT_PATH")
-    pr_number=$(jq -r '.pull_request.number // empty' "$GITHUB_EVENT_PATH")
   fi
-  local run_url=""
   if [[ -n ${GITHUB_REPOSITORY:-} && -n ${GITHUB_RUN_ID:-} ]]; then
     run_url="${GITHUB_SERVER_URL:-https://github.com}/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
   fi
-  ctx=$(jq -nc --arg label "$(scan_label "$scan")" --arg slug "$slug" \
+  jq -nc --arg label "$(scan_label "$scan")" --arg slug "$slug" \
     --arg server "${GITHUB_SERVER_URL:-https://github.com}" --arg repo "${GITHUB_REPOSITORY:-}" \
     --arg head "$head_sha" --arg run "$run_url" \
     --arg wf "${OSW_WORKFLOW_SHA:-}" \
-    '{label: $label, marker: false, slug: $slug, server_url: $server, repository: $repo, head_sha: $head, run_url: $run, workflow_sha: $wf}')
+    '{label: $label, marker: false, slug: $slug, server_url: $server, repository: $repo, head_sha: $head, run_url: $run, workflow_sha: $wf}'
+}
+
+# comment_body <document> <ctx>: the sticky comment's Markdown body.
+comment_body() {
+  jq -r -L "$lib" --argjson ctx "$(jq -c '.marker = true' <<<"$2")" 'include "render"; render($ctx)' "$1"
+}
+
+cmd_comment_body() {
+  local document="$dir/$base.json"
+  [[ -f $document ]] || osw_die "No prepared report for $tool at $document."
+  comment_body "$document" "$(render_context)"
+}
+
+cmd_publish() {
+  local document="$dir/$base.json" ctx pr_number="" uploads='[]'
+  [[ -f $document ]] || osw_die "No prepared report for $tool at $document."
+  [[ -f $dir/uploads.json ]] && uploads=$(<"$dir/uploads.json")
+  if [[ -n ${GITHUB_EVENT_PATH:-} && -f $GITHUB_EVENT_PATH ]]; then
+    pr_number=$(jq -r '.pull_request.number // empty' "$GITHUB_EVENT_PATH")
+  fi
+  ctx=$(render_context)
 
   osw_summary "$(jq -r -L "$lib" --argjson ctx "$ctx" 'include "render"; render($ctx)' "$document")"
   osw_summary ""
 
   if [[ ${OSW_UPLOAD_SARIF:-false} == true && -s $dir/upload/$base.sarif && ${OSW_CODE_SCANNING_OUTCOME:-} == failure ]]; then
-    osw_warn "The Code Scanning upload of the SARIF category $category failed; the SARIF artifact and the step summary still hold every finding."
+    local what="category $category"
+    [[ -n $category ]] || what="of $tool, with one category per run,"
+    osw_warn "The Code Scanning upload of the SARIF $what failed; the SARIF artifact and the step summary still hold every finding."
   fi
 
   if [[ ${OSW_POST_PR_COMMENT:-true} == true && ${GITHUB_EVENT_NAME:-} == pull_request* && -n $pr_number ]]; then
     local body active
-    body=$(jq -r -L "$lib" --argjson ctx "$(jq -c '.marker = true' <<<"$ctx")" 'include "render"; render($ctx)' "$document")
+    body=$(comment_body "$document" "$ctx")
     active=$(jq -r '[.findings[] | select(.excluded == null)] | length' "$document")
     "$script_dir/comment.sh" "$pr_number" "<!-- oss-security-workflows:$tool${slug:+:$slug} -->" "$body" "$active" "$tool" || true
   fi
@@ -208,5 +239,6 @@ case ${1:-} in
   prepare) cmd_prepare ;;
   check-uploads) cmd_check_uploads ;;
   publish) cmd_publish ;;
-  *) osw_die "usage: report-findings.sh prepare | check-uploads | publish" ;;
+  comment-body) cmd_comment_body ;;
+  *) osw_die "usage: report-findings.sh prepare | check-uploads | publish | comment-body" ;;
 esac

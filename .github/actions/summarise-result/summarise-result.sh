@@ -24,11 +24,16 @@ jq -e 'type == "object"' >/dev/null 2>&1 <<<"$reasons" || reasons='{}'
 results=$(jq -c --argjson run "$run" --argjson reasons "$reasons" '
   def labels: {
     "sca": "SCA", "sast": "SAST", "secrets": "Secrets", "iac": "IaC", "workflow-lint": "Workflow lint",
-    "container-scan": "Container scan", "dependency-review": "Dependency review", "scorecard": "Scorecard"
+    "container-scan": "Container scan", "dependency-review": "Dependency review", "scorecard": "Scorecard",
+    "osv-scanner": "OSV-Scanner", "codeql": "CodeQL", "trufflehog": "TruffleHog", "zap": "ZAP API scan",
+    "attest-sbom": "SBOM attestation"
   };
+  # A scan job reports its gates in the summary output; the attestation job,
+  # which has no gate, reports what it signed or the stage that failed in detail.
   def tool_detail:
     (.outputs.summary // "" | (try fromjson catch null)) as $summary
-    | if ($summary | type) == "object" and ($summary | length) > 0 then
+    | if (.outputs.detail // "") != "" then .outputs.detail
+      elif ($summary | type) == "object" and ($summary | length) > 0 then
         [$summary | to_entries[] | "\(.key) \(.value.gate)" + (if (.value.blocking // 0) > 0 then " (\(.value.blocking) blocking)" else "" end)] | join(", ")
       else null end;
   (.plan.result // "skipped") as $plan
@@ -53,7 +58,9 @@ label() {
   case $1 in
     sca) echo "SCA" ;; sast) echo "SAST" ;; secrets) echo "Secrets" ;; iac) echo "IaC" ;;
     workflow-lint) echo "Workflow lint" ;; container-scan) echo "Container scan" ;;
-    dependency-review) echo "Dependency review" ;; scorecard) echo "Scorecard" ;; *) echo "$1" ;;
+    dependency-review) echo "Dependency review" ;; scorecard) echo "Scorecard" ;;
+    osv-scanner) echo "OSV-Scanner" ;; codeql) echo "CodeQL" ;; trufflehog) echo "TruffleHog" ;;
+    zap) echo "ZAP API scan" ;; attest-sbom) echo "SBOM attestation" ;; *) echo "$1" ;;
   esac
 }
 

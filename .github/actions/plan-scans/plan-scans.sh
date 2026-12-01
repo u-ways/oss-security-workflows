@@ -5,7 +5,8 @@
 # value fails at job set-up before this script runs.
 #
 # Reads:  OSW_INPUTS (toJSON(inputs)), OSW_EVENT_NAME, OSW_REPOSITORY,
-#         GH_TOKEN (visibility, through gh api), OSW_TODAY (exclusion dates).
+#         GH_TOKEN (visibility and detected licence, through one gh api call),
+#         OSW_TODAY (exclusion dates).
 # Writes: outputs run, reasons, artifact-slug, exclude-paths, image-ref and
 #         visibility; ::error annotations titled "Security: <input>"; notices.
 set -euo pipefail
@@ -26,8 +27,21 @@ event=${OSW_EVENT_NAME:-}
 repository=${OSW_REPOSITORY:-}
 
 # The scans with a gate and exclusions, and the scan jobs Plan decides on.
-gated_scans=(sca licences sast secrets iac workflow-lint container-scan dependency-review scorecard)
-scan_jobs=(sca sast secrets iac workflow-lint container-scan dependency-review scorecard)
+gated_scans=(sca licences sast secrets iac workflow-lint container-scan dependency-review scorecard osv-scanner codeql trufflehog zap)
+scan_jobs=(sca sast secrets iac workflow-lint container-scan dependency-review scorecard osv-scanner codeql trufflehog zap attest-sbom)
+# The optional jobs, each behind its own input of the same name (off by default).
+optional_jobs=(osv-scanner codeql trufflehog zap attest-sbom)
+
+# CodeQL languages: those whose extraction runs no repository tooling, and the
+# reasons the others are rejected (design D6).
+codeql_languages=(actions c-cpp javascript-typescript python ruby)
+declare -A codeql_rejected=(
+  ["csharp"]="runs repository build tooling (Gradle or Maven, dotnet restore or build.rs), which this workflow does not run"
+  ["java-kotlin"]="runs repository build tooling (Gradle or Maven, dotnet restore or build.rs), which this workflow does not run"
+  ["rust"]="runs repository build tooling (Gradle or Maven, dotnet restore or build.rs), which this workflow does not run"
+  ["go"]="needs a build, which this workflow does not run"
+  ["swift"]="needs a build, which this workflow does not run"
+)
 
 # The fixed skip reasons; docs/REPORTING.md lists each word for word.
 reason_turned_off() { printf 'turned off (%s: false)' "$1"; }
@@ -35,6 +49,7 @@ REASON_MERGE_QUEUE='skipped in the merge queue: the pull request was already sca
 REASON_PULL_REQUEST='runs only on pull_request events'
 REASON_NO_IMAGE='not requested (no image or image-artifact)'
 REASON_PUBLIC='runs only on public repositories'
+REASON_OUTSIDE_PR='runs only outside pull requests and the merge queue'
 
 errors=0
 problem() { # problem <input> <message>
@@ -43,7 +58,19 @@ problem() { # problem <input> <message>
 }
 
 input() { jq -r --arg k "$1" 'if has($k) and .[$k] != null then .[$k] | tostring else "" end' <<<"$inputs"; }
+has_input() { jq -e --arg k "$1" 'has($k)' <<<"$inputs" >/dev/null; }
 flag() { [[ $(input "$1") == true ]]; }
+
+# in_range <input> <low> <high>: a whole number from low to high, or a problem.
+in_range() {
+  local value
+  has_input "$1" || return 0
+  value=$(input "$1")
+  if [[ ! $value =~ ^[0-9]+$ ]] || ((value < $2 || value > $3)); then
+    problem "$1" "$1 must be a whole number from $2 to $3; got \"$value\"."
+    return 1
+  fi
+}
 
 validate_gates() {
   local scan message
@@ -118,6 +145,87 @@ validate_other() {
   fi
 }
 
+validate_osv_codeql_trufflehog() {
+  local raw entry listed=" " suite results config
+  raw=$(input codeql-languages)
+  while IFS= read -r entry; do
+    if [[ -n ${codeql_rejected[$entry]:-} ]]; then
+      problem codeql-languages "codeql-languages lists $entry, whose CodeQL extraction ${codeql_rejected[$entry]}; accepted languages are ${codeql_languages[*]}."
+    elif [[ " ${codeql_languages[*]} " != *" $entry "* ]]; then
+      problem codeql-languages "codeql-languages lists \"$entry\", which is not a CodeQL language this workflow analyses; accepted languages are ${codeql_languages[*]}."
+    elif [[ $listed == *" $entry "* ]]; then
+      problem codeql-languages "codeql-languages lists $entry twice; list each language once."
+    fi
+    listed+="$entry "
+  done < <(osw_split_paths "$raw")
+  suite=$(input codeql-query-suite)
+  case $suite in
+    "" | default | security-extended | security-and-quality) ;;
+    *) problem codeql-query-suite "codeql-query-suite must be default, security-extended or security-and-quality; got \"$suite\"." ;;
+  esac
+  results=$(input trufflehog-results)
+  case $results in
+    "" | verified | verified,unknown) ;;
+    *) problem trufflehog-results "trufflehog-results must be verified or verified,unknown (unverified matches are never reported); got \"$results\"." ;;
+  esac
+  config=$(input trufflehog-config)
+  [[ -z $config ]] || validate_path trufflehog-config "$config"
+}
+
+validate_zap() {
+  local path line number=0 name timeout max
+  in_range zap-target-port 1 65535 || true
+  in_range zap-ready-timeout-seconds 10 600 || true
+  if in_range zap-max-minutes 1 60 && flag zap; then
+    max=$(input zap-max-minutes)
+    timeout=$(input timeout-minutes)
+    if [[ $max =~ ^[0-9]+$ && $timeout =~ ^[0-9]+$ ]] && ((max + 10 > timeout)); then
+      problem zap-max-minutes "zap-max-minutes ($max) plus 10 minutes for start-up, passive scanning and reports must fit in timeout-minutes ($timeout); lower zap-max-minutes or raise timeout-minutes."
+    fi
+  fi
+  if has_input zap-openapi-path; then
+    path=$(input zap-openapi-path)
+    [[ $path =~ ^/[A-Za-z0-9._~/-]*$ ]] || problem zap-openapi-path "zap-openapi-path must be a URL path starting with /, using letters, digits and . _ ~ / -; got \"$path\"."
+  fi
+  while IFS= read -r line || [[ -n $line ]]; do
+    number=$((number + 1))
+    line=${line%$'\r'}
+    [[ -z $(osw_trim "$line") || $(osw_trim "$line") == '#'* ]] && continue
+    if [[ ! $line =~ ^[A-Za-z_][A-Za-z0-9_]*=.*$ ]]; then
+      problem zap-container-env "zap-container-env line $number is not a NAME=value pair; use one NAME=value per line, for example AUTH_ENABLED=false."
+      continue
+    fi
+    name=${line%%=*}
+    case $name in
+      GITHUB_* | RUNNER_* | ACTIONS_*) problem zap-container-env "zap-container-env line $number sets $name; names starting GITHUB_, RUNNER_ or ACTIONS_ are reserved for the runner and never reach the container." ;;
+    esac
+  done <<<"$(input zap-container-env)"
+  if flag zap && [[ -z $(input image) && -z $(input image-artifact) ]]; then
+    problem zap "zap needs the image to run: set image or image-artifact."
+  fi
+}
+
+validate_attestation() {
+  flag attest-sbom || return 0
+  if [[ -n $(input image-artifact) ]]; then
+    problem attest-sbom "attest-sbom needs a registry image with a digest, but image-artifact is set: an attestation needs a registry image with a digest. Attest in a second call after the push, with image set to <repository>@sha256:<digest> (see docs/OPTIONAL_SCANNERS.md)."
+  elif [[ -z $(input image) ]]; then
+    problem attest-sbom "attest-sbom needs a registry image with a digest: set image to image@sha256:<digest>."
+  elif [[ $(input image) != *@sha256:* ]]; then
+    problem attest-sbom "attest-sbom needs image with a digest, image@sha256:<digest>, so the attestation names exactly what you pushed; image \"$(input image)\" has none."
+  fi
+}
+
+# validate_codeql_licence <visibility> <spdx id>: the CodeQL terms allow CI use
+# only on open-source codebases hosted on GitHub.com (design D7).
+validate_codeql_licence() {
+  local visibility=$1 licence=$2
+  flag codeql && [[ $visibility == public ]] || return 0
+  if [[ -z $licence ]] || ! grep -qxF -- "$licence" "$script_dir/osi-licences.txt"; then
+    problem codeql "codeql: the GitHub CodeQL terms allow CI use only on open-source codebases hosted on GitHub.com, and the detected licence of this repository is ${licence:-none}, which is not one of the OSI-approved licences GitHub detects (see docs/OPTIONAL_SCANNERS.md). Add an OSI-approved LICENSE or set codeql to false."
+  fi
+}
+
 sanitise_slug() {
   local raw
   raw=$(input artifact-slug)
@@ -129,12 +237,13 @@ sanitise_slug() {
   fi
 }
 
-repository_visibility() {
-  local visibility=""
+# repository_metadata: "<visibility>\t<detected licence SPDX ID>" from one call.
+repository_metadata() {
+  local metadata=""
   if [[ -n $repository ]]; then
-    visibility=$(gh api "repos/$repository" --jq '.visibility' 2>/dev/null || true)
+    metadata=$(gh api "repos/$repository" --jq '[.visibility // "", (.license.spdx_id // "")] | @tsv' 2>/dev/null || true)
   fi
-  printf '%s' "${visibility:-unknown}"
+  printf '%s' "$metadata"
 }
 
 plan() {
@@ -143,15 +252,20 @@ plan() {
 
   flag sca || flag licences || reasons[sca]=$(reason_turned_off "sca, licences")
   local toggle
-  for toggle in sast secrets iac workflow-lint dependency-review scorecard; do
+  for toggle in sast secrets iac workflow-lint dependency-review scorecard "${optional_jobs[@]}"; do
     flag "$toggle" || reasons[$toggle]=$(reason_turned_off "$toggle")
   done
+  # An attestation signs rather than scans, so scan-in-merge-queue never applies to it.
+  case $event in
+    pull_request | pull_request_target | merge_group) [[ -n ${reasons["attest-sbom"]:-} ]] || reasons["attest-sbom"]=$REASON_OUTSIDE_PR ;;
+  esac
   if [[ $event == merge_group ]] && ! flag scan-in-merge-queue; then
     for job in "${scan_jobs[@]}"; do [[ -n ${reasons[$job]:-} ]] || reasons[$job]=$REASON_MERGE_QUEUE; done
   fi
   [[ -n ${reasons["container-scan"]:-} || -n $(input image) || -n $(input image-artifact) ]] || reasons["container-scan"]=$REASON_NO_IMAGE
   [[ -n ${reasons["dependency-review"]:-} || $event == pull_request || $event == pull_request_target ]] || reasons["dependency-review"]=$REASON_PULL_REQUEST
   [[ -n ${reasons[scorecard]:-} || $visibility == public ]] || reasons[scorecard]=$REASON_PUBLIC
+  [[ -n ${reasons[codeql]:-} || $visibility == public ]] || reasons[codeql]=$REASON_PUBLIC
 
   local run_json='{}' reasons_json='{}'
   for job in "${scan_jobs[@]}"; do
@@ -178,13 +292,18 @@ validate_gates
 validate_exclusions
 validate_paths
 validate_other
+validate_osv_codeql_trufflehog
+validate_zap
+validate_attestation
 sanitise_slug
+IFS=$'\t' read -r visibility licence <<<"$(repository_metadata)" || true
+visibility=${visibility:-unknown}
+validate_codeql_licence "$visibility" "${licence:-}"
 if [[ $errors -gt 0 ]]; then
   echo "Plan found $errors invalid input value(s); no scan runs until they are fixed." >&2
   exit 1
 fi
 
-visibility=$(repository_visibility)
 osw_output artifact-slug "$slug"
 osw_output_multiline exclude-paths "$(osw_exclude_paths "$(input exclude-paths)")"
 osw_output image-ref "$image_ref"

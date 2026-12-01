@@ -69,16 +69,19 @@ validate-specs:
 assert-outcome actual expected:
     @if [[ "$1" != "$2" ]]; then echo "::error title=Action test::expected outcome $2, got ${1:-<empty>}"; exit 1; fi; echo "outcome $1 as expected"
 
-# Fail unless every job in a needs JSON object succeeded (the Checks aggregate in CI).
+# Fail when any job in a needs JSON object failed or was cancelled (the Checks
+# aggregate in CI). Skipped jobs pass: event-gated jobs such as e2e-attest-pr
+# skip on push, and a job skipped because a job it needs failed still fails
+# Checks through that failure.
 assert-needs needs:
     #!/usr/bin/env bash
     set -euo pipefail
-    failed=$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"' <<<"$1")
+    failed=$(jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "\(.key): \(.value.result)"' <<<"$1")
     if [[ -n $failed ]]; then
       while IFS= read -r line; do echo "::error title=Checks::$line"; done <<<"$failed"
       exit 1
     fi
-    echo "Every required job succeeded: $(jq -r 'keys | join(", ")' <<<"$1")"
+    echo "No required job failed or was cancelled: $(jq -r 'to_entries | map("\(.key) \(.value.result)") | join(", ")' <<<"$1")"
 
 # Build and save the container-scan fixtures for the e2e image calls.
 build-e2e-images:
