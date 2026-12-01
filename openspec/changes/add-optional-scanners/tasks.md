@@ -163,7 +163,7 @@ the fallback taken. Store captured outputs under `tests/samples/<tool>/`, with f
   - with `zap: true` on the template's published image by digest and `zap-container-env: AUTH_ENABLED=false`, if that image exists; otherwise record the gap in the PR as follow-up work
 
   Verify that both calls pass and the verification succeeds, put the run links in the PR, then delete the throwaway branch.
-- [ ] 8.2 On the final commit, run `ci.yml` on the PR, `scheduled-security.yml` with `workflow_dispatch` (it already exists on `main`), `openspec validate add-optional-scanners --strict --no-interactive` and `just check`, then repeat the base task 13.3 read-through (British English, no AI attribution, no private or proprietary references) over every file this change adds. Verify that all are green, and put the run links and the read-through note in the PR's Test section.
+- [x] 8.2 On the final commit, run `ci.yml` on the PR, `scheduled-security.yml` with `workflow_dispatch` (it already exists on `main`), `openspec validate add-optional-scanners --strict --no-interactive` and `just check`, then repeat the base task 13.3 read-through (British English, no AI attribution, no private or proprietary references) over every file this change adds. Verify that all are green, and put the run links and the read-through note in the PR's Test section.
 - [ ] 8.3 After merge, confirm that the first push to `main` runs `e2e-attestation.yml` green (attest and verify) and that `ci.yml` passes `Checks` with `e2e-attest-pr` skipped. Link both runs in a comment on the merged PR. If either fails, open a fix PR before `v1.1.0` is published, or revert the merge commit if the fix is not small.
 
 ## Workflow follow-up

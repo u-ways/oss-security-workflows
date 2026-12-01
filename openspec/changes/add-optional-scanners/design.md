@@ -1164,6 +1164,12 @@ Where the build settled a point this design left open, or departed from it:
   call, and the base expectations still hold.
 - **Integration check 8.1** runs in another repository, which this build may
   only read; it is left to the maintainer and recorded in the pull request.
+  Its ZAP leg has no target yet either: on 2026-12-01 the registry answered
+  `NAME_UNKNOWN` for `ghcr.io/u-ways/fastapi-app-template`, so the template has
+  published no image.
+- **Pin age.** The CodeQL bundle 2.27.6 was published 2026-11-24T09:57Z, so
+  `Versions` (`just verify-versions`) failed on this change's CI runs until it
+  reached the 7-day minimum age at 2026-12-01T09:57Z. No pin changed.
 
 ## Risks / Trade-offs
 
