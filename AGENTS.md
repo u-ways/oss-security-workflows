@@ -1,0 +1,63 @@
+# AGENTS.md
+
+Guidance for anyone, human or automated, who changes this repository.
+
+## Purpose
+
+`oss-security-workflows` ships one reusable GitHub Actions workflow,
+`.github/workflows/security.yml`, that gives any repository a complete security
+scan with popular open-source scanners and a single `Result` check that a ruleset
+can require. The workflow composes composite actions from this repository, resolved
+at the same commit as the workflow the caller pinned.
+
+## Inventory
+
+| Path | What it holds |
+|---|---|
+| `.github/workflows/security.yml` | The reusable workflow: the public interface. |
+| `.github/workflows/ci.yml` | This repository's CI: lint, unit, rule, action, gate and e2e tests, and the self-scan. |
+| `.github/workflows/scheduled-security.yml` | The weekly self-scan with Scorecard and full secrets history. |
+| `.github/workflows/draft-release.yml`, `publish-release.yml` | Release drafting and the floating major tag check. |
+| `.github/actions/<name>/` | One composite action per tool or reporting step; logic in `*.sh` and `*.jq` beside `action.yml`. |
+| `.github/actions/lib/` | Shared bash and jq: output helpers, the installer, paths, exclusions, gates, SARIF and rendering. |
+| `.github/rulesets/` | Repository rulesets as code, applied with `just apply-rulesets`. |
+| `versions.json` | Every pinned tool and image with its SHA-256 digest. The only place a version is written. |
+| `scripts/` | Repository scripts behind the `just` recipes. |
+| `tests/unit/` | bats unit tests, helpers and PATH stubs. |
+| `tests/samples/<tool>/` | Stored native scanner outputs and golden normalised documents. |
+| `tests/fixtures/<scan>/{planted,clean}/` | Fixtures for the e2e calls and gate tests. Planted fixtures are vulnerable on purpose. |
+| `tests/sast-rules/` | Test targets for the default Opengrep rules. |
+| `tests/e2e/` | Expectations and the assertion script for the e2e calls. |
+| `docs/` | Guides, ADRs (`docs/adr/`) and the draw.io diagram (`docs/diagrams/`). |
+| `openspec/` | Specifications and changes (OpenSpec). |
+
+## Bootstrap
+
+A machine without `just` installs every pinned tool into `.tools/bin` and runs the
+checks with:
+
+```bash
+./scripts/install-tools.sh && .tools/bin/just check
+```
+
+`just` with no arguments lists every recipe.
+
+## Validation contract
+
+`just check` must pass before a change is committed. It runs shell lint, workflow
+lint, the unit tests, the Opengrep rule tests, the offline versions check and
+`openspec validate --all --strict`. CI runs the same recipes.
+
+## Conventions
+
+- `just` is the only command surface. Recipes are named `[verb]-[noun]` and CI
+  steps call recipes, never inline commands.
+- Action logic lives in bash scripts and jq filters tested with bats. `action.yml`
+  files only map inputs to `env` and call scripts. Scripts never contain `${{`.
+- Every tool version and digest lives in `versions.json`; third-party actions are
+  pinned by full commit SHA with a `# vX.Y.Z` comment.
+- Conventional Commits, signed, squash-merged. No AI attribution in commits, pull
+  requests or files.
+- British English, short sentences, tables for reference material.
+- Decisions go in `docs/adr/NNN-kebab-title.md` (see `docs/adr/AGENTS.md`).
+- Behaviour changes start as an OpenSpec change under `openspec/changes/`.
