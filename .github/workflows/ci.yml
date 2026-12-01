@@ -186,6 +186,16 @@ jobs:
         env:
           OUTCOME: ${{ steps.digest-mismatch.outcome }}
         run: just assert-outcome "$OUTCOME" failure
+      - name: "Resolve an image without a tag or digest (expected to fail)"
+        id: invalid-image
+        continue-on-error: true
+        uses: ./.github/actions/resolve-image
+        with:
+          image: ghcr.io/acme/api
+      - name: "Assert the invalid reference failed"
+        env:
+          OUTCOME: ${{ steps.invalid-image.outcome }}
+        run: just assert-outcome "$OUTCOME" failure
 
   e2e-planted:
     name: "E2E planted"
@@ -254,9 +264,114 @@ jobs:
       workflow-lint: ${{ matrix.scan == 'workflow-lint' }}
       dependency-review: false
 
+  e2e-image-build:
+    name: "E2E image build"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read # check out the repository
+    outputs:
+      planted-id: ${{ steps.build.outputs.planted-id }}
+      clean-id: ${{ steps.build.outputs.clean-id }}
+      registry-image: ${{ steps.build.outputs.registry-image }}
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Install pinned tools"
+        uses: ./.github/actions/setup-tools
+        with:
+          tools: just
+      - name: "Build and save the container fixtures"
+        id: build
+        run: just build-e2e-images
+      - name: "Upload the planted image tar"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ steps.build.outputs.planted-tar }}
+          archive: false
+          retention-days: 3
+      - name: "Upload the clean image tar"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ steps.build.outputs.clean-tar }}
+          archive: false
+          retention-days: 3
+
+  e2e-image-planted:
+    name: "E2E image planted"
+    needs: e2e-image-build
+    uses: ./.github/workflows/security.yml
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository and read the dependency graph
+      pull-requests: write # granted because every security.yml job may ask for it
+      security-events: write # granted because every security.yml job may ask for it
+    with:
+      image-artifact: e2e-image-planted.tar
+      artifact-slug: e2e-image-planted
+      artifact-retention-days: 3
+      post-pr-comment: false
+      scan-in-merge-queue: true
+      sca: false
+      licences: false
+      sast: false
+      secrets: false
+      iac: false
+      workflow-lint: false
+      dependency-review: false
+      container-scan-fail-on: ""
+
+  e2e-image-clean:
+    name: "E2E image clean"
+    needs: e2e-image-build
+    uses: ./.github/workflows/security.yml
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository and read the dependency graph
+      pull-requests: write # granted because every security.yml job may ask for it
+      security-events: write # granted because every security.yml job may ask for it
+    with:
+      image-artifact: e2e-image-clean.tar
+      artifact-slug: e2e-image-clean
+      artifact-retention-days: 3
+      post-pr-comment: false
+      scan-in-merge-queue: true
+      sca: false
+      licences: false
+      sast: false
+      secrets: false
+      iac: false
+      workflow-lint: false
+      dependency-review: false
+
+  e2e-registry-image:
+    name: "E2E registry image"
+    needs: e2e-image-build
+    uses: ./.github/workflows/security.yml
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository and read the dependency graph
+      pull-requests: write # granted because every security.yml job may ask for it
+      security-events: write # granted because every security.yml job may ask for it
+    with:
+      image: ${{ needs.e2e-image-build.outputs.registry-image }}
+      artifact-slug: e2e-registry-image
+      artifact-retention-days: 3
+      post-pr-comment: false
+      scan-in-merge-queue: true
+      sca: false
+      licences: false
+      sast: false
+      secrets: false
+      iac: false
+      workflow-lint: false
+      dependency-review: false
+
   e2e-assert:
     name: "E2E assertions"
-    needs: [e2e-planted, e2e-clean]
+    needs: [e2e-planted, e2e-clean, e2e-image-build, e2e-image-planted, e2e-image-clean, e2e-registry-image]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
@@ -278,6 +393,12 @@ jobs:
           pattern: "*.e2e-*"
           merge-multiple: true
           path: .render/e2e
+      - name: "Download the e2e image tars"
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "e2e-image-*.tar"
+          merge-multiple: true
+          path: .render/e2e
       - name: "Check the reports against the expectations"
         env:
           NEEDS: ${{ toJSON(needs) }}
@@ -285,10 +406,11 @@ jobs:
 
   gate-tests:
     name: "Gate tests"
+    needs: e2e-image-build
     strategy:
       fail-fast: false
       matrix:
-        scan: [sca, licences, sast, secrets, iac, workflow-lint]
+        scan: [sca, licences, sast, secrets, iac, workflow-lint, container-scan]
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -457,6 +579,43 @@ jobs:
           artifact-slug: gate-workflow-lint
           artifact-retention-days: 1
           post-pr-comment: "false"
+      - name: "Resolve the planted image"
+        id: resolve
+        if: ${{ matrix.scan == 'container-scan' }}
+        uses: ./.github/actions/resolve-image
+        with:
+          image-artifact: e2e-image-planted.tar
+      - name: "Build the image SBOM"
+        id: syft-image
+        if: ${{ matrix.scan == 'container-scan' }}
+        uses: ./.github/actions/syft
+        with:
+          mode: image
+          source: ${{ steps.resolve.outputs.source }}
+          image-ref: e2e-image-planted.tar
+          config-digest: ${{ steps.resolve.outputs.image-config-digest }}
+          artifact-slug: gate-container-scan
+          artifact-retention-days: 1
+      - name: "Scan the image"
+        id: grype-image
+        if: ${{ matrix.scan == 'container-scan' }}
+        uses: ./.github/actions/grype
+        with:
+          sbom: ${{ steps.syft-image.outputs.sbom }}
+          tool: grype-image
+          scan: container-scan
+          image-ref: e2e-image-planted.tar
+      - name: "Report grype-image with the default gate"
+        if: ${{ matrix.scan == 'container-scan' }}
+        uses: ./.github/actions/report-findings
+        with:
+          tool: grype-image
+          scan: container-scan
+          document: ${{ steps.grype-image.outputs.document }}
+          fail-on: CRITICAL|fixed
+          artifact-slug: gate-container-scan
+          artifact-retention-days: 1
+          post-pr-comment: "false"
       - name: "Enforce the default gates (expected to fail)"
         id: enforce
         continue-on-error: true
@@ -483,7 +642,7 @@ jobs:
   checks:
     name: "Checks"
     if: ${{ always() }}
-    needs: [lint, unit, rules, specs, versions, action-tests, e2e-planted, e2e-clean, e2e-assert, gate-tests]
+    needs: [lint, unit, rules, specs, versions, action-tests, e2e-planted, e2e-clean, e2e-image-build, e2e-image-planted, e2e-image-clean, e2e-registry-image, e2e-assert, gate-tests]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:

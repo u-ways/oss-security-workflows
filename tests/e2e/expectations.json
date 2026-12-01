@@ -232,6 +232,34 @@
           ]
         }
       }
+    },
+    "e2e-image-planted": {
+      "reports": {
+        "grype-image": {
+          "ids": [
+            {
+              "id": "CVE-2020-1747",
+              "severity": "CRITICAL"
+            }
+          ],
+          "default_breached": true
+        }
+      }
+    },
+    "e2e-image-clean": {
+      "reports": {
+        "grype-image": {
+          "max_findings": 0,
+          "gate_breached": false
+        }
+      }
+    },
+    "e2e-registry-image": {
+      "reports": {
+        "grype-image": {
+          "gate_breached": false
+        }
+      }
     }
   },
   "gates": {
@@ -257,5 +285,19 @@
     "container-scan": [
       "grype-image"
     ]
+  },
+  "images": {
+    "e2e-image-planted": {
+      "tar": "e2e-image-planted.tar",
+      "load_matches_image_id": true,
+      "min_critical": 1
+    },
+    "e2e-image-clean": {
+      "tar": "e2e-image-clean.tar",
+      "load_matches_image_id": true
+    },
+    "e2e-registry-image": {
+      "registry_digest": true
+    }
   }
 }

@@ -67,3 +67,26 @@ assert_e2e() { osw_run OSW_EXPECTATIONS="$expectations" "$@" "$OSW_REPO_ROOT/tes
   assert_failure
   assert_output_contains "the iac enforce step's outcome was success"
 }
+
+@test "image calls: docker load must give the image-id output, counts need a critical and a fixable object, registry digests are sha256" {
+  osw_use_stubs docker
+  osw_stub_handler docker <<'HANDLER'
+case $1 in
+  load) echo "Loaded image: osw-e2e/planted:e2e" ;;
+  image) echo "sha256:$(printf '1%.0s' {1..64})" ;;
+esac
+HANDLER
+  : >"$reports/e2e-image-planted.tar"
+  jq '{calls: {}, images: {"e2e-image-planted": {"tar": "e2e-image-planted.tar", "load_matches_image_id": true, "min_critical": 1}, "e2e-registry-image": {"registry_digest": true}}}' -n >"$expectations"
+  id="sha256:$(printf '1%.0s' {1..64})"
+  counts='{"critical":1,"high":0,"medium":0,"low":0,"unknown":0,"fixable":{"critical":1,"high":0,"medium":0,"low":0,"unknown":0}}'
+  needs=$(jq -nc --arg id "$id" --arg counts "$counts" --arg digest "sha256:$(printf 'a%.0s' {1..64})" \
+    '{"e2e-image-planted": {result: "success", outputs: {"image-id": $id, "image-counts": $counts}}, "e2e-registry-image": {result: "success", outputs: {"image-digest": $digest}}}')
+  osw_run OSW_EXPECTATIONS="$expectations" PATH="$PATH" "$OSW_REPO_ROOT/tests/e2e/assert.sh" "$reports" "$needs"
+  assert_success
+  assert_output_contains "docker load gives the image-id output $id" "image-counts $counts" "e2e-registry-image: image-digest sha256:aaaa"
+  needs=$(jq -c '.["e2e-image-planted"].outputs["image-id"] = "sha256:other" | .["e2e-registry-image"].outputs["image-digest"] = ""' <<<"$needs")
+  osw_run OSW_EXPECTATIONS="$expectations" PATH="$PATH" "$OSW_REPO_ROOT/tests/e2e/assert.sh" "$reports" "$needs"
+  assert_failure
+  assert_output_contains "but the image-id output is sha256:other" 'image-digest "" is not a sha256 digest'
+}

@@ -119,6 +119,37 @@ while IFS= read -r call; do
   [[ -z $sbom ]] || check_sbom "$call" "$sbom"
 done < <(jq -r '.calls | keys[]' "$expectations")
 
+# Image calls: their outputs come through the needs context.
+while IFS= read -r job; do
+  [[ -n $job ]] || continue
+  expect=$(jq -c --arg j "$job" '.images[$j]' "$expectations")
+  outputs=$(jq -c --arg j "$job" '.[$j].outputs // {}' <<<"$needs")
+  if [[ $(jq -r '.load_matches_image_id // false' <<<"$expect") == true ]]; then
+    tar="$reports/$(jq -r '.tar' <<<"$expect")"
+    wanted=$(jq -r '.["image-id"] // ""' <<<"$outputs")
+    if [[ ! -f $tar ]]; then
+      fail "$job: the image tar $(basename "$tar") is missing"
+    else
+      loaded=$(docker load -i "$tar" | sed -nE 's/^Loaded image: (.*)$/\1/p' | head -n1)
+      actual=$(docker image inspect --format '{{.Id}}' "$loaded" 2>/dev/null || true)
+      if [[ -n $wanted && $actual == "$wanted" ]]; then ok "$job: docker load gives the image-id output $wanted"; else fail "$job: docker load gives $actual, but the image-id output is ${wanted:-empty}"; fi
+    fi
+  fi
+  minimum=$(jq -r '.min_critical // empty' <<<"$expect")
+  if [[ -n $minimum ]]; then
+    counts=$(jq -r '.["image-counts"] // "{}"' <<<"$outputs")
+    if jq -e --argjson n "$minimum" '.critical >= $n and (.fixable | type) == "object" and (.fixable | keys) == ["critical", "high", "low", "medium", "unknown"]' <<<"$counts" >/dev/null 2>&1; then
+      ok "$job: image-counts $counts"
+    else
+      fail "$job: image-counts $counts needs critical >= $minimum and a fixable object with the five severities"
+    fi
+  fi
+  if [[ $(jq -r '.registry_digest // false' <<<"$expect") == true ]]; then
+    digest=$(jq -r '.["image-digest"] // ""' <<<"$outputs")
+    if [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]; then ok "$job: image-digest $digest"; else fail "$job: image-digest \"$digest\" is not a sha256 digest"; fi
+  fi
+done < <(jq -r '.images // {} | keys[]' "$expectations")
+
 planted_file="$repo_root/tests/fixtures/secrets/planted/settings.py"
 if [[ -z ${OSW_PLANTED_SECRET:-} && -f $planted_file ]]; then
   OSW_PLANTED_SECRET=$(sed -nE 's/^api_key = "([^"]+)"$/\1/p' "$planted_file")

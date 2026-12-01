@@ -80,6 +80,10 @@ assert-needs needs:
     fi
     echo "Every required job succeeded: $(jq -r 'keys | join(", ")' <<<"$1")"
 
+# Build and save the container-scan fixtures for the e2e image calls.
+build-e2e-images:
+    ./scripts/build-e2e-images.sh
+
 # Check the downloaded e2e reports against tests/e2e/expectations.json.
 assert-e2e reports needs="{}":
     ./tests/e2e/assert.sh "$1" "$2"
