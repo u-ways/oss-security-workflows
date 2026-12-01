@@ -273,6 +273,84 @@ scan. Inline `# zizmor: ignore[<audit>]` comments and your `.github/zizmor.yml`
 and `.github/actionlint.yaml` apply; `workflow-lint-exclusions` takes zizmor
 audit IDs and actionlint kinds with a date.
 
+## Scanning images
+
+The `container-scan` job scans one image per call with syft and grype, and runs
+only when you set `image` or `image-artifact`:
+
+- `image`: a registry image with a tag, a sha256 digest or both, for example
+  `ghcr.io/owner/app:1.2.3`. The workflow never assumes `latest`.
+- `image-artifact`: an artifact from the same run that holds one tar written by
+  `docker save`, with one image, so you can scan before you push.
+
+syft reads the image directly, never through Docker. For a private image on
+`ghcr.io`, grant `packages: read` on the calling job: the container scan job
+inherits it. For another registry, map `REGISTRY_USERNAME` and
+`REGISTRY_PASSWORD`; they reach only syft's step.
+
+Scan before you push, then check you push what was scanned:
+
+```yaml
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          docker build -t ghcr.io/owner/app:1.2.3 .
+          docker save -o app.tar ghcr.io/owner/app:1.2.3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: app.tar
+          archive: false
+
+  security:
+    needs: build
+    uses: u-ways/oss-security-workflows/.github/workflows/security.yml@<sha> # vX.Y.Z
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+      security-events: write
+    with:
+      image-artifact: app.tar
+      image: ghcr.io/owner/app:1.2.3
+
+  push:
+    needs: security
+    runs-on: ubuntu-26.04
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app.tar
+      - env:
+          SCANNED_ID: ${{ needs.security.outputs.image-id }}
+        run: |
+          docker load -i app.tar
+          [ "$(docker image inspect --format '{{.Id}}' ghcr.io/owner/app:1.2.3)" = "$SCANNED_ID" ]
+          # log in and push here
+```
+
+`image-id` is the ID `docker image inspect --format '{{.Id}}'` reports after
+`docker load` of the tar under the image store that wrote it: under the
+containerd store (the Docker 29 default) the digest of the image index or
+manifest, under the classic store the config digest. `image-config-digest` is
+the same under both stores, and `image-digest` holds a registry image's
+manifest digest.
+
+`image-counts` holds every active finding per severity whatever its fix state,
+plus a `fixable` object with the same keys for findings that have a fixed
+version. The default gate, `container-scan-fail-on: CRITICAL|fixed`, fails only
+on fixable Criticals, because base images carry unfixable noise. If you deploy
+to a platform whose admission policy denies any Critical, set
+`container-scan-fail-on: CRITICAL` so the scan fails where the platform would.
+
 ## Reference
 
 The tables repeat the descriptions in `security.yml` word for word.

@@ -116,3 +116,17 @@ Add an inline comment with the reason on the line zizmor points at, for example
 `permissions: write-all # zizmor: ignore[excessive-permissions] needed to …`,
 or a rule in `.github/zizmor.yml`. Both are versioned with the workflow they
 explain.
+
+## Which image ID do I compare before pushing?
+
+`image-id`, after `docker load` of the same tar:
+`docker image inspect --format '{{.Id}}' <image>` must equal it. Under the
+containerd image store (the Docker 29 default) that ID is the digest of the
+image index or manifest, not the config digest, so do not compare
+`image-config-digest` with it. Load and compare on the same kind of runner that
+built the tar, so both use the same store.
+
+## Can I scan several images in one call?
+
+No: one image per call keeps the outputs and the gate unambiguous. Call the
+workflow once per image, each with its own `artifact-slug`.

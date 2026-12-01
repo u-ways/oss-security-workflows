@@ -189,3 +189,9 @@ diagram_problems() {
   assert_text_contains "$OSW_REPO_ROOT/README.md" "\`workflow-lint-root\`, not \`working-directory\`, chooses what both tools lint"
   assert_file_contains "$OSW_REPO_ROOT/.github/workflows/security.yml" "It is independent of working-directory."
 }
+
+@test "the README explains scan-before-push, image-counts and the stricter gate for platforms that deny every Critical" {
+  assert_file_contains "$OSW_REPO_ROOT/README.md" "## Scanning images" "SCANNED_ID: \${{ needs.security.outputs.image-id }}" "\`container-scan-fail-on: CRITICAL\`"
+  assert_text_contains "$OSW_REPO_ROOT/README.md" "\`image-counts\` holds every active finding per severity whatever its fix state"
+  assert_file_contains "$OSW_REPO_ROOT/docs/FAQ.md" "## Which image ID do I compare before pushing?"
+}
