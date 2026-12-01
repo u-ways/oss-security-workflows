@@ -58,6 +58,24 @@ jobs:
       - name: "Run the unit tests"
         run: just test-unit
 
+  rules:
+    name: "SAST rule tests"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read # check out the repository
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Install pinned tools"
+        uses: ./.github/actions/setup-tools
+        with:
+          tools: just opengrep
+      - name: "Test the default Opengrep rules"
+        run: just test-rules
+
   specs:
     name: "Specs"
     runs-on: ubuntu-26.04
@@ -369,7 +387,7 @@ jobs:
   checks:
     name: "Checks"
     if: ${{ always() }}
-    needs: [lint, unit, specs, versions, action-tests, e2e-planted, e2e-clean, e2e-assert, gate-tests]
+    needs: [lint, unit, rules, specs, versions, action-tests, e2e-planted, e2e-clean, e2e-assert, gate-tests]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
