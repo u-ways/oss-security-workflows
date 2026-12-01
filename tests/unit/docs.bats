@@ -139,3 +139,22 @@ diagram_problems() {
 @test "the README embeds the diagram and says how to update it" {
   assert_file_contains "$OSW_REPO_ROOT/README.md" "(docs/diagrams/security-workflow.drawio.png)" "then run \`just export-diagrams\`"
 }
+
+@test "the README rows of the SBOM outputs mention actions/download-artifact v8" {
+  local name row
+  for name in sbom-artifact image-sbom-artifact; do
+    yq -e ".on.workflow_call.outputs[\"$name\"]" "$OSW_REPO_ROOT/.github/workflows/security.yml" >/dev/null 2>&1 || continue
+    row=$(grep -F "| \`$name\` |" "$OSW_REPO_ROOT/README.md")
+    [[ $row == *"actions/download-artifact v8"* ]] || fail "the README row for $name does not mention actions/download-artifact v8"
+  done
+  assert_file_contains "$OSW_REPO_ROOT/docs/FAQ.md" "## How do I download the SBOM?" "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2"
+}
+
+@test "E2E_TESTS.md lists every behaviour verified offline only" {
+  local section
+  section=$(sed -n '/^## Verified offline only/,/^## /p' "$OSW_REPO_ROOT/docs/E2E_TESTS.md")
+  for behaviour in "Private GHCR pulls" "An unavailable dependency graph" "Unavailable Code Scanning" "Comment 403s" \
+    "Inconclusive Scorecard checks" "Merge-queue planning" "Fork pull request heads on \`pull_request_target\`" "Self-hosted labels"; do
+    [[ $section == *"$behaviour"* ]] || fail "the Verified offline only section does not name: $behaviour"
+  done
+}

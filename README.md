@@ -116,6 +116,69 @@ scanned; `Plan` and `Result` still run, so `Result` passes. Set
 `Plan` does not validate `runs-on`, because it runs on the same expression: a
 malformed JSON value fails at job set-up, before any step runs.
 
+## Dependencies and licences (SCA)
+
+The `sca` job builds an SBOM of `working-directory` with syft, straight from
+your lockfiles, without running your code. grype scans it for known
+vulnerabilities with a freshly downloaded database, and grant checks the
+licences against a policy. The SBOM both tools evaluated is published.
+
+Lockfile coverage: before trusting the SBOM, the job finds every dependency
+manifest under `working-directory` and fails when one that declares dependencies
+has no lockfile in its directory or above, or when declared dependencies
+resolve to no packages. Set `sca-require-lockfiles: false` to only warn.
+
+| Manifest | Accepted lockfiles |
+|---|---|
+| `package.json` | `package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `pnpm-lock.yaml`, `bun.lock` |
+| `pyproject.toml` | `uv.lock`, `poetry.lock`, `pdm.lock`, `Pipfile.lock`, `requirements*.txt` |
+| `Pipfile` | `Pipfile.lock` |
+| `Gemfile` | `Gemfile.lock` |
+| `composer.json` | `composer.lock` |
+| `build.gradle`, `build.gradle.kts`, `pom.xml`, `Cargo.toml`, `*.csproj` | Warn only: transitive dependencies need a build (`gradle.lockfile`, `Cargo.lock` and `packages.lock.json` are read when present) |
+
+`sca-fail-on` defaults to `HIGH|fixed`: a High or Critical vulnerability that
+has a fixed version fails the scan. Exclude a vulnerability for a while by its
+CVE or GHSA ID in `sca-exclusions`.
+
+### SBOMs
+
+The run uploads `syft.sbom[.<slug>].cdx.json` (CycloneDX 1.6) and
+`syft.sbom[.<slug>].syft.json`, and the `sbom-artifact` output names the
+CycloneDX one. Each is a single unarchived file, so download it with
+`actions/download-artifact` v8 or later:
+
+```yaml
+  sbom:
+    needs: security
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.security.outputs.sbom-artifact }}
+```
+
+### Licences
+
+grant checks every package's licence. The default policy allows 0BSD,
+Apache-2.0, BlueOak-1.0.0, BSD-2-Clause, BSD-3-Clause, BSL-1.0, CC0-1.0,
+CC-BY-4.0, EPL-2.0, ISC, LGPL-2.1 and LGPL-3.0 (only and or-later), MIT, MIT-0,
+MPL-2.0, OFL-1.1, PSF-2.0, Python-2.0, Unicode-3.0, Unicode-DFS-2016, Unlicense,
+X11 and Zlib, and denies every other licence. A denied licence is `HIGH`; a
+package with no detected licence is `LOW`. With `licences: true`, syft looks up
+licences from the Python, JavaScript and Go registries for lockfile entries that
+carry none. Give your own grant policy with `licences-policy`, and exclude a
+package by name or package URL in `licences-exclusions`.
+
+## Dependency review
+
+On `pull_request` events, the `dependency-review` job reads the dependency
+graph diff between the pull request's base and head commits and reports every
+advisory on a package the pull request adds. The default gate,
+`dependency-review-fail-on: HIGH`, stops a pull request that adds a known High
+vulnerability. When the dependency graph is not available on the repository the
+review writes a notice and passes.
+
 ## Reference
 
 The tables repeat the descriptions in `security.yml` word for word.

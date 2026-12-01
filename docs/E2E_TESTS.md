@@ -4,6 +4,52 @@ This guide lists what the end-to-end calls, gate tests and action tests in
 `.github/workflows/ci.yml` prove, which behaviours are verified offline only,
 and the one-off evidence recorded while building the workflow.
 
+## What each test proves
+
+| CI job | Proves |
+|---|---|
+| Unit tests (`just test-unit`) | All action logic offline: validation, planning, exclusions, gates, every normaliser against stored native reports and golden files, SARIF, rendering, artifacts, comments, installation, image resolution and the Result summary. |
+| Action tests | The composite actions fail as they should: a gate breach, a duplicate artifact name in one job, and a download whose digest differs from its pin. |
+| Gate tests | For each scan, the real scanner on its planted fixture with the default gate makes enforce-gates fail with errors naming the tool and `<scan>-fail-on`. A reusable workflow call cannot use `continue-on-error`, so this is where the default gates are proven. |
+| E2E planted | `security.yml`, called once per scan on `tests/fixtures/<scan>/planted` with empty gates, reports what `tests/e2e/expectations.json` lists. |
+| E2E clean | The same call on `tests/fixtures/<scan>/clean` passes with the default gates. |
+| E2E assertions | Every call succeeded and every report holds its expected IDs; a planted report with no findings fails by name. |
+| Security | This repository passes its own scan with the default gates. |
+
+| Scan | Planted fixture | Expected |
+|---|---|---|
+| SCA | `pyyaml==5.3` in `requirements.txt`, `lodash` 4.17.15 in `package-lock.json` | `CVE-2020-1747` at the planted `requirements.txt`; fixable High or Critical findings for both packages; every matched package in the published SBOM; the clean SBOM holds only the fixture's own projects. |
+| Licences | A dependency licensed `GPL-3.0-only` | A denied `HIGH` finding; the clean fixture's `uv.lock` packages get their licences from PyPI. |
+
+## Verified offline only
+
+Some behaviours cannot run live here: the repositories are public, the build
+may not touch GHCR packages, there is no self-hosted runner, the build cannot
+open pull requests from forks, and a personal repository has no merge queue.
+Each is proven by a unit test with stored answers or stubs instead:
+
+| Behaviour | Proven by |
+|---|---|
+| Private GHCR pulls | A stubbed syft: the credentials it is given, and the 401 and 403 hints. |
+| An unavailable dependency graph | The stored 403 answer of the compare API. |
+| Unavailable Code Scanning | The publish step with the SARIF upload outcome stubbed as `failure`. |
+| Comment 403s on pull requests from forks | A stubbed `gh` that answers 403. |
+| Inconclusive Scorecard checks | A stored Scorecard output with a check at -1. |
+| Merge-queue planning | The plan with a synthetic `merge_group` event. |
+| Fork pull request heads on `pull_request_target` | A temporary clone with a stubbed fetch of `pull/<number>/head`. |
+| Self-hosted labels | A static check of the shared `runs-on` expression. |
+
+Dependency review and Scorecard are proven at unit level: only a pull request
+that really adds a vulnerable lockfile entry produces a dependency graph diff,
+and each Scorecard run re-scores this repository against the GitHub API.
+
+## Dependabot alerts from the fixtures
+
+The planted lockfiles raise Dependabot alerts in this repository. Dependabot
+security updates stay off (Renovate owns updates and ignores test data), the
+alerts from `tests/fixtures/` are dismissed as test-only, and the self-scan
+excludes the fixtures by path.
+
 ## Spike evidence (2026-12-01)
 
 The spikes ran on the throwaway branch `spike/add-security-workflow`, since

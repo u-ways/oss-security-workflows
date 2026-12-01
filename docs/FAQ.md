@@ -32,3 +32,27 @@ different names. Two calls with the same names fail the second scan job.
 Each scan job is billed for at least a minute. Turn off what you do not need
 (`sast: false`, `iac: false`, `workflow-lint: false` and so on), and keep the
 merge queue skip on.
+
+## How do I download the SBOM?
+
+The `sbom-artifact` output names the CycloneDX SBOM artifact, and
+`image-sbom-artifact` the image's. Each artifact is one unarchived file, so it
+needs `actions/download-artifact` v8 or later; older versions cannot read it.
+
+```yaml
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.security.outputs.sbom-artifact }}
+```
+
+## Why does the SCA scan fail on a manifest without a lockfile?
+
+Without a lockfile the scanner cannot know which versions you install, so it
+cannot say they are safe. Commit the lockfile, or set
+`sca-require-lockfiles: false` to turn the failure into a warning.
+
+## Why does the SBOM list my own project?
+
+syft records the project at the root of each lockfile (the npm root package,
+the uv project) as a package. It is not a dependency: the coverage check and the
+end-to-end tests ignore it.
