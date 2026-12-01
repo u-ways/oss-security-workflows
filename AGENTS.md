@@ -21,13 +21,19 @@ at the same commit as the workflow the caller pinned.
 | `.github/actions/<name>/` | One composite action per tool or reporting step; logic in `*.sh` and `*.jq` beside `action.yml`. |
 | `.github/actions/lib/` | Shared bash and jq: output helpers, the installer, paths, exclusions, gates, SARIF and rendering. |
 | `.github/rulesets/` | Repository rulesets as code, applied with `just apply-rulesets`. |
+| `.github/actionlint.yaml` | actionlint settings for this repository: accepts the `ubuntu-26.04` label and ignores the `job.workflow_*` contexts the pinned actionlint does not know. |
+| `.github/zizmor.yml` | zizmor settings for this repository: turns off the `self-repository` audit, with the reason. |
+| `.github/renovate.json` | Renovate: tool versions in `versions.json` and action digests, each at least 7 days old; test data ignored. |
+| `.github/release.yml` | The groups of the release notes GitHub generates for each draft. |
+| `.semgrepignore` | Replaces Opengrep's built-in ignore list, so the SAST fixtures under `tests/` are scanned in this repository's e2e calls. |
+| `.shellcheckrc` | shellcheck settings: follow sourced files and allow single-quoted jq and yq programs. |
 | `versions.json` | Every pinned tool and image with its SHA-256 digest. The only place a version is written. |
 | `scripts/` | Repository scripts behind the `just` recipes. |
 | `tests/unit/` | bats unit tests, helpers and PATH stubs. |
-| `tests/samples/<tool>/` | Stored native scanner outputs and golden normalised documents. |
+| `tests/samples/<name>/` | Stored inputs and golden outputs per tool or library: native scanner outputs and normalised documents, and the inputs of `report-findings`, `render`, `sarif`, `plan-scans`, `comment`, `resolve-image` and `setup-tools`. |
 | `tests/fixtures/<scan>/{planted,clean}/` | Fixtures for the e2e calls and gate tests. Planted fixtures are vulnerable on purpose. |
 | `tests/sast-rules/` | Test targets for the default Opengrep rules. |
-| `tests/e2e/` | Expectations and the assertion script for the e2e calls. |
+| `tests/e2e/` | Expectations and the assertion scripts for the e2e calls (`assert.sh`) and the gate tests (`assert-gate-failure.sh`). |
 | `docs/` | Guides, ADRs (`docs/adr/`) and the draw.io diagram (`docs/diagrams/`). |
 | `openspec/` | Specifications and changes (OpenSpec). |
 
