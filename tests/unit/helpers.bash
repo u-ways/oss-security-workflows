@@ -180,12 +180,12 @@ osw_count_lines() {
   grep -cF -- "$1" "$2" || true
 }
 
-# assert_text_contains <file> <text...>: like assert_file_contains, but line breaks
-# and runs of spaces in the file count as one space, so wrapped prose matches.
+# assert_text_contains <file> <text...>: like assert_file_contains, but line breaks,
+# block quote markers and runs of spaces count as one space, so wrapped prose matches.
 assert_text_contains() {
   local file=$1 flat expected
   shift
-  flat=$(tr '\n' ' ' <"$file" | tr -s ' ')
+  flat=$(sed -E 's/^[[:space:]]*>[[:space:]]?//' "$file" | tr '\n' ' ' | tr -s ' ')
   for expected in "$@"; do
     if [[ $flat != *"$expected"* ]]; then
       fail "$file does not contain (ignoring line breaks): $expected"

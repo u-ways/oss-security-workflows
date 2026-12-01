@@ -158,3 +158,16 @@ diagram_problems() {
     [[ $section == *"$behaviour"* ]] || fail "the Verified offline only section does not name: $behaviour"
   done
 }
+
+@test "the README and FAQ explain Opengrep's built-in ignore list and the .semgrepignore override" {
+  assert_text_contains "$OSW_REPO_ROOT/README.md" "applies its built-in ignore list" "A root \`.semgrepignore\`, even an empty one, replaces that list."
+  assert_file_contains "$OSW_REPO_ROOT/docs/FAQ.md" "## Why is my tests/ directory not scanned by SAST?"
+  assert_text_contains "$OSW_REPO_ROOT/docs/SAST_RULES.md" "Never copy a rule from a rule set whose licence is not open source."
+}
+
+@test "SAST_RULES.md lists every default rule" {
+  local id
+  while IFS= read -r id; do
+    assert_file_contains "$OSW_REPO_ROOT/docs/SAST_RULES.md" "\`$id\`"
+  done < <(find "$OSW_ACTIONS/opengrep/rules" -name '*.yaml' -exec basename {} .yaml \;)
+}

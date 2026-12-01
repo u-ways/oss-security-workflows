@@ -179,6 +179,26 @@ advisory on a package the pull request adds. The default gate,
 vulnerability. When the dependency graph is not available on the repository the
 review writes a notice and passes.
 
+## Code (SAST)
+
+The `sast` job runs Opengrep over `working-directory` with 23 rules written in
+this repository and released under MIT, covering Python, JavaScript and
+TypeScript, Go and shell (see [docs/SAST_RULES.md](docs/SAST_RULES.md)). They
+are narrow next to commercial rule sets: add your own rule files with
+`sast-rules`, one path per line, and turn the defaults off with
+`sast-default-rules: false`. Registry rules and URLs are not accepted, so a scan
+never depends on rules of unknown licence. Finding IDs are the rule IDs as
+written, so `sast-exclusions` names them directly, for example
+`python-weak-hash,2027-02-01`. Inline `# nosemgrep: <rule-id>` comments are
+honoured, and the summary counts them.
+
+> [!IMPORTANT]
+> When your repository root has no `.semgrepignore`, Opengrep applies its
+> built-in ignore list and skips `test/`, `tests/`, `testsuite/`, `build/`,
+> `vendor/`, `dist/`, `node_modules/`, `.venv/`, `*_test.go` and minified files.
+> A root `.semgrepignore`, even an empty one, replaces that list. The step
+> summary says when the built-in list applied.
+
 ## Reference
 
 The tables repeat the descriptions in `security.yml` word for word.

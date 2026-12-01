@@ -56,3 +56,20 @@ cannot say they are safe. Commit the lockfile, or set
 syft records the project at the root of each lockfile (the npm root package,
 the uv project) as a package. It is not a dependency: the coverage check and the
 end-to-end tests ignore it.
+
+## Why is my tests/ directory not scanned by SAST?
+
+When the repository root has no `.semgrepignore`, Opengrep applies its built-in
+ignore list, which skips `test/`, `tests/`, `testsuite/`, `build/`, `vendor/`,
+`dist/`, `node_modules/`, `.venv/`, `*_test.go` and minified files. Add a root
+`.semgrepignore`, even an empty one, to replace the list with your own; list in
+it only what you want skipped. The SAST step summary says when the built-in list
+applied.
+
+## Can I add my own SAST rules?
+
+Yes: put Opengrep rule files in your repository and list the files or
+directories in `sast-rules`, one per line, relative to the repository root. Give
+each rule an ID that no default rule uses. Add a `security-severity` score in
+its metadata to set its severity; without one, `ERROR` is HIGH, `WARNING` MEDIUM
+and `INFO` LOW.
