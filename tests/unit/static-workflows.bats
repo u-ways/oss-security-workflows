@@ -290,3 +290,13 @@ job_problems() {
   run permission_problems "$BATS_TEST_TMPDIR/security.yml"
   assert_output_contains "job zap must declare no permissions block" "job osv-scanner permissions must be exactly"
 }
+
+@test "security.yml: the attestation runs after the container scan whatever its gate, and maps its outputs" {
+  assert_equal "$(yq -o=json -I=0 '.jobs["attest-sbom"].needs' "$security_yml")" '["plan","container-scan"]'
+  if [[ $(yq '.jobs["attest-sbom"].if' "$security_yml") == *"needs.container-scan.result"* ]]; then
+    fail "the attest-sbom job's if: must not refer to needs.container-scan.result"
+  fi
+  assert_equal "$(yq '.jobs["attest-sbom"].if' "$security_yml")" "\${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.run)['attest-sbom'] }}"
+  assert_equal "$(yq '.on.workflow_call.outputs["sbom-attestation-url"].value' "$security_yml")" "\${{ jobs.attest-sbom.outputs.attestation-url }}"
+  assert_equal "$(yq '.on.workflow_call.outputs["sbom-attestation-id"].value' "$security_yml")" "\${{ jobs.attest-sbom.outputs.attestation-id }}"
+}

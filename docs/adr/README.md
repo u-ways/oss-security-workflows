@@ -18,3 +18,4 @@ Each ADR records one decision, why it was made and what it costs. See
 | [010](010-move-the-floating-major-tag-with-the-owners-credentials.md) | Move the floating major tag with the owner's credentials | Accepted |
 | [011](011-run-codeql-from-the-pinned-cli-bundle.md) | Run CodeQL from the pinned CLI bundle | Accepted |
 | [012](012-run-the-image-under-test-only-on-an-internal-network-for-zap.md) | Run the image under test only on an internal network for ZAP | Accepted |
+| [013](013-attest-sboms-only-when-asked-and-outside-pull-requests.md) | Attest SBOMs only when asked and outside pull requests | Accepted |

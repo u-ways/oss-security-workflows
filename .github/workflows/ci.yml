@@ -574,9 +574,35 @@ jobs:
       zap-container-env: AUTH_ENABLED=false
       zap-fail-on: MEDIUM
 
+  e2e-attest-pr:
+    name: "E2E attestation on a pull request"
+    if: ${{ github.event_name == 'pull_request' }}
+    needs: e2e-image-build
+    uses: ./.github/workflows/security.yml
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository and read the dependency graph
+      pull-requests: write # granted because every security.yml job may ask for it
+      security-events: write # granted because every security.yml job may ask for it
+    with:
+      image: ${{ needs.e2e-image-build.outputs.registry-image }}
+      attest-sbom: true
+      artifact-slug: e2e-attest-pr
+      artifact-retention-days: 3
+      post-pr-comment: false
+      scan-in-merge-queue: true
+      sca: false
+      licences: false
+      sast: false
+      secrets: false
+      iac: false
+      workflow-lint: false
+      dependency-review: false
+      container-scan-fail-on: ""
+
   e2e-assert:
     name: "E2E assertions"
-    needs: [e2e-planted, e2e-clean, e2e-optional-planted, e2e-optional-clean, e2e-image-build, e2e-image-planted, e2e-image-clean, e2e-registry-image, e2e-zap-build, e2e-zap-planted, e2e-zap-clean]
+    needs: [e2e-planted, e2e-clean, e2e-optional-planted, e2e-optional-clean, e2e-image-build, e2e-image-planted, e2e-image-clean, e2e-registry-image, e2e-zap-build, e2e-zap-planted, e2e-zap-clean, e2e-attest-pr]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
@@ -604,7 +630,7 @@ jobs:
           pattern: "e2e-image-*.tar"
           merge-multiple: true
           path: .render/e2e
-      - name: "Check the reports against the expectations"
+      - name: "Check the reports and outputs against the expectations"
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: just assert-e2e .render/e2e "$NEEDS"
@@ -951,7 +977,7 @@ jobs:
   checks:
     name: "Checks"
     if: ${{ always() }}
-    needs: [lint, unit, rules, specs, versions, action-tests, e2e-planted, e2e-clean, e2e-optional-planted, e2e-optional-clean, e2e-image-build, e2e-image-planted, e2e-image-clean, e2e-registry-image, e2e-zap-build, e2e-zap-planted, e2e-zap-clean, e2e-assert, gate-tests]
+    needs: [lint, unit, rules, specs, versions, action-tests, e2e-planted, e2e-clean, e2e-optional-planted, e2e-optional-clean, e2e-image-build, e2e-image-planted, e2e-image-clean, e2e-registry-image, e2e-zap-build, e2e-zap-planted, e2e-zap-clean, e2e-attest-pr, e2e-assert, gate-tests]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:

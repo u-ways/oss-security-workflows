@@ -1,0 +1,102 @@
+name: "E2E attestation"
+
+# Proves the SBOM attestation outside pull requests, in the second-call shape a
+# caller that scans before pushing uses: security.yml with attest-sbom: true and
+# every default scan off, for the public image pinned in versions.json, so
+# nothing is pushed to any registry. Each run adds one entry to the public
+# Sigstore log for that digest.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: e2e-attestation-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  image:
+    name: "Pinned image"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read # check out the repository
+    outputs:
+      registry-image: ${{ steps.image.outputs.registry-image }}
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Install pinned tools"
+        uses: ./.github/actions/setup-tools
+        with:
+          tools: just
+      - name: "Read the pinned e2e image"
+        id: image
+        run: just read-e2e-registry-image
+
+  attest:
+    name: "Attest"
+    needs: image
+    uses: ./.github/workflows/security.yml
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository
+      pull-requests: write # granted because every security.yml job may ask for it
+      security-events: write # granted because every security.yml job may ask for it
+      id-token: write # request the Sigstore signing certificate for the attestation
+      attestations: write # store the attestation
+    with:
+      image: ${{ needs.image.outputs.registry-image }}
+      attest-sbom: true
+      artifact-slug: e2e-attest
+      artifact-retention-days: 3
+      post-pr-comment: false
+      scan-in-merge-queue: true
+      sca: false
+      licences: false
+      sast: false
+      secrets: false
+      iac: false
+      workflow-lint: false
+      dependency-review: false
+      container-scan-fail-on: ""
+
+  verify:
+    name: "Verify"
+    needs: [image, attest]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      actions: read # download the attested SBOM artifact
+      attestations: read # read the attestation
+      contents: read # check out the repository
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Install pinned tools"
+        uses: ./.github/actions/setup-tools
+        with:
+          tools: just
+      - name: "Download the attested SBOM"
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "syft-image.sbom.e2e-attest.cdx.json"
+          merge-multiple: true
+          path: .render/attest
+      - name: "Verify the attestation and compare its predicate with the SBOM"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ needs.image.outputs.registry-image }}
+          URL: ${{ needs.attest.outputs.sbom-attestation-url }}
+        run: just verify-e2e-attestation "$IMAGE" "$URL" .render/attest/syft-image.sbom.e2e-attest.cdx.json

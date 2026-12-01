@@ -417,5 +417,19 @@
     "e2e-registry-image": {
       "registry_digest": true
     }
+  },
+  "event_gated": {
+    "e2e-attest-pr": "pull_request"
+  },
+  "outputs": {
+    "e2e-attest-pr": {
+      "sbom-attestation-url": "",
+      "results": {
+        "attest-sbom": {
+          "result": "skipped",
+          "detail": "runs only outside pull requests and the merge queue"
+        }
+      }
+    }
   }
 }

@@ -253,7 +253,7 @@ diagram_problems() {
 }
 
 @test "the README links the optional scanners guide, which has a section for each optional scanner" {
-  local -a headings=("## OSV-Scanner" "## CodeQL" "## TruffleHog" "## ZAP API scan")
+  local -a headings=("## OSV-Scanner" "## CodeQL" "## TruffleHog" "## ZAP API scan" "## SBOM attestation")
   local heading
   assert_file_contains "$OSW_REPO_ROOT/README.md" "## Optional scanners" "(docs/OPTIONAL_SCANNERS.md)"
   for heading in "${headings[@]}"; do
@@ -280,4 +280,18 @@ diagram_problems() {
     "must listen on \`0.0.0.0\`" "\`zap-container-env\` is not secret." "created with \`--internal\`" "The active scan sends attacks."
   assert_text_contains "$OSW_REPO_ROOT/README.md" "\`zap-container-env: AUTH_ENABLED=false\`; ZAP then reaches every endpoint without credentials"
   assert_file_contains "$OSW_REPO_ROOT/docs/FAQ.md" "## Why does the ZAP API scan need an image and send no credentials?"
+}
+
+@test "the README Permissions section has the optional rows and says which jobs inherit id-token: write" {
+  local section
+  section=$(sed -n '/^## Permissions/,/^## /p' "$OSW_REPO_ROOT/README.md")
+  [[ $section == *'| `packages: read` |'* && $section == *'| `attestations: write` |'* ]] || fail "missing optional permission rows"
+  row=$(grep -F '| `id-token: write` |' <<<"$section")
+  [[ $row == *container-scan* && $row == *zap* ]] || fail "the id-token: write row must name container-scan and zap"
+}
+
+@test "the attestation guide gives the permissions and their inheritance, the public log, the verify command and the second-call recipe" {
+  assert_text_contains "$OSW_REPO_ROOT/docs/OPTIONAL_SCANNERS.md" "Permissions are inherited." "public Sigstore transparency log" \
+    "gh attestation verify" "Scan before push, attest after." "for a multi-arch image, the index digest"
+  assert_text_contains "$OSW_REPO_ROOT/README.md" "attests in a second call after the push, with \`image: <repository>@<pushed digest>\` and every default scan off"
 }

@@ -164,3 +164,37 @@ HANDLER
   assert_failure
   assert_output_contains "findings, expected at most 1"
 }
+
+@test "an event-gated call may be skipped on other events, and its outputs are checked on its own event" {
+  jq '{calls: {}, event_gated: .event_gated, outputs: .outputs}' "$OSW_REPO_ROOT/tests/e2e/expectations.json" >"$expectations"
+  osw_run OSW_EXPECTATIONS="$expectations" GITHUB_EVENT_NAME=push "$OSW_REPO_ROOT/tests/e2e/assert.sh" "$reports" '{"e2e-attest-pr": {"result": "skipped"}}'
+  assert_success
+  assert_output_contains "ok: e2e-attest-pr skipped: it runs on pull_request events only" "ok: e2e-attest-pr: outputs not checked on push event"
+  results='{"attest-sbom":{"result":"skipped","detail":"runs only outside pull requests and the merge queue"}}'
+  needs=$(jq -nc --arg r "$results" '{"e2e-attest-pr": {result: "success", outputs: {"sbom-attestation-url": "", results: $r}}}')
+  osw_run OSW_EXPECTATIONS="$expectations" GITHUB_EVENT_NAME=pull_request "$OSW_REPO_ROOT/tests/e2e/assert.sh" "$reports" "$needs"
+  assert_success
+  assert_output_contains "ok: e2e-attest-pr: its outputs hold what was expected"
+  needs=$(jq -c '.["e2e-attest-pr"].outputs["sbom-attestation-url"] = "https://example.test/a" | .["e2e-attest-pr"].outputs.results = "{\"attest-sbom\":{\"result\":\"passed\"}}"' <<<"$needs")
+  osw_run OSW_EXPECTATIONS="$expectations" GITHUB_EVENT_NAME=pull_request "$OSW_REPO_ROOT/tests/e2e/assert.sh" "$reports" "$needs"
+  assert_failure
+  assert_output_contains 'output sbom-attestation-url is "https://example.test/a", expected ""' 'results.attest-sbom.result is "passed", expected "skipped"'
+  osw_run OSW_EXPECTATIONS="$expectations" GITHUB_EVENT_NAME=pull_request "$OSW_REPO_ROOT/tests/e2e/assert.sh" "$reports" '{"e2e-attest-pr": {"result": "skipped"}}'
+  assert_failure
+  assert_output_contains "e2e-attest-pr ended skipped; every e2e call must succeed"
+}
+
+@test "the attestation check fails on an empty URL and names the stored predicate check" {
+  osw_run GITHUB_REPOSITORY=u-ways/example "$OSW_REPO_ROOT/tests/e2e/verify-attestation.sh" "registry.k8s.io/pause:3.10@sha256:$(printf 'a%.0s' {1..64})" ""
+  assert_failure
+  assert_output_contains "the attestation call made no attestation: sbom-attestation-url is empty"
+  osw_use_stubs gh
+  printf '{"bomFormat": "CycloneDX", "specVersion": "1.6"}\n' >"$BATS_TEST_TMPDIR/sbom.json"
+  osw_stub_handler gh <<'HANDLER'
+echo '[{"verificationResult": {"statement": {"predicate": {"specVersion": "1.6", "bomFormat": "CycloneDX"}}}}]'
+HANDLER
+  osw_run GITHUB_REPOSITORY=u-ways/example PATH="$PATH" "$OSW_REPO_ROOT/tests/e2e/verify-attestation.sh" "registry.k8s.io/pause:3.10@sha256:$(printf 'a%.0s' {1..64})" https://example.test/a "$BATS_TEST_TMPDIR/sbom.json"
+  assert_success
+  assert_output_contains "ok: the attested predicate is JSON-equal to sbom.json"
+  assert_file_contains "$STUB_LOG" "gh attestation verify oci://registry.k8s.io/pause@sha256:aaaa" "--repo u-ways/example --signer-workflow u-ways/example/.github/workflows/security.yml --predicate-type https://cyclonedx.org/bom --format json"
+}

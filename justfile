@@ -87,6 +87,14 @@ assert-needs needs:
 build-e2e-images:
     ./scripts/build-e2e-images.sh
 
+# Write the pinned e2e registry image (versions.json) as the registry-image output.
+read-e2e-registry-image:
+    @printf 'registry-image=%s\n' "$(jq -r '.images["e2e-registry-image"] | "\(.image):\(.version)@\(.digest)"' versions.json)" >>"${GITHUB_OUTPUT:-/dev/stdout}"
+
+# Verify the e2e SBOM attestation of an image@digest with gh, and compare its predicate with the SBOM.
+verify-e2e-attestation image url sbom="":
+    ./tests/e2e/verify-attestation.sh "$1" "$2" "$3"
+
 # Build and save the ZAP API scan fixtures from the pinned base image for the e2e calls.
 build-e2e-zap-images:
     ./scripts/build-e2e-zap-images.sh

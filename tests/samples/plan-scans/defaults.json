@@ -62,5 +62,6 @@
   "zap-max-minutes": 10,
   "zap-container-env": "",
   "zap-fail-on": "HIGH",
-  "zap-exclusions": ""
+  "zap-exclusions": "",
+  "attest-sbom": false
 }

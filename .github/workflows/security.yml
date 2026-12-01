@@ -262,6 +262,10 @@ on:
         description: "Time-boxed exclusions for ZAP alerts, one ID,YYYY-MM-DD[,reason] per line, where the ID is a ZAP alert reference such as 10035-1 or a rule ID such as 90020. Each lasts until the day before its date, for at most 366 days."
         type: string
         default: ""
+      attest-sbom:
+        description: "Whether to sign the container scan's image SBOM against the digest in image with actions/attest, outside pull requests and the merge queue. It needs image with a sha256 digest, and id-token: write and attestations: write on the calling job."
+        type: boolean
+        default: false
     secrets:
       REGISTRY_USERNAME:
         description: "The user name for reading a private image from a registry other than GitHub Container Registry. Pass it together with REGISTRY_PASSWORD."
@@ -294,6 +298,12 @@ on:
       sbom-artifact:
         description: "The name of the repository SBOM artifact (CycloneDX 1.6 JSON), empty when SCA did not run. It is one unarchived file, so download it with actions/download-artifact v8 or later."
         value: ${{ jobs.sca.outputs.sbom-artifact }}
+      sbom-attestation-id:
+        description: "The ID of the image SBOM attestation, empty when none was made."
+        value: ${{ jobs.attest-sbom.outputs.attestation-id }}
+      sbom-attestation-url:
+        description: "The URL of the image SBOM attestation, empty when none was made."
+        value: ${{ jobs.attest-sbom.outputs.attestation-url }}
 
 defaults:
   run:
@@ -1198,10 +1208,54 @@ jobs:
         id: enforce
         uses: ./.oss-security-workflows/.github/actions/enforce-gates
 
+  attest-sbom:
+    name: "SBOM attestation"
+    needs: [plan, container-scan]
+    # Runs whenever the container scan published its SBOM, even if that job's gate
+    # failed: an SBOM states what the image holds, not that it is approved. The plan
+    # never runs it on pull requests or in the merge queue.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.run)['attest-sbom'] }}
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    # No permissions block: signing needs id-token: write and attestations: write,
+    # which only callers that attest grant; an explicit block would fail every other
+    # caller at start-up. The job runs no repository code (docs/adr/013-attest-sboms-only-when-asked-and-outside-pull-requests.md).
+    # zizmor: ignore[excessive-permissions] the job must inherit id-token: write and attestations: write from the caller (docs/adr/005-grant-least-privilege-per-job.md)
+    outputs:
+      detail: ${{ steps.attest.outputs.detail }}
+      attestation-id: ${{ steps.attest.outputs.attestation-id }}
+      attestation-url: ${{ steps.attest.outputs.attestation-url }}
+    steps:
+      - name: "Reserve the workflow's directory"
+        # language=bash
+        run: |
+          if [[ -d .git ]] && git ls-files --error-unmatch .oss-security-workflows >/dev/null 2>&1; then
+            echo "::error title=Security::.oss-security-workflows is reserved by the security workflow. Rename it in your repository."
+            exit 1
+          fi
+          rm -rf .oss-security-workflows # a leftover from an earlier run on a persistent runner
+          if [[ -d .git ]]; then printf '/.oss-security-workflows/\n' >>.git/info/exclude; fi
+      - name: "Check out the security workflow at its own commit"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .oss-security-workflows
+          sparse-checkout: .github/actions
+          persist-credentials: false
+      - name: "Attest the image SBOM"
+        id: attest
+        uses: ./.oss-security-workflows/.github/actions/attest-sbom
+        with:
+          sbom-artifact: ${{ needs.container-scan.outputs.image-sbom-artifact }}
+          image: ${{ needs.plan.outputs.image-ref }}
+          visibility: ${{ needs.plan.outputs.visibility }}
+          workflow-repository: ${{ job.workflow_repository }}
+
   result:
     name: "Result"
     if: ${{ always() }}
-    needs: [plan, sca, sast, secrets, iac, workflow-lint, container-scan, dependency-review, scorecard, osv-scanner, codeql, trufflehog, zap]
+    needs: [plan, sca, sast, secrets, iac, workflow-lint, container-scan, dependency-review, scorecard, osv-scanner, codeql, trufflehog, zap, attest-sbom]
     runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
     timeout-minutes: 5
     permissions: {} # Result reads only the needs context and this public repository

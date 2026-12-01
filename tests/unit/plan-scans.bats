@@ -398,3 +398,15 @@ reason() { osw_output_get "$out" reasons | jq -r --arg j "$1" '.[$j] // ""'; }
   assert_failure
   assert_output_contains "zap-container-env line 1 sets GITHUB_TOKEN; names starting GITHUB_, RUNNER_ or ACTIONS_ are reserved"
 }
+
+@test "an attestation needs a registry image with a digest and refuses an image archive" {
+  plan push '.["attest-sbom"] = true'
+  assert_failure
+  assert_output_contains "::error title=Security: attest-sbom::attest-sbom needs a registry image with a digest: set image to image@sha256:<digest>."
+  plan push '.["attest-sbom"] = true | .image = "ghcr.io/u-ways/example:1.2.0"'
+  assert_failure
+  assert_output_contains "attest-sbom needs image with a digest, image@sha256:<digest>, so the attestation names exactly what you pushed; image \"ghcr.io/u-ways/example:1.2.0\" has none."
+  plan push '.["attest-sbom"] = true | .["image-artifact"] = "app.tar"'
+  assert_failure
+  assert_output_contains "an attestation needs a registry image with a digest"
+}

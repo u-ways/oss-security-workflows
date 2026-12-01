@@ -7,6 +7,7 @@
 # Usage: tests/e2e/assert.sh <reports dir> [needs json]
 #
 # Reads:  OSW_EXPECTATIONS (default: tests/e2e/expectations.json),
+#         GITHUB_EVENT_NAME (event-gated calls and their outputs),
 #         OSW_PLANTED_SECRET (a value no artifact may contain; by default the
 #         api_key value in tests/fixtures/secrets/planted/settings.py).
 # Writes: one line per check; error annotations; exit 1 on any failure.
@@ -25,11 +26,44 @@ fail() {
 ok() { echo "ok: $1"; }
 
 # Every e2e call job must have succeeded: planted calls run with empty gates and
-# clean calls with the default gates.
+# clean calls with the default gates. An event-gated call (event_gated in the
+# expectations) may be skipped on any other event.
+event=${GITHUB_EVENT_NAME:-}
 while IFS=$'\t' read -r job result; do
   [[ -n $job ]] || continue
-  if [[ $result == success ]]; then ok "$job succeeded"; else fail "$job ended $result; every e2e call must succeed"; fi
+  gated=$(jq -r --arg j "$job" '.event_gated[$j] // empty' "$expectations")
+  if [[ $result == success ]]; then
+    ok "$job succeeded"
+  elif [[ -n $gated && $event != "$gated" && $result == skipped ]]; then
+    ok "$job skipped: it runs on $gated events only"
+  else
+    fail "$job ended $result; every e2e call must succeed"
+  fi
 done < <(jq -r 'to_entries[] | select(.key | startswith("e2e-")) | [.key, .value.result] | @tsv' <<<"$needs")
+
+# Workflow outputs of calls, read through the needs context on the events the
+# calls run on.
+while IFS= read -r job; do
+  [[ -n $job ]] || continue
+  gated=$(jq -r --arg j "$job" '.event_gated[$j] // empty' "$expectations")
+  if [[ -n $gated && $event != "$gated" ]]; then
+    ok "$job: outputs not checked on ${event:-this} event"
+    continue
+  fi
+  problems=$(jq -r --arg j "$job" --argjson needs "$needs" '
+    .outputs[$j] as $e | ($needs[$j].outputs // {}) as $o
+    | ($e | to_entries[] | select(.key != "results") | select(($o[.key] // "") != .value)
+        | "\($j): output \(.key) is \(($o[.key] // "") | tojson), expected \(.value | tojson)"),
+      (($o.results // "{}" | (try fromjson catch {})) as $r
+        | ($e.results // {}) | to_entries[] | .key as $k | .value | to_entries[]
+        | select(($r[$k][.key] // null) != .value)
+        | "\($j): results.\($k).\(.key) is \(($r[$k][.key] // null) | tojson), expected \(.value | tojson)")' "$expectations")
+  if [[ -n $problems ]]; then
+    while IFS= read -r problem; do fail "$problem"; done <<<"$problems"
+  else
+    ok "$job: its outputs hold what was expected"
+  fi
+done < <(jq -r '.outputs // {} | keys[]' "$expectations")
 
 check_report() { # check_report <call> <tool> <expectation json>
   local call=$1 tool=$2 expect=$3 file="$reports/$2.scan.$1.json" problems

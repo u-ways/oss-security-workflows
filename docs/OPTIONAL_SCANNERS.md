@@ -18,6 +18,7 @@ others, and `Result` shows it as its own row. See [REPORTING.md](REPORTING.md).
 | CodeQL | `codeql` | Semantic data-flow analysis of the code | None | About 3 to 6 minutes per language, plus the bundle download |
 | TruffleHog | `trufflehog` | Proof that a leaked credential is live | None | Under a minute for a pull request; longer for full history |
 | ZAP API scan | `zap` | A test of the running API | `packages: read` for a private `ghcr.io` image | About 5 to 15 minutes |
+| SBOM attestation | `attest-sbom` | A signed record of what the image holds | `id-token: write` and `attestations: write` | Under a minute after the container scan |
 
 None of the optional scanners builds or runs your repository's code or build
 tooling, except the ZAP API scan, which runs the image you pass it in an isolated
@@ -270,3 +271,78 @@ file location.
 calling job's grant: grant `packages: read` to run a private `ghcr.io` image.
 
 **Licence.** ZAP is Apache-2.0.
+
+## SBOM attestation
+
+**What it adds.** The container scan publishes the image's SBOM. With
+`attest-sbom: true` the `attest-sbom` job signs that SBOM against the image
+digest with `actions/attest`, and stores the attestation in GitHub's
+attestation API, where `gh attestation verify` and deploy-time policies read
+it. Nothing is pushed to any registry.
+
+**What it needs.** `image` with a digest (`<repository>@sha256:<digest>`, the
+digest you pushed; for a multi-arch image, the index digest), not
+`image-artifact`. The calling job must grant `id-token: write` (the Sigstore
+signing certificate) and `attestations: write` (storing the attestation). It
+runs only outside pull requests and the merge queue, so `Result` shows it as
+skipped there. It runs after the container scan whenever that job published
+the SBOM, even when the vulnerability gate failed: the attestation says what
+the image holds, not that it passed.
+
+**Permissions are inherited.** The job, like `container-scan` and `zap`,
+declares no `permissions` block, so it inherits what the calling job grants.
+When a call grants `id-token: write`, every such job holds it. Make the
+attestation a separate call that turns every other scan off, so no job that
+reads or runs the image holds the grant.
+
+**Scan before push, attest after.** A caller that scans a saved image before
+pushing it cannot attest in that call: a tar has no registry digest yet. After
+the push, make a second call:
+
+```yaml
+  attest:
+    needs: push
+    uses: u-ways/oss-security-workflows/.github/workflows/security.yml@<commit-sha> # vX.Y.Z
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+      security-events: write
+      id-token: write # the Sigstore signing certificate, on this call only
+      attestations: write # store the attestation, on this call only
+    with:
+      image: ghcr.io/owner/app@${{ needs.push.outputs.digest }}
+      attest-sbom: true
+      sca: false
+      licences: false
+      sast: false
+      secrets: false
+      iac: false
+      workflow-lint: false
+      dependency-review: false
+      container-scan-fail-on: ""
+```
+
+**Verify.** The job's summary prints the command, with the digest filled in:
+
+```bash
+gh attestation verify "oci://ghcr.io/owner/app@sha256:<digest>" --repo "owner/app" \
+  --signer-workflow u-ways/oss-security-workflows/.github/workflows/security.yml \
+  --predicate-type https://cyclonedx.org/bom
+```
+
+The signer is this reusable workflow, not your caller workflow. The outputs
+`sbom-attestation-id` and `sbom-attestation-url` hold the attestation, and are
+empty when none was made.
+
+**Public log.** On a public repository each attestation is a permanent entry in
+the public Sigstore transparency log. On private repositories attestations
+depend on your account's GitHub plan; the job warns there, and signing fails
+without it.
+
+**Checks before signing.** The job fails before signing when the container scan
+produced no SBOM, when the runner cannot request an OIDC token (naming both
+permissions), or when the SBOM is larger than 16 MiB or lacks the CycloneDX or
+SPDX fields `actions/attest` needs. `Result` shows the stage that failed:
+preflight, SBOM check or signing. See
+[ADR 013](adr/013-attest-sboms-only-when-asked-and-outside-pull-requests.md).
