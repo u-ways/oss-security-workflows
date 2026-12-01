@@ -439,9 +439,13 @@ used as is, and anything else is tried as a revision with the `refs/heads/` and
 hashes. Like the base gitleaks action, it checks `git cat-file -e <head>^{commit}` before a pull
 request range. On `pull_request_target` from a fork, `actions/checkout` fetches only the base
 repository's branches, so the head is missing: the script runs
-`git fetch --no-tags origin pull/<number>/head` without checking anything out, which only adds
-objects for the scanners to read, and falls back to full history with a notice if the fetch
-fails.
+`git fetch --no-tags origin +pull/<number>/head:refs/osw/pull/<number>/head` without checking
+anything out, which only adds objects and one private ref for the scanners to read, and falls
+back to full history with a notice if the fetch fails. Spike 1.4 found that TruffleHog clones a
+`file://` repository into a temporary directory before scanning, and that clone carries refs but
+not loose objects named only by `FETCH_HEAD`: a head fetched without a ref fails with "unable to
+resolve commit". The private ref under `refs/osw/` fixes that without a checkout and without a
+branch, and gitleaks, which reads the objects in place, behaves as before.
 
 Unlike gitleaks, TruffleHog does not also scan the whole working tree under `changes`. Every
 candidate it finds is sent to its issuer for verification, so a whole-tree scan would re-verify
@@ -976,7 +980,7 @@ CI changes, all in `ci.yml` unless named otherwise. Every call below sets `sca`,
     again (task 8.3).
 
 The self-scan job `Security` adds `trufflehog: true`, and `codeql: true` with
-`codeql-languages: actions`. `scheduled-security.yml` adds `trufflehog: true`, which then scans
+`codeql-languages: actions,python`. `scheduled-security.yml` adds `trufflehog: true`, which then scans
 full history through its existing `secrets-history: full`.
 
 ### D16. Self-scan choice
@@ -984,7 +988,10 @@ full history through its existing `secrets-history: full`.
 The self-scan turns on only the scanners that add value to this repository:
 
 - TruffleHog checks for live secrets across the changed commits, and weekly across history.
-- CodeQL `actions` gives a second opinion beside zizmor on the workflows.
+- CodeQL `actions` gives a second opinion beside zizmor on the workflows, and `python` covers the
+  two Python scripts this change adds (the ZAP readiness waiter and the e2e verifier). Two
+  languages also make the self-scan upload a merged two-run SARIF, which proves the
+  `sarif-category-from-runs` path on every pull request.
 - OSV-Scanner stays off, because this repository's only lockfiles are fixtures.
 - ZAP and attestation stay off, because the repository ships no image.
 
@@ -1044,6 +1051,71 @@ compares each block with the archived base text and carries over any base edit m
 |---|---|
 | ADDED requirements only | After both changes are archived, the main specs would contradict themselves on these five points. |
 | Ask the base to open these five points too | The base is being finalised; a MODIFIED block states the new rule in the one place a reader looks. |
+
+## Spike outcomes (2026-12-01)
+
+Spikes 1.2 to 1.5 ran locally with the pinned binaries and images, installed with
+`install-tool.sh` into `.tools/bin`. Their captured outputs are under `tests/samples/<tool>/`,
+with local paths replaced by `/home/runner/work/example/example` and fake secrets only.
+
+- **1.1 Base reconciliation.** The base took no D1 fallback: every job checks out
+  `job.workflow_repository` at `job.workflow_sha`, sparse to `.github/actions` (cone mode keeps
+  the root files, so `versions.json` is there). Every name in Context holds, with three
+  additions this change makes: the comment renderer had no dry-run mode, so `report-findings.sh`
+  gains a `comment-body` command that renders the body without posting it; the gitleaks range
+  logic lived in `gitleaks.sh` (`compute_range`), so it moves to `lib/history-range.sh`; and
+  `tests/e2e/assert.sh` required every `e2e-*` job to succeed, so it gains an `event_gated`
+  list in `expectations.json` whose jobs may also be skipped. The five MODIFIED `reporting`
+  requirements match the archived base text apart from the points this change extends.
+- **1.2 OSV-Scanner 2.7.1.** Confirmed: the JSON shape (`results[].source.path`,
+  `packages[].package`, `groups[].ids`, `aliases`, `max_severity`), `MAL-2025-20690` for
+  `flatmap-stream` `0.1.1` with an empty `max_severity`, exit codes 0 (clean), 1 (findings) and
+  128 ("No package sources found"), and that an empty `--config` file stops a planted
+  `osv-scanner.toml` from ignoring `GHSA-462w-v97r-4m45` (without it the group disappears). A
+  `pom.xml` with `--no-resolve` lists only its declared dependency. `source.path` is absolute, so
+  `normalise.jq` makes it relative to the workspace. `jinja2` `2.10`'s group lists
+  `PYSEC-2019-217` first, with `GHSA-462w-v97r-4m45` and `CVE-2019-10906` among its IDs and
+  aliases, and `max_severity` `8.6`.
+- **1.3 CodeQL 2.27.6.** Confirmed locally (the `ubuntu-26.04` run is the PR's e2e and gate
+  test): `tar --zstd` extracts the bundle and the wrapper reports `2.27.6`; `database create
+  --build-mode=none` works for `python`, `actions` and `javascript-typescript`; `paths` and
+  `paths-ignore` restrict extraction for `python` and `actions` (an `actions` database whose
+  only workflow is ignored exits 32); a listed language without sources exits 32 ("CodeQL
+  detected code written in … but not any written in Ruby"); no marker file appeared from a
+  `Makefile`, `setup.py`, `package.json` `preinstall` script or `Rakefile`; the SARIF URIs are
+  repository-relative; the suites resolve. With `sarif-latest`, rules sit in `tool.driver.rules`
+  and results carry `rule.index` without `toolComponent`, so `normalise.jq` reads the driver
+  first and the extensions only when `toolComponent.index` is set. CodeQL appends `/` to
+  `automationDetails.id` (`codeql/language:python/`). Create plus analyse took 5 to 15 seconds
+  per language for the fixtures. The merged two-run upload is proven by the self-scan, which
+  analyses `actions` and `python` with `upload-sarif: true` (D16).
+- **1.4 TruffleHog 3.100.1.** Confirmed: a custom detector whose endpoint answers 200 gives
+  `Verified: true` (and copies the response body into `ExtraData.response`, which the allow-list
+  drops); 403 gives an unverified result that `--results=verified` and `verified,unknown` drop; a
+  closed port gives `VerificationError: "connection refused"`. Custom results have
+  `DetectorName: CustomRegex`, the configured name in `ExtraData.name`, an empty `RawV2`, and
+  the value in `Raw` and `SecretParts`. `--log-level=0` stderr held no raw value.
+  `--include-paths` and `--exclude-paths` work with `git` and `filesystem`; `filesystem .` also
+  reads `.git/`, so the exclude file always holds `^\.git(/|$)`. Full hashes work for
+  `--since-commit` and `--branch` on a detached merge checkout, and `--branch <sha>` alone scans
+  that commit's history. A head fetched with `git fetch origin pull/<n>/head` (only in
+  `FETCH_HEAD`) fails, because TruffleHog scans a temporary clone that carries refs only; fetching
+  into `refs/osw/pull/<n>/head` works (D8).
+- **1.5 ZAP 2.17.0.** Confirmed: the image reports ZAP 2.17.0, runs as UID 1000, ships
+  `API-Minimal.policy`, and imports both the fixtures' OpenAPI 3.1.0 document and the companion
+  template's committed `docs/api/openapi.json` (7 URLs). The `openapi`, `activeScan` and `report`
+  jobs run under `-cmd -silent -autorun` on an `--internal` network and exit 0. Rule `90020`
+  fires High (`riskcode` 3, confidence 2) at `GET /echo` on the planted fixture; the clean
+  fixture raises no alert at all, so the clean e2e gate stays `MEDIUM`. The waiter from the ZAP
+  image saw the document after about 4 seconds; without `AUTH_ENABLED=false` the host loop saw
+  the target stop with exit code 3. `--pids-limit 512 --memory 2g` left both fixtures and the
+  scan working. `zap.json` holds `@programName`, `@version`, `@generated`, `created`, `insights`,
+  `sequences` and `site[]` (`@name`, `@host`, `@port`, `@ssl`, `alerts[]`), as the `reduce.jq`
+  allow-list expects.
+- **1.6 Attestation.** Not run as a separate throwaway-branch spike: the implementation branch's
+  temporary push trigger on `e2e-attestation.yml` (task 7.4) runs the same flow (a reusable
+  workflow call with `actions/attest`, `push-to-registry: false`, the pinned public digest and
+  `gh attestation verify`), and its outcome is recorded in the PR.
 
 ## Risks / Trade-offs
 

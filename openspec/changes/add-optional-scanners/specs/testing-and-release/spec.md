@@ -88,7 +88,7 @@ For a container image pin, `just verify-versions` SHALL measure the 7-day minimu
 - **THEN** `just verify-versions` fails, naming the image and its creation date
 
 ### Requirement: The self-scan uses the token-free optional scanners
-The repository's own `Security` self-scan SHALL also turn on `trufflehog` and `codeql` (for `actions`). The weekly scheduled scan SHALL also turn on `trufflehog` with full history.
+The repository's own `Security` self-scan SHALL also turn on `trufflehog` and `codeql` (for `actions` and `python`). The weekly scheduled scan SHALL also turn on `trufflehog` with full history.
 
 #### Scenario: Self-scan rows
 - **WHEN** a pull request is opened on this repository
