@@ -407,6 +407,7 @@ permissions, runtime and licence terms.
 | Input | Adds |
 |---|---|
 | `osv-scanner: true` | OSV-Scanner checks the exact versions in your lockfiles against OSV, including malicious-package advisories (`MAL-`, always `CRITICAL`). It resolves and builds nothing, and `sca-exclusions` apply to it too. |
+| `trufflehog: true` | TruffleHog over the commits the secrets scan reads, asking each issuer whether a found credential is live. It reports verified secrets by default and keeps no secret value in any log or report. |
 | `codeql: true` | CodeQL from the pinned bundle in build mode `none`, for `actions`, `c-cpp`, `javascript-typescript`, `python` and `ruby`, on public repositories with an OSI-approved licence, as the CodeQL terms require. |
 
 ```yaml
@@ -473,6 +474,11 @@ The tables repeat the descriptions in `security.yml` word for word.
 | `codeql-query-suite` | string | `default` | The CodeQL query suite: default, security-extended or security-and-quality. |
 | `codeql-fail-on` | string | `HIGH` | The lowest severity of CodeQL finding that fails the scan: CRITICAL, HIGH, MEDIUM or LOW, or empty to report only. Results without a security severity are code-quality findings and never fail it. |
 | `codeql-exclusions` | string | empty | Time-boxed exclusions for CodeQL findings, one ID,YYYY-MM-DD[,reason] per line, where the ID is a CodeQL rule ID such as py/command-line-injection. Each lasts until the day before its date, for at most 366 days. |
+| `trufflehog` | boolean | `false` | Whether to scan the commits that the secrets scan reads with TruffleHog, which sends each candidate secret to its issuer to check that it is live. It reports verified secrets only, unless trufflehog-results says otherwise. |
+| `trufflehog-results` | string | `verified` | Which TruffleHog results to report: verified (confirmed live by the issuer) or verified,unknown (also those whose check ended in an error). Unverified matches are never reported. |
+| `trufflehog-config` | string | empty | A TruffleHog configuration file with custom detectors, relative to the repository root, or empty for the built-in detectors only. |
+| `trufflehog-fail-on` | string | `HIGH` | The lowest severity of TruffleHog finding that fails the scan: CRITICAL, HIGH, MEDIUM or LOW, or empty to report only. Verified secrets are CRITICAL and unknown ones HIGH. |
+| `trufflehog-exclusions` | string | empty | Time-boxed exclusions for TruffleHog findings, one ID,YYYY-MM-DD[,reason] per line, where the ID is a TruffleHog fingerprint TH- followed by 16 hexadecimal characters. Each lasts until the day before its date, for at most 366 days. |
 
 ### Secrets
 

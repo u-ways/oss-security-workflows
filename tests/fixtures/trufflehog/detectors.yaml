@@ -1,0 +1,12 @@
+# TruffleHog fixture detector for the e2e and gate tests. Its endpoint
+# (http://127.0.0.1:8765/verify) answers 200, so a match is verified.
+# Only tests/fixtures/trufflehog/planted/settings.env holds a value it matches.
+detectors:
+  - name: OswFixtureToken
+    keywords:
+      - oswfixture_
+    regex:
+      token: 'oswfixture_[0-9a-f]{32}'
+    verify:
+      - endpoint: http://127.0.0.1:8765/verify
+        unsafe: true

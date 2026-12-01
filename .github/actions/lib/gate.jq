@@ -30,7 +30,8 @@ def default_gates: {
   "dependency-review-fail-on": "HIGH",
   "scorecard-fail-on": "",
   "osv-scanner-fail-on": "HIGH|fixed",
-  "codeql-fail-on": "HIGH"
+  "codeql-fail-on": "HIGH",
+  "trufflehog-fail-on": "HIGH"
 };
 
 def gate_trim: (. // "") | tostring | gsub("^\\s+|\\s+$"; "");

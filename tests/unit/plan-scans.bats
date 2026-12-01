@@ -343,3 +343,16 @@ reason() { osw_output_get "$out" reasons | jq -r --arg j "$1" '.[$j] // ""'; }
   assert_equal "$(paste -sd' ' "$OSW_ACTIONS/plan-scans/osi-licences.txt")" "$expected"
   assert_equal "$(wc -l <"$OSW_ACTIONS/plan-scans/osi-licences.txt")" 38
 }
+
+@test "trufflehog-results, trufflehog-config and trufflehog-exclusions are validated" {
+  plan pull_request '.trufflehog = true | .["trufflehog-results"] = "verified,unknown"'
+  assert_success
+  plan pull_request '.["trufflehog-results"] = "verified,unverified"'
+  assert_failure
+  assert_output_contains "::error title=Security: trufflehog-results::trufflehog-results must be verified or verified,unknown (unverified matches are never reported); got \"verified,unverified\"."
+  plan pull_request '.["trufflehog-config"] = "../x.yaml"'
+  assert_failure
+  assert_output_contains "::error title=Security: trufflehog-config::trufflehog-config \"../x.yaml\" must not contain .. segments."
+  plan pull_request '.["trufflehog-exclusions"] = "TH-0123456789abcdef,2026-12-31,a test fixture"'
+  assert_success
+}

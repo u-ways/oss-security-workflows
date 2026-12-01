@@ -210,6 +210,26 @@ on:
         description: "Time-boxed exclusions for CodeQL findings, one ID,YYYY-MM-DD[,reason] per line, where the ID is a CodeQL rule ID such as py/command-line-injection. Each lasts until the day before its date, for at most 366 days."
         type: string
         default: ""
+      trufflehog:
+        description: "Whether to scan the commits that the secrets scan reads with TruffleHog, which sends each candidate secret to its issuer to check that it is live. It reports verified secrets only, unless trufflehog-results says otherwise."
+        type: boolean
+        default: false
+      trufflehog-results:
+        description: "Which TruffleHog results to report: verified (confirmed live by the issuer) or verified,unknown (also those whose check ended in an error). Unverified matches are never reported."
+        type: string
+        default: "verified"
+      trufflehog-config:
+        description: "A TruffleHog configuration file with custom detectors, relative to the repository root, or empty for the built-in detectors only."
+        type: string
+        default: ""
+      trufflehog-fail-on:
+        description: "The lowest severity of TruffleHog finding that fails the scan: CRITICAL, HIGH, MEDIUM or LOW, or empty to report only. Verified secrets are CRITICAL and unknown ones HIGH."
+        type: string
+        default: "HIGH"
+      trufflehog-exclusions:
+        description: "Time-boxed exclusions for TruffleHog findings, one ID,YYYY-MM-DD[,reason] per line, where the ID is a TruffleHog fingerprint TH- followed by 16 hexadecimal characters. Each lasts until the day before its date, for at most 366 days."
+        type: string
+        default: ""
     secrets:
       REGISTRY_USERNAME:
         description: "The user name for reading a private image from a registry other than GitHub Container Registry. Pass it together with REGISTRY_PASSWORD."
@@ -1009,10 +1029,74 @@ jobs:
         id: enforce
         uses: ./.oss-security-workflows/.github/actions/enforce-gates
 
+  trufflehog:
+    name: "TruffleHog"
+    needs: plan
+    if: ${{ fromJSON(needs.plan.outputs.run).trufflehog }}
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository
+      pull-requests: write # keep one sticky comment per tool on pull requests
+      security-events: write # upload SARIF to Code Scanning when upload-sarif is true
+    outputs:
+      summary: ${{ steps.enforce.outputs.summary }}
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the history scan reads the commits a change adds
+          persist-credentials: false
+      - name: "Reserve the workflow's directory"
+        # language=bash
+        run: |
+          if [[ -d .git ]] && git ls-files --error-unmatch .oss-security-workflows >/dev/null 2>&1; then
+            echo "::error title=Security::.oss-security-workflows is reserved by the security workflow. Rename it in your repository."
+            exit 1
+          fi
+          rm -rf .oss-security-workflows # a leftover from an earlier run on a persistent runner
+          if [[ -d .git ]]; then printf '/.oss-security-workflows/\n' >>.git/info/exclude; fi
+      - name: "Check out the security workflow at its own commit"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .oss-security-workflows
+          sparse-checkout: .github/actions
+          persist-credentials: false
+      - name: "Scan for secrets with TruffleHog"
+        id: trufflehog
+        uses: ./.oss-security-workflows/.github/actions/trufflehog
+        with:
+          working-directory: ${{ inputs.working-directory }}
+          exclude-paths: ${{ needs.plan.outputs.exclude-paths }}
+          history: ${{ inputs.secrets-history }}
+          results: ${{ inputs.trufflehog-results }}
+          config: ${{ inputs.trufflehog-config }}
+      - name: "Report the TruffleHog findings"
+        uses: ./.oss-security-workflows/.github/actions/report-findings
+        with:
+          tool: trufflehog
+          scan: trufflehog
+          document: ${{ steps.trufflehog.outputs.document }}
+          sarif: derived
+          exclude-paths: ${{ needs.plan.outputs.exclude-paths }}
+          exclusions: ${{ inputs.trufflehog-exclusions }}
+          fail-on: ${{ inputs.trufflehog-fail-on }}
+          artifact-slug: ${{ needs.plan.outputs.artifact-slug }}
+          artifact-retention-days: ${{ inputs.artifact-retention-days }}
+          upload-sarif: ${{ inputs.upload-sarif }}
+          post-pr-comment: ${{ inputs.post-pr-comment }}
+          workflow-sha: ${{ job.workflow_sha }}
+      - name: "Enforce the gates"
+        id: enforce
+        uses: ./.oss-security-workflows/.github/actions/enforce-gates
+
   result:
     name: "Result"
     if: ${{ always() }}
-    needs: [plan, sca, sast, secrets, iac, workflow-lint, container-scan, dependency-review, scorecard, osv-scanner, codeql]
+    needs: [plan, sca, sast, secrets, iac, workflow-lint, container-scan, dependency-review, scorecard, osv-scanner, codeql, trufflehog]
     runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
     timeout-minutes: 5
     permissions: {} # Result reads only the needs context and this public repository

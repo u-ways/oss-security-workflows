@@ -91,6 +91,29 @@ build-e2e-images:
 assert-e2e reports needs="{}":
     ./tests/e2e/assert.sh "$1" "$2"
 
+# Fail when the planted TruffleHog value appears in a TruffleHog job log of this run (needs actions: read).
+check-e2e-logs:
+    ./tests/e2e/check-logs.sh
+
+# Check the TruffleHog gate test: a verified finding, and no planted value in its reports, summaries or comment body.
+check-secret-absent slug:
+    ./tests/e2e/check-secret-absent.sh "$1"
+
+# Start the local TruffleHog verification endpoint (tests/e2e/verifier.py) on 127.0.0.1:8765 in the background.
+start-e2e-verifier:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    nohup python3 tests/e2e/verifier.py >"${RUNNER_TEMP:-/tmp}/osw-verifier.log" 2>&1 &
+    for _ in $(seq 1 50); do
+      if curl -s -o /dev/null -X POST http://127.0.0.1:8765/verify; then echo "The verifier listens on 127.0.0.1:8765."; exit 0; fi
+      sleep 0.2
+    done
+    echo "::error title=Verifier::the verifier did not start"; exit 1
+
+# Fail unless a findings document holds exactly the expected number of findings (used by the action tests).
+assert-finding-count document count:
+    @n=$(jq '.findings | length' "$1"); if [[ $n != "$2" ]]; then echo "::error title=Action test::expected $2 findings in $1, got $n"; exit 1; fi; echo "$n findings as expected"
+
 # Check a gate test: the enforce outcome was failure and its errors name the expected tools.
 assert-gate-failure scan outcome errors:
     ./tests/e2e/assert-gate-failure.sh "$1" "$2" "$3"

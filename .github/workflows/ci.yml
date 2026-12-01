@@ -186,6 +186,21 @@ jobs:
         env:
           OUTCOME: ${{ steps.digest-mismatch.outcome }}
         run: just assert-outcome "$OUTCOME" failure
+      - name: "Start the local verification endpoint"
+        run: just start-e2e-verifier
+      - name: "Scan with a detector whose endpoint rejects the match"
+        id: trufflehog-rejected
+        continue-on-error: true
+        uses: ./.github/actions/trufflehog
+        with:
+          working-directory: tests/fixtures/trufflehog/planted
+          history: none
+          config: tests/fixtures/trufflehog/detectors-reject.yaml
+      - name: "Assert the rejected match passed with no finding"
+        env:
+          OUTCOME: ${{ steps.trufflehog-rejected.outcome }}
+          DOCUMENT: ${{ steps.trufflehog-rejected.outputs.document }}
+        run: just assert-outcome "$OUTCOME" success && just assert-finding-count "$DOCUMENT" 0
       - name: "Resolve an image without a tag or digest (expected to fail)"
         id: invalid-image
         continue-on-error: true
@@ -269,10 +284,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scan: [osv-scanner, codeql]
+        scan: [osv-scanner, codeql, trufflehog]
         include:
           - scan: codeql
             codeql-languages: python
+          - scan: trufflehog
+            secrets-history: full
+            trufflehog-results: verified,unknown
+            trufflehog-config: tests/fixtures/trufflehog/detectors-unreachable.yaml
     uses: ./.github/workflows/security.yml
     permissions:
       actions: read # list the run's artifacts for the duplicate-name check
@@ -298,16 +317,25 @@ jobs:
       codeql: ${{ matrix.scan == 'codeql' }}
       codeql-languages: ${{ matrix.codeql-languages || '' }}
       codeql-fail-on: ""
+      trufflehog: ${{ matrix.scan == 'trufflehog' }}
+      secrets-history: ${{ matrix.secrets-history || 'changes' }}
+      trufflehog-results: ${{ matrix.trufflehog-results || 'verified' }}
+      trufflehog-config: ${{ matrix.trufflehog-config || '' }}
+      trufflehog-fail-on: ""
 
   e2e-optional-clean:
     name: "E2E optional clean"
     strategy:
       fail-fast: false
       matrix:
-        scan: [osv-scanner, codeql]
+        scan: [osv-scanner, codeql, trufflehog]
         include:
           - scan: codeql
             codeql-languages: python
+          - scan: trufflehog
+            secrets-history: full
+            trufflehog-results: verified,unknown
+            trufflehog-config: tests/fixtures/trufflehog/detectors-unreachable.yaml
     uses: ./.github/workflows/security.yml
     permissions:
       actions: read # list the run's artifacts for the duplicate-name check
@@ -331,6 +359,10 @@ jobs:
       osv-scanner: ${{ matrix.scan == 'osv-scanner' }}
       codeql: ${{ matrix.scan == 'codeql' }}
       codeql-languages: ${{ matrix.codeql-languages || '' }}
+      trufflehog: ${{ matrix.scan == 'trufflehog' }}
+      secrets-history: ${{ matrix.secrets-history || 'changes' }}
+      trufflehog-results: ${{ matrix.trufflehog-results || 'verified' }}
+      trufflehog-config: ${{ matrix.trufflehog-config || '' }}
 
   e2e-image-build:
     name: "E2E image build"
@@ -471,6 +503,10 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: just assert-e2e .render/e2e "$NEEDS"
+      - name: "Check that no TruffleHog job log holds the planted value"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: just check-e2e-logs
 
   gate-tests:
     name: "Gate tests"
@@ -478,7 +514,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scan: [sca, licences, sast, secrets, iac, workflow-lint, container-scan, osv-scanner, codeql]
+        scan: [sca, licences, sast, secrets, iac, workflow-lint, container-scan, osv-scanner, codeql, trufflehog]
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -726,6 +762,31 @@ jobs:
           artifact-slug: gate-codeql
           artifact-retention-days: 1
           post-pr-comment: "false"
+      - name: "Start the local verification endpoint"
+        if: ${{ matrix.scan == 'trufflehog' }}
+        run: just start-e2e-verifier
+      - name: "Scan for secrets with TruffleHog"
+        id: trufflehog
+        if: ${{ matrix.scan == 'trufflehog' }}
+        uses: ./.github/actions/trufflehog
+        with:
+          working-directory: tests/fixtures/trufflehog/planted
+          history: none
+          config: tests/fixtures/trufflehog/detectors.yaml
+      - name: "Report trufflehog with the default gate"
+        if: ${{ matrix.scan == 'trufflehog' }}
+        uses: ./.github/actions/report-findings
+        with:
+          tool: trufflehog
+          scan: trufflehog
+          document: ${{ steps.trufflehog.outputs.document }}
+          fail-on: HIGH
+          artifact-slug: gate-trufflehog
+          artifact-retention-days: 1
+          post-pr-comment: "false"
+      - name: "Check that the verified secret's value is in no report, summary or comment body"
+        if: ${{ matrix.scan == 'trufflehog' }}
+        run: just check-secret-absent gate-trufflehog
       - name: "Enforce the default gates (expected to fail)"
         id: enforce
         continue-on-error: true
@@ -750,6 +811,7 @@ jobs:
       upload-sarif: true
       codeql: true
       codeql-languages: actions,python
+      trufflehog: true
 
   checks:
     name: "Checks"

@@ -169,6 +169,15 @@ fails it unless GitHub detects an OSI-approved licence. It accepts only
 build, which this workflow never runs. Opengrep still scans those languages.
 See [OPTIONAL_SCANNERS.md](OPTIONAL_SCANNERS.md#codeql).
 
+## Why is TruffleHog off by default?
+
+TruffleHog checks each candidate secret by sending it to its issuer's API, or to
+the endpoint of a custom detector. That proves a leak is live, but it is a
+network call with your data that you should choose to make. It also reads the
+same commits as gitleaks rather than the whole working tree, so the same values
+are not re-verified on every run. See
+[OPTIONAL_SCANNERS.md](OPTIONAL_SCANNERS.md#trufflehog).
+
 ## Should I run Scorecard on every pull request?
 
 No. Each run re-scores the whole repository against the GitHub API and the

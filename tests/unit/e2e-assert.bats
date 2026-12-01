@@ -114,3 +114,53 @@ HANDLER
   osw_run RUNNER_TEMP="$runner" "$OSW_REPO_ROOT/tests/e2e/assert-gate-failure.sh" osv-scanner failure "$errors"
   assert_success
 }
+
+@test "TruffleHog expectations: at least one finding, one TH- fingerprint, all under the planted fixture, no native report" {
+  jq '.findings = [.findings[] | .location.path = "tests/fixtures/trufflehog/planted/settings.env"]' "$OSW_SAMPLES/trufflehog/unknown.golden.json" >"$reports/trufflehog.scan.e2e-trufflehog-planted.json"
+  jq '{calls: {"e2e-trufflehog-planted": .calls["e2e-trufflehog-planted"]}}' "$OSW_REPO_ROOT/tests/e2e/expectations.json" >"$expectations"
+  assert_e2e OSW_PLANTED_SECRET=not-in-any-report
+  assert_success
+  assert_output_contains "ok: e2e-trufflehog-planted: no artifact trufflehog.scan.e2e-trufflehog-planted.native.json"
+  : >"$reports/trufflehog.scan.e2e-trufflehog-planted.native.json"
+  jq '.findings[1].id = "TH-ffffffffffffffff" | .findings[1].location.path = "app/secret.env"' "$OSW_SAMPLES/trufflehog/unknown.golden.json" >"$reports/trufflehog.scan.e2e-trufflehog-planted.json"
+  assert_e2e OSW_PLANTED_SECRET=not-in-any-report
+  assert_failure
+  assert_output_contains "the artifact trufflehog.scan.e2e-trufflehog-planted.native.json must not exist" "has several finding IDs, expected one" "has a finding at app/secret.env, outside tests/fixtures/trufflehog/planted/"
+}
+
+@test "the leak check finds the planted value in a staged report and the log check reads every TruffleHog job log" {
+  runner="$BATS_TEST_TMPDIR/runner"
+  report="$runner/osw/report/trufflehog.scan.gate-trufflehog"
+  mkdir -p "$report"
+  token="oswfixture_$(printf 'ab%.0s' {1..16})"
+  printf 'OSW_FIXTURE_TOKEN=%s\n' "$token" >"$BATS_TEST_TMPDIR/settings.env"
+  jq '.findings[0].severity = "CRITICAL" | .findings[0].title = "OswFixtureToken secret, verified"' "$OSW_SAMPLES/trufflehog/unknown.golden.json" >"$report/trufflehog.scan.gate-trufflehog.json"
+  osw_run RUNNER_TEMP="$runner" OSW_PLANTED_FILE="$BATS_TEST_TMPDIR/settings.env" "$OSW_REPO_ROOT/tests/e2e/check-secret-absent.sh" gate-trufflehog
+  assert_success
+  assert_output_contains "ok: the report holds a verified finding" "ok: the planted value is absent"
+  printf 'leak %s\n' "$token" >"$report/trufflehog.scan.gate-trufflehog.sarif"
+  osw_run RUNNER_TEMP="$runner" OSW_PLANTED_FILE="$BATS_TEST_TMPDIR/settings.env" "$OSW_REPO_ROOT/tests/e2e/check-secret-absent.sh" gate-trufflehog
+  assert_failure
+  refute_output_contains "$token"
+  osw_use_stubs gh
+  osw_stub_handler gh <<HANDLER
+case "\$*" in
+  *"/attempts/2/jobs"*) printf '11\tE2E optional planted (trufflehog) / TruffleHog\n12\tE2E optional clean (trufflehog) / TruffleHog\n' ;;
+  *"/jobs/11/logs"*) echo "clean log" ;;
+  *"/jobs/12/logs"*) echo "leaked $token" ;;
+esac
+HANDLER
+  osw_run GITHUB_REPOSITORY=u-ways/example GITHUB_RUN_ID=5 GITHUB_RUN_ATTEMPT=2 OSW_PLANTED_FILE="$BATS_TEST_TMPDIR/settings.env" PATH="$PATH" "$OSW_REPO_ROOT/tests/e2e/check-logs.sh"
+  assert_failure
+  assert_output_contains "ok: the planted value is absent from the log of E2E optional planted (trufflehog) / TruffleHog" \
+    "the planted TruffleHog value appears in the log of E2E optional clean (trufflehog) / TruffleHog"
+  refute_output_contains "$token"
+}
+
+@test "a call's checks run even when it expects no particular ID" {
+  jq '.findings += [.findings[0]]' "$OSW_SAMPLES/grype/sca-planted.golden.json" >"$reports/grype.scan.e2e-sca-planted.json"
+  jq -n '{calls: {"e2e-sca-planted": {reports: {grype: {max_findings: 1}}}}}' >"$expectations"
+  assert_e2e
+  assert_failure
+  assert_output_contains "findings, expected at most 1"
+}

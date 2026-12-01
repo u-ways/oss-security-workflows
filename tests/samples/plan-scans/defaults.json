@@ -49,5 +49,10 @@
   "codeql-languages": "",
   "codeql-query-suite": "default",
   "codeql-fail-on": "HIGH",
-  "codeql-exclusions": ""
+  "codeql-exclusions": "",
+  "trufflehog": false,
+  "trufflehog-results": "verified",
+  "trufflehog-config": "",
+  "trufflehog-fail-on": "HIGH",
+  "trufflehog-exclusions": ""
 }

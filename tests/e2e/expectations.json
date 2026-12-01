@@ -310,6 +310,31 @@
           "gate_breached": false
         }
       }
+    },
+    "e2e-trufflehog-planted": {
+      "reports": {
+        "trufflehog": {
+          "min_findings": 1,
+          "single_id": true,
+          "id_pattern": "^TH-[0-9a-f]{16}$",
+          "paths_under": "tests/fixtures/trufflehog/planted/",
+          "default_breached": true
+        }
+      },
+      "absent": [
+        "trufflehog.scan.e2e-trufflehog-planted.native.json"
+      ]
+    },
+    "e2e-trufflehog-clean": {
+      "reports": {
+        "trufflehog": {
+          "max_findings": 0,
+          "gate_breached": false
+        }
+      },
+      "absent": [
+        "trufflehog.scan.e2e-trufflehog-clean.native.json"
+      ]
     }
   },
   "gates": {
@@ -340,6 +365,9 @@
     ],
     "codeql": [
       "codeql"
+    ],
+    "trufflehog": [
+      "trufflehog"
     ]
   },
   "images": {

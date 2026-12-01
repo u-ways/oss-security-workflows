@@ -16,6 +16,7 @@ others, and `Result` shows it as its own row. See [REPORTING.md](REPORTING.md).
 |---|---|---|---|---|
 | OSV-Scanner | `osv-scanner` | Exact lockfile matching against OSV, including malicious packages | None | Under a minute |
 | CodeQL | `codeql` | Semantic data-flow analysis of the code | None | About 3 to 6 minutes per language, plus the bundle download |
+| TruffleHog | `trufflehog` | Proof that a leaked credential is live | None | Under a minute for a pull request; longer for full history |
 
 None of the optional scanners builds or runs your repository's code or build
 tooling.
@@ -128,3 +129,67 @@ Turn default setup off (Settings, Code security, Code scanning) before using
 
 **Licence.** The CodeQL bundle is under the GitHub CodeQL Terms and Conditions;
 see [ADR 011](adr/011-run-codeql-from-the-pinned-cli-bundle.md).
+
+## TruffleHog
+
+**What it adds.** gitleaks finds strings that look like secrets; TruffleHog asks
+each credential's issuer whether it is live. A verified finding is a credential
+someone can use now.
+
+**How to turn it on.**
+
+```yaml
+    with:
+      trufflehog: true
+```
+
+**Verification sends secrets to their issuers.** For every candidate it finds,
+TruffleHog calls the issuer's API (or, for a custom detector, the endpoint in
+your configuration) with the candidate. The issuer already holds the secret, but
+this is why the scanner is off by default.
+
+**Which commits.** TruffleHog reads the same commits as gitleaks, chosen by the
+shared `secrets-history` input: `changes` reads the commits a pull request or
+push adds (the head commit alone for a new branch, from the merge base after a
+force-push), `full` the whole history of the checked-out ref, and `none` the
+working tree. Unlike gitleaks, `changes` does not also scan the whole working
+tree: every candidate would be sent to its issuer again on every run. Run a
+weekly `secrets-history: full` scan for the rest, as this repository's
+`scheduled-security.yml` does. For a fork's pull request on
+`pull_request_target`, the job fetches the head into a private ref without
+checking it out.
+
+**Results.** `trufflehog-results` is `verified` (the default) or
+`verified,unknown`, which adds the candidates whose check ended in an error.
+Unverified matches are never reported. Verified findings are `CRITICAL` and
+unknown ones `HIGH`; `trufflehog-fail-on` defaults to `HIGH`, so every reported
+finding fails the job by default.
+
+**No secret value leaves the job.** TruffleHog's raw output stays in a mode-0600
+file outside the workspace and is deleted in the same step. Each finding keeps
+only the detector name, the custom detector's configured name, the verification
+state, the file, the line, the commit and a fingerprint; every other field,
+current or future, is dropped. Before showing TruffleHog's own log, the job
+searches it for every raw value and withholds it on a match. No native report is
+uploaded, so the reports are `trufflehog.scan[.<slug>].json` and `.sarif` only.
+
+**Fingerprints and exclusions.** A finding's ID is `TH-` and the first 16
+hexadecimal characters of the SHA-256 of the detector name, a new line and the
+secret, so the same secret keeps one fingerprint in every file and commit, and
+renaming a custom detector keeps it too. Exclude with `trufflehog-exclusions`:
+
+```yaml
+      trufflehog-exclusions: |
+        TH-45869936a37f51b7,2027-01-31,a fixture token that grants nothing
+```
+
+**Revoke, do not only delete.** A verified secret is live. Removing it from the
+code leaves it in the history and in every clone: revoke or rotate it at its
+issuer first.
+
+**Custom detectors.** `trufflehog-config` names a TruffleHog configuration file
+in your repository with custom regex detectors and their verification endpoints.
+The job fails, naming the input, when the file does not exist.
+
+**Licence.** TruffleHog is AGPL-3.0. The workflow downloads the unmodified
+upstream binary and runs it; it neither modifies nor distributes it.

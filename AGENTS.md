@@ -23,6 +23,7 @@ at the same commit as the workflow the caller pinned.
 | `.github/actions/lib/history-range.sh` | The commits a change adds, shared by gitleaks and TruffleHog. |
 | `.github/actions/lib/registry-auth.sh` | The registry credential choice, shared by the syft image SBOM and the ZAP pull. |
 | `.github/actions/codeql/` | The optional CodeQL job's action: language detection, one database per language from the pinned bundle, and the normaliser. |
+| `.github/actions/trufflehog/` | The optional TruffleHog job's action: the shared commit range as TruffleHog flags, the scan, and the allow-list projection with its log guard. |
 | `.github/actions/osv-scanner/` | The optional OSV-Scanner job's action: scan, normaliser and the merge of `sca-exclusions` into `osv-scanner-exclusions`. |
 | `.github/rulesets/` | Repository rulesets as code, applied with `just apply-rulesets`. |
 | `.github/actionlint.yaml` | actionlint settings for this repository: accepts the `ubuntu-26.04` label and ignores the `job.workflow_*` contexts the pinned actionlint does not know. |
@@ -37,7 +38,7 @@ at the same commit as the workflow the caller pinned.
 | `tests/samples/<name>/` | Stored inputs and golden outputs per tool or library: native scanner outputs and normalised documents, and the inputs of `report-findings`, `render`, `sarif`, `plan-scans`, `comment`, `resolve-image` and `setup-tools`. |
 | `tests/fixtures/<scan>/{planted,clean}/` | Fixtures for the e2e calls and gate tests. Planted fixtures are vulnerable on purpose. |
 | `tests/sast-rules/` | Test targets for the default Opengrep rules. |
-| `tests/e2e/` | Expectations and the assertion scripts for the e2e calls (`assert.sh`) and the gate tests (`assert-gate-failure.sh`). |
+| `tests/e2e/` | Expectations and the assertion scripts for the e2e calls (`assert.sh`, `check-logs.sh`) and the gate tests (`assert-gate-failure.sh`, `check-secret-absent.sh`), and the local TruffleHog verification endpoint (`verifier.py`). |
 | `docs/` | Guides, ADRs (`docs/adr/`) and the draw.io diagram (`docs/diagrams/`). |
 | `openspec/` | Specifications and changes (OpenSpec). |
 
