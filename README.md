@@ -338,6 +338,11 @@ The tables repeat the descriptions in `security.yml` word for word.
 | Output | Description |
 |---|---|
 | `results` | The result of every scan as JSON keyed by scan job id, each with result (passed, failed or skipped) and detail. |
+| `image-id` | For an image-artifact tar, the ID that docker image inspect reports after docker load of that tar under the image store that wrote it; compare it before pushing. Empty for a registry image. |
+| `image-digest` | For a registry image, the manifest digest of the platform image that was scanned. Empty for a tar. |
+| `image-config-digest` | The scanned platform image's config digest, the same under every image store. |
+| `image-counts` | The image's active findings per severity as JSON, whatever their fix state, with a fixable object counting only those that have a fixed version. |
+| `image-sbom-artifact` | The name of the image SBOM artifact (CycloneDX 1.6 JSON), empty when no image was scanned. It is one unarchived file, so download it with actions/download-artifact v8 or later. |
 | `sbom-artifact` | The name of the repository SBOM artifact (CycloneDX 1.6 JSON), empty when SCA did not run. It is one unarchived file, so download it with actions/download-artifact v8 or later. |
 
 ## Documentation

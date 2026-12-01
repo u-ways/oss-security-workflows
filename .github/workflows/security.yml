@@ -192,6 +192,21 @@ on:
       results:
         description: "The result of every scan as JSON keyed by scan job id, each with result (passed, failed or skipped) and detail."
         value: ${{ jobs.result.outputs.results }}
+      image-id:
+        description: "For an image-artifact tar, the ID that docker image inspect reports after docker load of that tar under the image store that wrote it; compare it before pushing. Empty for a registry image."
+        value: ${{ jobs.container-scan.outputs.image-id }}
+      image-digest:
+        description: "For a registry image, the manifest digest of the platform image that was scanned. Empty for a tar."
+        value: ${{ jobs.container-scan.outputs.image-digest }}
+      image-config-digest:
+        description: "The scanned platform image's config digest, the same under every image store."
+        value: ${{ jobs.container-scan.outputs.image-config-digest }}
+      image-counts:
+        description: "The image's active findings per severity as JSON, whatever their fix state, with a fixable object counting only those that have a fixed version."
+        value: ${{ jobs.container-scan.outputs.image-counts }}
+      image-sbom-artifact:
+        description: "The name of the image SBOM artifact (CycloneDX 1.6 JSON), empty when no image was scanned. It is one unarchived file, so download it with actions/download-artifact v8 or later."
+        value: ${{ jobs.container-scan.outputs.image-sbom-artifact }}
       sbom-artifact:
         description: "The name of the repository SBOM artifact (CycloneDX 1.6 JSON), empty when SCA did not run. It is one unarchived file, so download it with actions/download-artifact v8 or later."
         value: ${{ jobs.sca.outputs.sbom-artifact }}
@@ -637,6 +652,89 @@ jobs:
         id: enforce
         uses: ./.oss-security-workflows/.github/actions/enforce-gates
 
+  container-scan:
+    name: "Container scan"
+    needs: plan
+    if: ${{ fromJSON(needs.plan.outputs.run)['container-scan'] }}
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    # No permissions block: the job inherits the caller's grant, so it can read a
+    # private ghcr.io image only when the caller grants packages: read. It checks
+    # out no repository code and runs none.
+    # zizmor: ignore[excessive-permissions] the job must inherit packages: read from the caller (docs/adr/005-grant-least-privilege-per-job.md)
+    outputs:
+      summary: ${{ steps.enforce.outputs.summary }}
+      image-id: ${{ steps.resolve.outputs.image-id }}
+      image-config-digest: ${{ steps.syft.outputs.image-config-digest }}
+      image-digest: ${{ steps.syft.outputs.image-digest }}
+      image-counts: ${{ steps.report.outputs.counts }}
+      image-sbom-artifact: ${{ steps.syft.outputs.sbom-artifact }}
+    steps:
+      - name: "Reserve the workflow's directory"
+        # language=bash
+        run: |
+          if [[ -d .git ]] && git ls-files --error-unmatch .oss-security-workflows >/dev/null 2>&1; then
+            echo "::error title=Security::.oss-security-workflows is reserved by the security workflow. Rename it in your repository."
+            exit 1
+          fi
+          rm -rf .oss-security-workflows # a leftover from an earlier run on a persistent runner
+          if [[ -d .git ]]; then printf '/.oss-security-workflows/\n' >>.git/info/exclude; fi
+      - name: "Check out the security workflow at its own commit"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .oss-security-workflows
+          sparse-checkout: .github/actions
+          persist-credentials: false
+      - name: "Resolve the image"
+        id: resolve
+        uses: ./.oss-security-workflows/.github/actions/resolve-image
+        with:
+          image: ${{ needs.plan.outputs.image-ref }}
+          image-artifact: ${{ inputs.image-artifact }}
+      - name: "Build the image SBOM"
+        id: syft
+        uses: ./.oss-security-workflows/.github/actions/syft
+        env:
+          REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+        with:
+          mode: image
+          source: ${{ steps.resolve.outputs.source }}
+          image-ref: ${{ steps.resolve.outputs.image-ref || inputs.image-artifact }}
+          config-digest: ${{ steps.resolve.outputs.image-config-digest }}
+          artifact-slug: ${{ needs.plan.outputs.artifact-slug }}
+          artifact-retention-days: ${{ inputs.artifact-retention-days }}
+      - name: "Scan the image"
+        id: grype
+        uses: ./.oss-security-workflows/.github/actions/grype
+        with:
+          sbom: ${{ steps.syft.outputs.sbom }}
+          tool: grype-image
+          scan: container-scan
+          image-ref: ${{ steps.resolve.outputs.image-ref || inputs.image-artifact }}
+      - name: "Report the image findings"
+        id: report
+        uses: ./.oss-security-workflows/.github/actions/report-findings
+        with:
+          tool: grype-image
+          scan: container-scan
+          document: ${{ steps.grype.outputs.document }}
+          native-report: ${{ steps.grype.outputs.native }}
+          sarif: derived
+          exclude-paths: ${{ needs.plan.outputs.exclude-paths }}
+          exclusions: ${{ inputs.container-scan-exclusions }}
+          fail-on: ${{ inputs.container-scan-fail-on }}
+          artifact-slug: ${{ needs.plan.outputs.artifact-slug }}
+          artifact-retention-days: ${{ inputs.artifact-retention-days }}
+          upload-sarif: ${{ inputs.upload-sarif }}
+          post-pr-comment: ${{ inputs.post-pr-comment }}
+          workflow-sha: ${{ job.workflow_sha }}
+      - name: "Enforce the gates"
+        id: enforce
+        uses: ./.oss-security-workflows/.github/actions/enforce-gates
+
   dependency-review:
     name: "Dependency review"
     needs: plan
@@ -698,7 +796,7 @@ jobs:
   result:
     name: "Result"
     if: ${{ always() }}
-    needs: [plan, sca, sast, secrets, iac, workflow-lint, dependency-review]
+    needs: [plan, sca, sast, secrets, iac, workflow-lint, container-scan, dependency-review]
     runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
     timeout-minutes: 5
     permissions: {} # Result reads only the needs context and this public repository

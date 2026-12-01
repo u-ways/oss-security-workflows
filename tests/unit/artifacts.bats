@@ -146,3 +146,9 @@ HANDLER
   assert_output_contains "::notice title=Security::sca-exclusions line 1: the exclusion of CVE-2026-0001 expired on 2027-01-30; remove the line from sca-exclusions"
   assert_equal "$(jq -c '[.gate.blocking, .findings[1].excluded]' "$(osw_output_get "$out" json)")" '[2,null]'
 }
+
+@test "prepare outputs the active counts with a fixable breakdown" {
+  prepare grype sca OSW_SARIF_MODE=none OSW_EXCLUSIONS="CVE-2026-0002,2027-01-31"
+  assert_success
+  assert_equal "$(osw_output_get "$out" counts)" '{"critical":1,"high":1,"medium":0,"low":0,"unknown":0,"fixable":{"critical":1,"high":0,"medium":0,"low":0,"unknown":0}}'
+}

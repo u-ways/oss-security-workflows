@@ -62,6 +62,9 @@ outputs:
   json:
     description: "Path to the published findings document."
     value: ${{ steps.prepare.outputs.json }}
+  counts:
+    description: "Active findings per severity as JSON, with a fixable object counting those that have a fixed version."
+    value: ${{ steps.prepare.outputs.counts }}
 runs:
   using: "composite"
   steps:

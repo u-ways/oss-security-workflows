@@ -22,7 +22,8 @@
 #         OSW_CODE_SCANNING_OUTCOME (publish), OSW_WORKFLOW_SHA, GH_TOKEN,
 #         GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, GITHUB_SERVER_URL,
 #         GITHUB_EVENT_NAME, GITHUB_EVENT_PATH, GITHUB_SHA, RUNNER_TEMP.
-# Writes: prepare outputs json, sarif, native, upload-sarif-file, category, dir;
+# Writes: prepare outputs json, counts (active findings per severity, with a
+#         fixable breakdown), sarif, native, upload-sarif-file, category, dir;
 #         $RUNNER_TEMP/osw/report/<name>/, $RUNNER_TEMP/osw/gates/<tool>.json,
 #         the step summary, annotations.
 set -euo pipefail
@@ -119,6 +120,15 @@ cmd_prepare() {
   for name in "${names[@]}"; do osw_artifact_register "$name" || exit 1; done
 
   osw_output json "$dir/$base.json"
+  osw_output counts "$(jq -c '
+    def tally($f): {
+      critical: ([$f[] | select(.severity == "CRITICAL")] | length),
+      high: ([$f[] | select(.severity == "HIGH")] | length),
+      medium: ([$f[] | select(.severity == "MEDIUM")] | length),
+      low: ([$f[] | select(.severity == "LOW")] | length),
+      unknown: ([$f[] | select(.severity == "UNKNOWN")] | length)};
+    [.findings[] | select(.excluded == null)] as $active
+    | tally($active) + {fixable: tally([$active[] | select(.fixable)])}' "$dir/$base.json")"
   osw_output sarif "$sarif"
   osw_output native "$native"
   osw_output upload-sarif-file "$upload"
