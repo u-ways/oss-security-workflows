@@ -646,8 +646,9 @@ one with `ignored: []`, all written under `$RUNNER_TEMP`, so a `.syft.yaml`, `.g
 Kustomize frameworks call `helm` and `kustomize` from `PATH`; when a `Chart.yaml` or
 `kustomization.yaml` is found and the tool is missing, the action writes a notice naming the
 framework that was skipped. Spike S2 confirms the archive layout, the flags, the frameworks on
-the hosted runner, and whether the binary makes any outbound connection (traced on the
-development server); any it makes is turned off with the documented flag or variable.
+the hosted runner, and whether the binary makes any outbound connection (traced with `strace`
+on the workstation, because this build reserves the development server for `oss-platform`); any
+it makes is turned off with the documented flag or variable.
 
 | Alternative | Why not chosen |
 |---|---|
@@ -1026,9 +1027,14 @@ request merges.
 | S3 | GitHub behaviours: `archive: false` + `overwrite: false` conflict and re-run classification fields; `download-artifact` pattern download of unarchived artifacts; SARIF `suppressions` and image locations in Code Scanning; compare API answers on public and unavailable repositories; push protection against the planted `generic-api-key` value; syft reading a public `ghcr.io` image with a job token that lacks `packages: read`. Image identity on `ubuntu-26.04`: the image store in use, then for a default `docker build` (with attestations) and a `--provenance=false --sbom=false` build of the planted fixture, record `docker image inspect --format '{{.Id}}'`, the saved tar's `index.json` and `manifest.json`, syft's `docker-archive` source metadata, and `.Id` after `docker load` on a second runner | Notes in `docs/E2E_TESTS.md` and ADR 004; stored tar metadata in `tests/samples/resolve-image/` | Drop suppressed results from uploaded SARIF; rewrite image SARIF locations to the Dockerfile path; build the secret fixture from a custom gitleaks rule; use the `ghcr.io` token only when the caller granted `packages: read` (else anonymous); settle the single-manifest `image-id` rule from the recorded `.Id` |
 | S4 | Can the job token move a floating tag? Publish two throwaway pre-releases whose commits differ in a file under `.github/workflows/`, then move a throwaway tag from the first to the second with the job token (`contents: write`) through `git push --force` and through `PATCH /repos/{repo}/git/refs/tags/<tag>`; repeat with commits that differ only outside `.github/workflows/`. Delete the tags and releases afterwards | Outcomes and messages in ADR 010 | None needed: the owner's recipe (D19) is the design either way. If the job token is accepted in every case, ADR 010 records that and the recipe stays, because a later GitHub change could revoke it |
 
-Outcomes (2026-12-01): S1 held, so no fallback was needed. S2 confirmed every flag above, with two
-changes: checkov runs from `working-directory` (D11) and the zero-package check counts dependency
-packages only (D8). S3 needed the suppression fallback (excluded results are left out of the
+Outcomes (2026-12-01): S1 held for same-repository calls, including a caller that pinned the
+workflow at an older commit by SHA, so no fallback was needed. Its cross-repository half was not
+run: this build may not push to `u-ways/fastapi-app-template`, so that repository's first call of
+`security.yml` after merge is the proof, with the D1 fallback ready in a patch release if it fails
+(After merge in `tasks.md`). S2 ran on the workstation, as a non-root user in a clean environment,
+because this build reserves the development server for `oss-platform`; it confirmed every flag
+above, with two changes: checkov runs from `working-directory` (D11) and the zero-package check
+counts dependency packages only (D8). S3 needed the suppression fallback (excluded results are left out of the
 uploaded SARIF) and changed duplicate detection to a check after every upload (D6); it settled the
 single-manifest `image-id` rule (D13). S4 found the job token accepted; the owner's recipe stays
 (ADR 010).
@@ -1036,7 +1042,8 @@ single-manifest `image-id` rule (D13). S4 found the job token accepted; the owne
 ## Risks / Trade-offs
 
 - [`job.workflow_*` contexts are three months old] → spike S1 first; fallback D1; ADR 001 records
-  the evidence.
+  the evidence. The cross-repository case is proven by the first `fastapi-app-template` call
+  after merge, not before it.
 - [Opengrep 2.0 is a rewrite without Python] → spike S2 and rule tests on every pull request;
   fallback pin 1.33.1.
 - [Our SAST rules are narrow next to commercial rule sets] → stated in README and FAQ; callers add
@@ -1072,13 +1079,16 @@ New repository, no existing callers. Rollout order:
 
 1. Merge the spec pull request (this change) with `openspec validate --strict` green.
 2. Implementation pull request: spikes S1 to S4 first, then the task groups; CI green, including
-   the self-scan and a cross-repository call at the pull request's head SHA.
+   the self-scan.
 3. Apply the rulesets with `just apply-rulesets` as soon as `Checks` and `Security / Result` have
    passed on that pull request (GitHub only offers checks it has seen), then archive the change in
    the same pull request and merge it.
 4. After merge: publish `v1.0.0` with `just publish-release v1.0.0` (which moves `v1`), run
    `just pin-docs` in a docs pull request, and ask the owner to install the Renovate app.
-5. `fastapi-app-template` adopts `security.yml@<v1.0.0 sha> # v1.0.0`.
+5. `fastapi-app-template` adopts `security.yml@<v1.0.0 sha> # v1.0.0`. That first call from
+   another repository proves the cross-repository half of S1: its logs must show every job's
+   checkout of this repository at the pinned SHA and `Result` passing. If it fails, the D1
+   fallback ships in a patch release.
 
 Rollback: callers pin SHAs, so a bad release affects only callers who move to it; revert on
 `main`, publish the next patch, or point `v1` back at the previous release with

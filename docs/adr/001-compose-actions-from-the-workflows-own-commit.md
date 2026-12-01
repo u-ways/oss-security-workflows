@@ -32,8 +32,12 @@ Evidence (spike S1, branch `spike/add-security-workflow`, `ubuntu-26.04`):
 `job.workflow_repository` was `u-ways/oss-security-workflows`, and
 `job.workflow_ref` named the reusable workflow file. A `permissions: {}` job
 checked out this public repository and read the caller's visibility (`public`)
-with `gh api`. A cross-repository caller was not part of the spike; the first
-caller in another repository (`fastapi-app-template`) is the live proof.
+with `gh api`. A cross-repository caller was not part of the spike, because
+this build may not push to another repository. The first caller in another
+repository (`fastapi-app-template`, at the `v1.0.0` SHA) is the live proof:
+its logs must show every job's checkout at the pinned SHA and `Result`
+passing, and its run is recorded here. If it fails, the fallback below ships
+in a patch release.
 
 ## Reasons
 
