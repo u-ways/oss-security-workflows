@@ -1,0 +1,36 @@
+{
+  "packages": [
+    {
+      "name": "lodash",
+      "version": "4.17.15",
+      "type": "npm",
+      "purl": "pkg:npm/lodash@4.17.15",
+      "licenses": [
+        "MIT"
+      ],
+      "locations": [
+        "tests/fixtures/sca/planted/package-lock.json"
+      ]
+    },
+    {
+      "name": "osw-fixture-sca-planted",
+      "version": "1.0.0",
+      "type": "npm",
+      "purl": "pkg:npm/osw-fixture-sca-planted@1.0.0",
+      "licenses": [],
+      "locations": [
+        "tests/fixtures/sca/planted/package-lock.json"
+      ]
+    },
+    {
+      "name": "pyyaml",
+      "version": "5.3",
+      "type": "python",
+      "purl": "pkg:pypi/pyyaml@5.3",
+      "licenses": [],
+      "locations": [
+        "tests/fixtures/sca/planted/requirements.txt"
+      ]
+    }
+  ]
+}

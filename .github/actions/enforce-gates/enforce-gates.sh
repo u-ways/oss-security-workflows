@@ -20,7 +20,7 @@ fi
 summary=$(jq -c 'map({(.tool): {
     counts,
     blocking,
-    gate: (if .breached or (.duplicates | length) > 0 then "failed" elif .fail_on == "" then "report-only" else "passed" end)
+    gate: (if .breached or (.duplicates | length) > 0 then "failed" elif .input == "" then "passed" elif .fail_on == "" then "report-only" else "passed" end)
   }}) | add // {}' <<<"$records")
 
 errors=$(jq -c 'map(
