@@ -724,9 +724,10 @@ gate logic that would bypass the shared contract.
 Dependency review is proven at unit level only, against stored API answers (a High advisory, a
 moderate advisory, a 403 "not available" answer and a 500 error). An e2e call cannot fabricate a
 dependency graph diff: only a pull request that really adds a vulnerable lockfile entry produces
-one. The implementation pull request is such a pull request (it adds the planted SCA lockfiles),
-so its self-scan's `dependency-review.scan.json` is recorded once in `docs/E2E_TESTS.md` as
-evidence, showing the planted advisories excluded by path.
+one. The implementation pull request adds the planted SCA lockfiles, so its self-scan's
+`dependency-review.scan.json` is recorded once in `docs/E2E_TESTS.md` as evidence. The compare
+API did not list the manifests under `tests/fixtures/` for that pull request (only the added
+`actions/checkout`), so the report held no findings; the unit tests remain the proof.
 
 ### D15. Scorecard CLI, not published
 
@@ -920,9 +921,10 @@ IDs.
   (stored sample), merge-queue planning (synthetic event), fork pull request heads on
   `pull_request_target` (temporary clone with a stubbed fetch), and self-hosted labels (static
   check of the `runs-on` expression).
-- **Dependabot**: the planted lockfiles raise Dependabot alerts. Dependabot security updates stay
-  off for this repository (Renovate owns updates and ignores test data), and alerts from
-  `tests/fixtures/` are dismissed as test-only; `docs/E2E_TESTS.md` says so.
+- **Dependabot**: should the dependency graph index the planted lockfiles (it did not list them
+  for the implementation pull request), they would raise Dependabot alerts. Dependabot security
+  updates stay off for this repository (Renovate owns updates and ignores test data), and alerts
+  from `tests/fixtures/` are dismissed as test-only; `docs/E2E_TESTS.md` says so.
 
 ### D19. Release, settings and recipes
 

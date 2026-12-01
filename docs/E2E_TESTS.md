@@ -51,12 +51,28 @@ Dependency review and Scorecard are proven at unit level: only a pull request
 that really adds a vulnerable lockfile entry produces a dependency graph diff,
 and each Scorecard run re-scores this repository against the GitHub API.
 
+## Dependency review of the implementation pull request
+
+The implementation pull request (#2) adds the planted SCA lockfiles, so its
+self-scan was expected to show their advisories excluded by path. It did not:
+in run
+[46575997495](https://github.com/u-ways/oss-security-workflows/actions/runs/46575997495)
+the dependency graph compare API between the pull request's base
+(`92c29d8`) and head listed one added dependency, `actions/checkout` at
+`3d3c42e` in `.github/workflows/security.yml`, with no advisories, and none of
+the manifests under `tests/fixtures/`. `dependency-review.scan.json` therefore
+holds no findings and the gate passed. GitHub's dependency graph did index a
+`requirements.txt` outside `tests/` during spike S3 (`pyyaml` 5.3 with two
+critical advisories), and its documentation does not say why the fixtures are
+left out. Dependency review stays proven at unit level, against stored compare
+answers.
+
 ## Dependabot alerts from the fixtures
 
-The planted lockfiles raise Dependabot alerts in this repository. Dependabot
-security updates stay off (Renovate owns updates and ignores test data), the
-alerts from `tests/fixtures/` are dismissed as test-only, and the self-scan
-excludes the fixtures by path.
+Should the dependency graph index the planted lockfiles, they would raise
+Dependabot alerts in this repository. Dependabot security updates stay off
+(Renovate owns updates and ignores test data), any alert from `tests/fixtures/`
+is dismissed as test-only, and the self-scan excludes the fixtures by path.
 
 ## Spike evidence (2026-12-01)
 
