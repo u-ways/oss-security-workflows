@@ -1,0 +1,48 @@
+{
+  "description": "What each end-to-end call of security.yml must report, checked by tests/e2e/assert.sh against the downloaded artifacts.",
+  "calls": {
+    "e2e-sca-planted": {
+      "reports": {
+        "grype": {
+          "ids": [
+            {"id": "CVE-2020-1747", "path": "tests/fixtures/sca/planted/requirements.txt"}
+          ],
+          "fixable_high_or_above": ["pyyaml", "lodash"],
+          "default_breached": true
+        }
+      },
+      "sbom": {"name": "syft.sbom.e2e-sca-planted.syft.json", "contains_matched_packages_of": "grype"}
+    },
+    "e2e-sca-clean": {
+      "reports": {
+        "grype": {"max_findings": 0, "gate_breached": false}
+      },
+      "sbom": {"name": "syft.sbom.e2e-sca-clean.syft.json", "only_packages": ["osw-fixture-sca-clean"]}
+    },
+    "e2e-licences-planted": {
+      "reports": {
+        "grant": {
+          "ids": [
+            {"id": "@osw-fixtures/gpl-component", "severity": "HIGH"}
+          ],
+          "default_breached": true
+        }
+      }
+    },
+    "e2e-licences-clean": {
+      "reports": {
+        "grant": {"gate_breached": false, "max_severity_findings": {"HIGH": 0}}
+      },
+      "sbom": {"name": "syft.sbom.e2e-licences-clean.syft.json", "licences": {"iniconfig": "MIT", "six": "MIT"}}
+    }
+  },
+  "gates": {
+    "sca": ["grype"],
+    "licences": ["grant"],
+    "sast": ["opengrep"],
+    "secrets": ["gitleaks"],
+    "iac": ["checkov", "hadolint"],
+    "workflow-lint": ["zizmor"],
+    "container-scan": ["grype-image"]
+  }
+}

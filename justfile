@@ -76,6 +76,14 @@ assert-needs needs:
     fi
     echo "Every required job succeeded: $(jq -r 'keys | join(", ")' <<<"$1")"
 
+# Check the downloaded e2e reports against tests/e2e/expectations.json.
+assert-e2e reports needs="{}":
+    ./tests/e2e/assert.sh "$1" "$2"
+
+# Check a gate test: the enforce outcome was failure and its errors name the expected tools.
+assert-gate-failure scan outcome errors:
+    ./tests/e2e/assert-gate-failure.sh "$1" "$2" "$3"
+
 # Export each diagram's PNG with the draw.io desktop app and record its .sha256 sidecar.
 export-diagrams:
     ./scripts/export-diagrams.sh

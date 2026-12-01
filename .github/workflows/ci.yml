@@ -169,6 +169,171 @@ jobs:
           OUTCOME: ${{ steps.digest-mismatch.outcome }}
         run: just assert-outcome "$OUTCOME" failure
 
+  e2e-planted:
+    name: "E2E planted"
+    strategy:
+      fail-fast: false
+      matrix:
+        scan: [sca, licences]
+    uses: ./.github/workflows/security.yml
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository and read the dependency graph
+      pull-requests: write # granted because every security.yml job may ask for it
+      security-events: write # granted because every security.yml job may ask for it
+    with:
+      working-directory: tests/fixtures/${{ matrix.scan }}/planted
+      artifact-slug: e2e-${{ matrix.scan }}-planted
+      artifact-retention-days: 3
+      post-pr-comment: false
+      scan-in-merge-queue: true
+      sca: ${{ matrix.scan == 'sca' }}
+      licences: ${{ matrix.scan == 'licences' }}
+      sast: ${{ matrix.scan == 'sast' }}
+      secrets: ${{ matrix.scan == 'secrets' }}
+      iac: ${{ matrix.scan == 'iac' }}
+      workflow-lint: ${{ matrix.scan == 'workflow-lint' }}
+      dependency-review: false
+      sca-fail-on: ""
+      licences-fail-on: ""
+      sast-fail-on: ""
+      secrets-fail-on: ""
+      iac-fail-on: ""
+      workflow-lint-fail-on: ""
+
+  e2e-clean:
+    name: "E2E clean"
+    strategy:
+      fail-fast: false
+      matrix:
+        scan: [sca, licences]
+    uses: ./.github/workflows/security.yml
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository and read the dependency graph
+      pull-requests: write # granted because every security.yml job may ask for it
+      security-events: write # granted because every security.yml job may ask for it
+    with:
+      working-directory: tests/fixtures/${{ matrix.scan }}/clean
+      artifact-slug: e2e-${{ matrix.scan }}-clean
+      artifact-retention-days: 3
+      post-pr-comment: false
+      scan-in-merge-queue: true
+      sca: ${{ matrix.scan == 'sca' }}
+      licences: ${{ matrix.scan == 'licences' }}
+      sast: ${{ matrix.scan == 'sast' }}
+      secrets: ${{ matrix.scan == 'secrets' }}
+      iac: ${{ matrix.scan == 'iac' }}
+      workflow-lint: ${{ matrix.scan == 'workflow-lint' }}
+      dependency-review: false
+
+  e2e-assert:
+    name: "E2E assertions"
+    needs: [e2e-planted, e2e-clean]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      actions: read # download this run's artifacts
+      contents: read # check out the repository
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Install pinned tools"
+        uses: ./.github/actions/setup-tools
+        with:
+          tools: just
+      - name: "Download the e2e reports and SBOMs"
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "*.e2e-*"
+          merge-multiple: true
+          path: .render/e2e
+      - name: "Check the reports against the expectations"
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: just assert-e2e .render/e2e "$NEEDS"
+
+  gate-tests:
+    name: "Gate tests"
+    strategy:
+      fail-fast: false
+      matrix:
+        scan: [sca, licences]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Install pinned tools"
+        uses: ./.github/actions/setup-tools
+        with:
+          tools: just
+      - name: "Build the SBOM"
+        id: syft
+        if: ${{ matrix.scan == 'sca' || matrix.scan == 'licences' }}
+        uses: ./.github/actions/syft
+        with:
+          working-directory: tests/fixtures/${{ matrix.scan }}/planted
+          licences: ${{ matrix.scan == 'licences' }}
+          artifact-slug: gate-${{ matrix.scan }}
+          artifact-retention-days: 1
+      - name: "Scan the dependencies"
+        id: grype
+        if: ${{ matrix.scan == 'sca' }}
+        uses: ./.github/actions/grype
+        with:
+          sbom: ${{ steps.syft.outputs.sbom }}
+          working-directory: tests/fixtures/sca/planted
+      - name: "Report grype with the default gate"
+        if: ${{ matrix.scan == 'sca' }}
+        uses: ./.github/actions/report-findings
+        with:
+          tool: grype
+          scan: sca
+          document: ${{ steps.grype.outputs.document }}
+          fail-on: HIGH|fixed
+          artifact-slug: gate-sca
+          artifact-retention-days: 1
+          post-pr-comment: "false"
+      - name: "Check the licences"
+        id: grant
+        if: ${{ matrix.scan == 'licences' }}
+        uses: ./.github/actions/grant
+        with:
+          sbom: ${{ steps.syft.outputs.sbom }}
+          packages: ${{ steps.syft.outputs.packages-file }}
+          working-directory: tests/fixtures/licences/planted
+      - name: "Report grant with the default gate"
+        if: ${{ matrix.scan == 'licences' }}
+        uses: ./.github/actions/report-findings
+        with:
+          tool: grant
+          scan: licences
+          document: ${{ steps.grant.outputs.document }}
+          sarif: none
+          fail-on: HIGH
+          artifact-slug: gate-licences
+          artifact-retention-days: 1
+          post-pr-comment: "false"
+      - name: "Enforce the default gates (expected to fail)"
+        id: enforce
+        continue-on-error: true
+        uses: ./.github/actions/enforce-gates
+      - name: "Assert the default gate failed, naming the tools and the input"
+        env:
+          SCAN: ${{ matrix.scan }}
+          OUTCOME: ${{ steps.enforce.outcome }}
+          ERRORS: ${{ steps.enforce.outputs.errors }}
+        run: just assert-gate-failure "$SCAN" "$OUTCOME" "$ERRORS"
+
   security:
     name: "Security"
     uses: ./.github/workflows/security.yml
@@ -184,7 +349,7 @@ jobs:
   checks:
     name: "Checks"
     if: ${{ always() }}
-    needs: [lint, unit, specs, versions, action-tests]
+    needs: [lint, unit, specs, versions, action-tests, e2e-planted, e2e-clean, e2e-assert, gate-tests]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:

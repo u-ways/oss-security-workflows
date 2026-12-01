@@ -31,7 +31,7 @@ check_justfile() {
     case $name in
       default | check) ;;
       *)
-        if [[ ! $name =~ ^[a-z]+(-[a-z]+)+$ ]]; then
+        if [[ ! $name =~ ^[a-z]+(-[a-z0-9]+)+$ ]]; then
           echo "recipe not named [verb]-[noun]: $name"
           problems=1
         fi
