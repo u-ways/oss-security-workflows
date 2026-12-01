@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Generic PATH stub: records its arguments in STUB_LOG, then runs the handler a
+# test registered with osw_stub_handler (STUB_<NAME>_HANDLER), if any.
+name=$(basename "$0")
+printf '%s %s\n' "$name" "$*" >>"${STUB_LOG:-/dev/null}"
+var="STUB_$(tr '[:lower:]-' '[:upper:]_' <<<"$name")_HANDLER"
+if [[ -n ${!var:-} ]]; then
+  exec bash "${!var}" "$@"
+fi
+exit 0

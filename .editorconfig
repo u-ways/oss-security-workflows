@@ -8,7 +8,19 @@ trim_trailing_whitespace = true
 indent_style = space
 indent_size = 2
 
-[*.{sh,bash,bats}]
+[*.{sh,bash}]
+indent_size = 2
+shell_variant = bash
+binary_next_line = false
+switch_case_indent = true
+
+[*.bats]
+indent_size = 2
+shell_variant = bats
+binary_next_line = false
+switch_case_indent = true
+
+[tests/unit/stubs/*]
 indent_size = 2
 shell_variant = bash
 binary_next_line = false

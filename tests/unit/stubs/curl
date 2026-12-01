@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# curl stub: records the URL, then serves the file named like the URL's last path
+# segment from STUB_CURL_DIR into --output. Exits 22 (HTTP error) when absent.
+output="" url=""
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    --output | -o)
+      output=$2
+      shift 2
+      ;;
+    --output=*)
+      output=${1#--output=}
+      shift
+      ;;
+    --retry | --retry-delay | --connect-timeout | --proto | -H | --header | -w | --write-out | --max-time) shift 2 ;;
+    http*://*)
+      url=$1
+      shift
+      ;;
+    *) shift ;;
+  esac
+done
+printf 'curl %s\n' "$url" >>"${STUB_LOG:-/dev/null}"
+source_file="${STUB_CURL_DIR:-/nonexistent}/${url##*/}"
+if [[ ! -f $source_file ]]; then
+  echo "curl: (22) The requested URL returned error: 404" >&2
+  exit 22
+fi
+if [[ -n $output ]]; then cp "$source_file" "$output"; else cat "$source_file"; fi
