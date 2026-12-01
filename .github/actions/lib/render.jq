@@ -28,13 +28,19 @@ def md_link($text; $url):
 def short_sha: (. // "") | tostring | .[0:7];
 def plural($n; $one; $many): "\($n) \(if $n == 1 then $one else $many end)";
 
+# file_url($ctx): the location at the pull request head commit, or null.
+def file_url($ctx):
+  if ($ctx.repository // "") != "" and ($ctx.head_sha // "") != "" and (.location.path // null) != null then
+    "\($ctx.server_url)/\($ctx.repository)/blob/\($ctx.head_sha)/\(.location.path)" + (if .location.line != null then "#L\(.location.line)" else "" end)
+  else null end;
+
 def location_cell($ctx):
   if .package != null then
     (.package.name + " " + (.package.version // "") | md_text)
-    + (if (.location.path // null) != null then " · " + (.location.path | md_cell_code) else "" end)
+    + (if (.location.path // null) != null then " · " + md_link(.location.path | md_cell_code; file_url($ctx)) else "" end)
   elif (.location.path // null) != null then
     ((.location.path + (if .location.line != null then ":\(.location.line)" else "" end)) | md_text) as $text
-    | md_link($text; "\($ctx.server_url)/\($ctx.repository)/blob/\($ctx.head_sha)/\(.location.path)" + (if .location.line != null then "#L\(.location.line)" else "" end))
+    | md_link($text; file_url($ctx))
   else "—" end;
 
 def status_cell($fail_on):

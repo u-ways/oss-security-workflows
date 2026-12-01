@@ -1,0 +1,16 @@
+name: "Enforce gates"
+description: "Fails the scan job with one error per breached gate or duplicate artifact name, after every tool has reported."
+outputs:
+  summary:
+    description: "JSON keyed by tool with counts, blocking and gate (passed, failed or report-only)."
+    value: ${{ steps.enforce.outputs.summary }}
+  errors:
+    description: "JSON array of the error messages written."
+    value: ${{ steps.enforce.outputs.errors }}
+runs:
+  using: "composite"
+  steps:
+    - name: "Enforce the gates"
+      id: enforce
+      shell: bash
+      run: '"${GITHUB_ACTION_PATH}/enforce-gates.sh"'

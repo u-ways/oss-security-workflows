@@ -160,9 +160,13 @@ cmd_publish() {
     head_sha=$(jq -r --arg sha "$head_sha" '.pull_request.head.sha // $sha' "$GITHUB_EVENT_PATH")
     pr_number=$(jq -r '.pull_request.number // empty' "$GITHUB_EVENT_PATH")
   fi
+  local run_url=""
+  if [[ -n ${GITHUB_REPOSITORY:-} && -n ${GITHUB_RUN_ID:-} ]]; then
+    run_url="${GITHUB_SERVER_URL:-https://github.com}/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+  fi
   ctx=$(jq -nc --arg label "$(scan_label "$scan")" --arg slug "$slug" \
     --arg server "${GITHUB_SERVER_URL:-https://github.com}" --arg repo "${GITHUB_REPOSITORY:-}" \
-    --arg head "$head_sha" --arg run "${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-}/actions/runs/${GITHUB_RUN_ID:-}" \
+    --arg head "$head_sha" --arg run "$run_url" \
     --arg wf "${OSW_WORKFLOW_SHA:-}" \
     '{label: $label, marker: false, slug: $slug, server_url: $server, repository: $repo, head_sha: $head, run_url: $run, workflow_sha: $wf}')
 
