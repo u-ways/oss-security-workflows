@@ -1,0 +1,152 @@
+name: "Report findings"
+description: "Applies exclusions and the gate to one tool's findings, uploads the reports, writes the summary and the sticky comment, and records the gate for enforce-gates."
+inputs:
+  tool:
+    description: "The tool name, used in artifact names, the SARIF category and the comment marker."
+    required: true
+  scan:
+    description: "The scan the tool belongs to; its gate and exclusions inputs are <scan>-fail-on and <scan>-exclusions."
+    required: true
+  document:
+    description: "Path to the tool's findings document before exclusions."
+    required: true
+  native-report:
+    description: "Path to the tool's native JSON report, uploaded as <tool>.scan[.<slug>].native.json."
+    required: false
+    default: ""
+  native-sarif:
+    description: "Path to the tool's native SARIF report, used when sarif is native."
+    required: false
+    default: ""
+  sarif:
+    description: "Where the SARIF comes from: native, derived from the findings document, or none."
+    required: false
+    default: "derived"
+  exclude-paths:
+    description: "The plan's normalised exclude-paths, one repository-relative prefix per line."
+    required: false
+    default: ".oss-security-workflows"
+  exclusions:
+    description: "The scan's time-boxed exclusions, one ID,YYYY-MM-DD[,reason] per line."
+    required: false
+    default: ""
+  fail-on:
+    description: "The scan's gate: CRITICAL, HIGH, MEDIUM, LOW (with |fixed where supported) or empty for report only."
+    required: false
+    default: ""
+  artifact-slug:
+    description: "The plan's sanitised artifact slug, possibly empty."
+    required: false
+    default: ""
+  artifact-retention-days:
+    description: "How many days the report artifacts are kept."
+    required: false
+    default: "30"
+  upload-sarif:
+    description: "Whether to upload the SARIF to Code Scanning."
+    required: false
+    default: "false"
+  post-pr-comment:
+    description: "Whether to keep a sticky comment on pull requests."
+    required: false
+    default: "true"
+  workflow-sha:
+    description: "The security workflow's commit, shown in summaries."
+    required: false
+    default: ""
+  token:
+    description: "The token used for the artifacts API, comments and Code Scanning."
+    required: false
+    default: ${{ github.token }}
+outputs:
+  json:
+    description: "Path to the published findings document."
+    value: ${{ steps.prepare.outputs.json }}
+runs:
+  using: "composite"
+  steps:
+    - name: "Prepare the reports"
+      id: prepare
+      shell: bash
+      env:
+        OSW_TOOL: ${{ inputs.tool }}
+        OSW_SCAN: ${{ inputs.scan }}
+        OSW_DOCUMENT: ${{ inputs.document }}
+        OSW_NATIVE_REPORT: ${{ inputs.native-report }}
+        OSW_NATIVE_SARIF: ${{ inputs.native-sarif }}
+        OSW_SARIF_MODE: ${{ inputs.sarif }}
+        OSW_EXCLUDE_PATHS: ${{ inputs.exclude-paths }}
+        OSW_EXCLUSIONS: ${{ inputs.exclusions }}
+        OSW_FAIL_ON: ${{ inputs.fail-on }}
+        OSW_SLUG: ${{ inputs.artifact-slug }}
+      run: '"${GITHUB_ACTION_PATH}/report-findings.sh" prepare'
+    - name: "Upload the findings document"
+      id: upload-json
+      continue-on-error: true
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        path: ${{ steps.prepare.outputs.json }}
+        archive: false
+        overwrite: false
+        if-no-files-found: error
+        retention-days: ${{ inputs.artifact-retention-days }}
+    - name: "Upload the SARIF report"
+      id: upload-sarif-artifact
+      if: ${{ steps.prepare.outputs.sarif != '' }}
+      continue-on-error: true
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        path: ${{ steps.prepare.outputs.sarif }}
+        archive: false
+        overwrite: false
+        if-no-files-found: error
+        retention-days: ${{ inputs.artifact-retention-days }}
+    - name: "Upload the native report"
+      id: upload-native
+      if: ${{ steps.prepare.outputs.native != '' }}
+      continue-on-error: true
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        path: ${{ steps.prepare.outputs.native }}
+        archive: false
+        overwrite: false
+        if-no-files-found: error
+        retention-days: ${{ inputs.artifact-retention-days }}
+    - name: "Check the uploads for duplicate names"
+      shell: bash
+      env:
+        OSW_TOOL: ${{ inputs.tool }}
+        OSW_SCAN: ${{ inputs.scan }}
+        OSW_SLUG: ${{ inputs.artifact-slug }}
+        GH_TOKEN: ${{ inputs.token }}
+        OSW_JSON: ${{ steps.prepare.outputs.json }}
+        OSW_JSON_ID: ${{ steps.upload-json.outputs.artifact-id }}
+        OSW_JSON_OUTCOME: ${{ steps.upload-json.outcome }}
+        OSW_SARIF: ${{ steps.prepare.outputs.sarif }}
+        OSW_SARIF_ID: ${{ steps.upload-sarif-artifact.outputs.artifact-id }}
+        OSW_SARIF_OUTCOME: ${{ steps.upload-sarif-artifact.outcome }}
+        OSW_NATIVE: ${{ steps.prepare.outputs.native }}
+        OSW_NATIVE_ID: ${{ steps.upload-native.outputs.artifact-id }}
+        OSW_NATIVE_OUTCOME: ${{ steps.upload-native.outcome }}
+      run: '"${GITHUB_ACTION_PATH}/report-findings.sh" check-uploads'
+    - name: "Upload the SARIF to Code Scanning"
+      id: code-scanning
+      if: ${{ inputs.upload-sarif == 'true' && steps.prepare.outputs.upload-sarif-file != '' }}
+      continue-on-error: true
+      uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+      with:
+        sarif_file: ${{ steps.prepare.outputs.upload-sarif-file }}
+        category: ${{ steps.prepare.outputs.category }}
+        token: ${{ inputs.token }}
+    - name: "Publish the summary, the comment and the gate record"
+      shell: bash
+      env:
+        OSW_TOOL: ${{ inputs.tool }}
+        OSW_SCAN: ${{ inputs.scan }}
+        OSW_SLUG: ${{ inputs.artifact-slug }}
+        OSW_UPLOAD_SARIF: ${{ inputs.upload-sarif }}
+        OSW_POST_PR_COMMENT: ${{ inputs.post-pr-comment }}
+        OSW_CODE_SCANNING_OUTCOME: ${{ steps.code-scanning.outcome }}
+        OSW_WORKFLOW_SHA: ${{ inputs.workflow-sha }}
+        GH_TOKEN: ${{ inputs.token }}
+      run: '"${GITHUB_ACTION_PATH}/report-findings.sh" publish'
