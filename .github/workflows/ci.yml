@@ -602,7 +602,7 @@ jobs:
 
   e2e-assert:
     name: "E2E assertions"
-    needs: [e2e-planted, e2e-clean, e2e-optional-planted, e2e-optional-clean, e2e-image-build, e2e-image-planted, e2e-image-clean, e2e-registry-image, e2e-zap-build, e2e-zap-planted, e2e-zap-clean, e2e-attest-pr]
+    needs: [e2e-planted, e2e-clean, e2e-optional-planted, e2e-optional-clean, e2e-image-build, e2e-image-planted, e2e-image-clean, e2e-registry-image, e2e-zap-build, e2e-zap-planted, e2e-zap-clean, e2e-attest-pr, gate-tests, security]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10

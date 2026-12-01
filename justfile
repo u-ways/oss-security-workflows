@@ -107,7 +107,7 @@ assert-file-text file text:
 assert-e2e reports needs="{}":
     ./tests/e2e/assert.sh "$1" "$2"
 
-# Fail when the planted TruffleHog value appears in a TruffleHog job log of this run (needs actions: read).
+# Fail when the planted TruffleHog value appears in the log of a TruffleHog job or the TruffleHog gate test of this run (needs actions: read).
 check-e2e-logs:
     ./tests/e2e/check-logs.sh
 

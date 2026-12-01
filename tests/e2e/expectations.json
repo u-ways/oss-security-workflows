@@ -318,6 +318,9 @@
           "single_id": true,
           "id_pattern": "^TH-[0-9a-f]{16}$",
           "paths_under": "tests/fixtures/trufflehog/planted/",
+          "max_severity_findings": {
+            "CRITICAL": 0
+          },
           "default_breached": true
         }
       },

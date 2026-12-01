@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Fails when the planted TruffleHog value appears in the log of any TruffleHog
 # job of the current run attempt. It lists the attempt's jobs through the
-# Actions API, downloads the log of each job whose name ends in "TruffleHog" and
-# that ran (a skipped job has no log), and
-# searches it with grep -F. The value is read from the fixture file at run time
-# and never printed.
+# Actions API, downloads the log of each completed job that ran (a skipped job
+# has no log) whose name ends in "TruffleHog" or is "Gate tests (trufflehog)",
+# the one job where a verifier confirms the planted value, and searches it
+# with grep -F. The value is read from the fixture file at run time and never
+# printed. The calling job needs every such job, so all have completed.
 #
 # Usage: tests/e2e/check-logs.sh
 #
@@ -28,8 +29,9 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 printf '%s\n' "$value" >"$work/pattern"
 
-jobs=$(gh api --paginate "repos/$repository/actions/runs/$run_id/attempts/$attempt/jobs?per_page=100" \
-  --jq '.jobs[] | select((.name | test("TruffleHog$")) and .conclusion != "skipped") | [(.id | tostring), .name] | @tsv')
+jobs=$(gh api --paginate "repos/$repository/actions/runs/$run_id/attempts/$attempt/jobs?per_page=100" --jq '.jobs[]' |
+  jq -r 'select((.name | test("TruffleHog$|^Gate tests \\(trufflehog\\)$")) and .status == "completed" and .conclusion != "skipped")
+    | [(.id | tostring), .name] | @tsv')
 [[ -n $jobs ]] || {
   echo "::error title=E2E logs::no TruffleHog job in run $run_id attempt $attempt"
   exit 1

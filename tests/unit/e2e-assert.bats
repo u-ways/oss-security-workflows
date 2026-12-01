@@ -115,7 +115,7 @@ HANDLER
   assert_success
 }
 
-@test "TruffleHog expectations: at least one finding, one TH- fingerprint, all under the planted fixture, no native report" {
+@test "TruffleHog expectations: at least one unknown finding, one TH- fingerprint, all under the planted fixture, no native report" {
   jq '.findings = [.findings[] | .location.path = "tests/fixtures/trufflehog/planted/settings.env"]' "$OSW_SAMPLES/trufflehog/unknown.golden.json" >"$reports/trufflehog.scan.e2e-trufflehog-planted.json"
   jq '{calls: {"e2e-trufflehog-planted": .calls["e2e-trufflehog-planted"]}}' "$OSW_REPO_ROOT/tests/e2e/expectations.json" >"$expectations"
   assert_e2e OSW_PLANTED_SECRET=not-in-any-report
@@ -126,9 +126,16 @@ HANDLER
   assert_e2e OSW_PLANTED_SECRET=not-in-any-report
   assert_failure
   assert_output_contains "the artifact trufflehog.scan.e2e-trufflehog-planted.native.json must not exist" "has several finding IDs, expected one" "has a finding at app/secret.env, outside tests/fixtures/trufflehog/planted/"
+  # A verified finding (CRITICAL) means the unreachable verifier answered: the e2e leg must report unknown only.
+  rm -f "$reports/trufflehog.scan.e2e-trufflehog-planted.native.json"
+  jq '.findings = [.findings[] | .location.path = "tests/fixtures/trufflehog/planted/settings.env"] | .findings[0].severity = "CRITICAL" | .findings[0].title = "OswFixtureToken secret, verified"' \
+    "$OSW_SAMPLES/trufflehog/unknown.golden.json" >"$reports/trufflehog.scan.e2e-trufflehog-planted.json"
+  assert_e2e OSW_PLANTED_SECRET=not-in-any-report
+  assert_failure
+  assert_output_contains "has 1 CRITICAL findings, expected at most 0"
 }
 
-@test "the leak check finds the planted value in a staged report and the log check reads every TruffleHog job log" {
+@test "the leak check finds the planted value in a staged report and the log check reads every completed TruffleHog job log" {
   runner="$BATS_TEST_TMPDIR/runner"
   report="$runner/osw/report/trufflehog.scan.gate-trufflehog"
   mkdir -p "$report"
@@ -143,18 +150,31 @@ HANDLER
   assert_failure
   refute_output_contains "$token"
   osw_use_stubs gh
+  # The jobs API answer after --jq '.jobs[]': one object per job.
+  cat >"$BATS_TEST_TMPDIR/jobs.json" <<'JOBS'
+{"id": 11, "name": "E2E optional planted (trufflehog) / TruffleHog", "status": "completed", "conclusion": "success"}
+{"id": 12, "name": "E2E optional clean (trufflehog) / TruffleHog", "status": "completed", "conclusion": "success"}
+{"id": 13, "name": "Gate tests (trufflehog)", "status": "completed", "conclusion": "success"}
+{"id": 14, "name": "Security / TruffleHog", "status": "completed", "conclusion": "success"}
+{"id": 15, "name": "E2E planted (sca) / TruffleHog", "status": "completed", "conclusion": "skipped"}
+{"id": 16, "name": "Gate tests (gitleaks)", "status": "completed", "conclusion": "success"}
+{"id": 17, "name": "Other / TruffleHog", "status": "in_progress", "conclusion": null}
+JOBS
   osw_stub_handler gh <<HANDLER
 case "\$*" in
-  *"/attempts/2/jobs"*) printf '11\tE2E optional planted (trufflehog) / TruffleHog\n12\tE2E optional clean (trufflehog) / TruffleHog\n' ;;
-  *"/jobs/11/logs"*) echo "clean log" ;;
-  *"/jobs/12/logs"*) echo "leaked $token" ;;
+  *"/attempts/2/jobs"*) cat "$BATS_TEST_TMPDIR/jobs.json" ;;
+  *"/jobs/12/logs"* | *"/jobs/13/logs"*) echo "leaked $token" ;;
+  *"/logs"*) echo "clean log" ;;
 esac
 HANDLER
   osw_run GITHUB_REPOSITORY=u-ways/example GITHUB_RUN_ID=5 GITHUB_RUN_ATTEMPT=2 OSW_PLANTED_FILE="$BATS_TEST_TMPDIR/settings.env" PATH="$PATH" "$OSW_REPO_ROOT/tests/e2e/check-logs.sh"
   assert_failure
   assert_output_contains "ok: the planted value is absent from the log of E2E optional planted (trufflehog) / TruffleHog" \
-    "the planted TruffleHog value appears in the log of E2E optional clean (trufflehog) / TruffleHog"
-  refute_output_contains "$token"
+    "the planted TruffleHog value appears in the log of E2E optional clean (trufflehog) / TruffleHog" \
+    "the planted TruffleHog value appears in the log of Gate tests (trufflehog)" \
+    "ok: the planted value is absent from the log of Security / TruffleHog"
+  refute_output_contains "$token" "E2E planted (sca) / TruffleHog" "Gate tests (gitleaks)" "Other / TruffleHog"
+  refute_file_contains "$STUB_LOG" "/jobs/15/logs" "/jobs/16/logs" "/jobs/17/logs"
 }
 
 @test "a call's checks run even when it expects no particular ID" {

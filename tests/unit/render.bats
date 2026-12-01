@@ -101,3 +101,24 @@ render() { # render <doc file> [ctx json]
     refute_output_contains "/blob/" "](GET"
   done
 }
+
+@test "a malicious package is labelled and blocking in the summary and the comment" {
+  for marker in false true; do
+    run render "$OSW_SAMPLES/osv-scanner/planted.golden.json" "$(jq -c --argjson m "$marker" '.label = "OSV-Scanner" | .marker = $m' <<<"$ctx")"
+    assert_success
+    row=$(grep -F '| [MAL-2025-20690](https://osv.dev/vulnerability/MAL-2025-20690) |' <<<"$output")
+    [[ $row == '| CRITICAL |'* && $row == *'| Malicious package: flatmap-stream | **blocking** |' ]] ||
+      fail "marker $marker: no blocking CRITICAL row titled Malicious package: flatmap-stream in: $output"
+  done
+  assert_output_contains "<!-- oss-security-workflows:osv-scanner -->" "> [!CAUTION]"
+}
+
+@test "code-quality findings are labelled in the summary and the comment, and never block" {
+  for marker in false true; do
+    run render "$OSW_SAMPLES/codeql/python-quality.golden.json" "$(jq -c --argjson m "$marker" '.label = "CodeQL" | .marker = $m' <<<"$ctx")"
+    assert_success
+    assert_output_contains "| UNKNOWN | py/unused-import | [util.py:1](https://github.com/u-ways/example/blob/0123456789abcdef0123456789abcdef01234567/util.py#L1) | — | Code quality: Unused import | not blocking |" \
+      "3 active findings, none breaching the gate \`HIGH\` (\`codeql-fail-on\`)."
+    refute_output_contains "**blocking**" "> [!CAUTION]"
+  done
+}
