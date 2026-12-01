@@ -19,7 +19,7 @@
       ],
       "rule": null,
       "severity": "CRITICAL",
-      "title": "Hostile <img src=x onerror=alert(1)> | `rm -rf` & more\nsecond line",
+      "title": "Hostile <img src=x onerror=alert(1)> | `rm -rf` & more\nsecond line, see [docs](http://evil.example/x) ![p](http://evil.example/p.png) @octocat",
       "location": {
         "path": "src/app.py",
         "line": 12

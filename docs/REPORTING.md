@@ -42,8 +42,10 @@ Each tool run produces `<tool>.scan[.<slug>].json` with
 ```
 
 - `severity` is `CRITICAL`, `HIGH`, `MEDIUM`, `LOW` or `UNKNOWN`.
-- `location.path` is relative to the repository root. A finding has a location,
-  a package, or both.
+- `location.path` is relative to the repository root. For an image
+  (`target.kind: image`) it is the path inside the image, without its leading
+  `/`, and it is never linked to the repository. A finding has a location, a
+  package, or both.
 - `fixable` is `true` when a fixed version exists.
 - `excluded` is `null`, `{"by": "exclusion", "until": "YYYY-MM-DD", "reason": "…"}`
   or `{"by": "path", "path": "<prefix>"}`. Excluded findings stay in every report.
@@ -117,10 +119,12 @@ Target `<ref>` · commit `<head sha 7>` · gate `HIGH|fixed` (`sca-fail-on`)
 The summary is the same body without the marker. Only a bot-authored comment
 whose first line is the marker is updated. A comment is created only when there
 are active findings; an existing one is updated to say the latest run found
-none. Every value taken from a report is escaped (`&`, `<`, `>`, `|` and
-backticks), line breaks become spaces, fields are cut to 200 characters, only
-`https` links are kept, and a body stays below 60,000 characters. Findings link
-to the pull request's head commit.
+none. Every value taken from a report is escaped (`&`, `<`, `>`, `|`, `[`, `]`
+and backticks), so report text forms no HTML, link or image; a zero-width space
+follows every `@`, so it mentions no one; line breaks become spaces, fields are
+cut to 200 characters, only `https` links are kept, and a body stays below
+60,000 characters. Repository findings link to the pull request's head commit;
+image findings are not linked.
 
 ## Gates
 
@@ -184,7 +188,9 @@ or commas; each entry is trimmed and empty entries are dropped. A finding whose
 location is an entry or lies under it is excluded by path in every scanner, and
 scanners skip those paths where they can, translating each entry to their own
 path base. `.oss-security-workflows/`, where the workflow checks out its own
-actions, is always excluded.
+actions, is always excluded. Image findings are never excluded by path: their
+locations are paths inside the image, so an entry such as `app` must not hide
+`app/lib/…` in an image built with `WORKDIR /app`.
 
 ## Uploads never decide the result
 

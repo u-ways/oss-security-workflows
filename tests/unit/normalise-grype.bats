@@ -54,3 +54,23 @@ finalise() { # finalise <document> <gate input> <fail-on>: the published documen
   run normalise "$OSW_SAMPLES/grype/sca-planted.native.json" .
   assert_equal "$(jq -r '[.findings[].location.path] | unique | join(",")' <<<"$output")" "package-lock.json,requirements.txt"
 }
+
+@test "an image finding is never excluded by a repository path that matches its path inside the image" {
+  jq -n '{descriptor: {version: "0.0.0"}, matches: [
+    {vulnerability: {id: "CVE-2020-1747", severity: "Critical", fix: {state: "fixed", versions: ["5.3.1"]}},
+     artifact: {name: "pyyaml", version: "5.3", type: "python", locations: [{path: "/app/lib/python3.12/site-packages/PyYAML-5.3.dist-info/METADATA"}]}}]}' >"$BATS_TEST_TMPDIR/native.json"
+  jq --arg wd "" --arg tool grype-image --arg scan container-scan --arg kind image --arg ref ghcr.io/u-ways/example:1 \
+    -f "$OSW_ACTIONS/grype/normalise.jq" "$BATS_TEST_TMPDIR/native.json" >"$BATS_TEST_TMPDIR/pre.json"
+  run jq -c -L "$OSW_LIB" \
+    'include "findings"; finalise(["app", ".oss-security-workflows"]; []; "container-scan-fail-on"; "CRITICAL|fixed"; "2026-12-01") | [.findings[0].location.path, .findings[0].excluded, .gate.breached, .gate.blocking]' \
+    "$BATS_TEST_TMPDIR/pre.json"
+  assert_success
+  assert_equal "$output" '["app/lib/python3.12/site-packages/PyYAML-5.3.dist-info/METADATA",null,true,1]'
+}
+
+@test "a repository finding under the same path is still excluded by path" {
+  run jq -c -L "$OSW_LIB" \
+    'include "findings"; finalise(["tests/fixtures"]; []; "sca-fail-on"; "HIGH|fixed"; "2026-12-01") | [(.findings | map(.excluded.by) | unique), .gate.breached]' \
+    <(normalise "$OSW_SAMPLES/grype/sca-planted.native.json" tests/fixtures/sca/planted)
+  assert_equal "$output" '[["path"],false]'
+}

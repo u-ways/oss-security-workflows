@@ -1,8 +1,9 @@
 # Markdown for the step summary and the sticky pull request comment, rendered
 # from a finalised findings document. Every value from a report is escaped:
-# & < > | and backticks are neutralised, line breaks become spaces, fields are
-# cut to 200 characters, and only https links are kept. A body stays below
-# 60,000 characters and says when it was truncated.
+# & < > | [ ] and backticks are neutralised, so report text cannot form HTML,
+# links or images; a zero-width space after every @ stops mentions; line breaks
+# become spaces, fields are cut to 200 characters, and only https links are
+# kept. A body stays below 60,000 characters and says when it was truncated.
 #
 # $ctx: {label, marker, slug, server_url, repository, head_sha, run_url, workflow_sha}
 # Needs: include "gate"; (run jq with -L on this directory).
@@ -17,7 +18,8 @@ def md_escape:
   tostring
   | gsub("[\r\n\t]+"; " ")
   | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;")
-  | gsub("\\|"; "\\|") | gsub("`"; "&#96;");
+  | gsub("\\|"; "\\|") | gsub("`"; "&#96;")
+  | gsub("\\["; "&#91;") | gsub("]"; "&#93;") | gsub("@"; "@&#8203;");
 def md_text: md_cut | md_escape;
 # md_code: an inline code span; md_cell_code also escapes | for table cells.
 def md_code: "`" + (md_cut | gsub("[\r\n\t]+"; " ") | gsub("`"; "'")) + "`";
@@ -28,9 +30,10 @@ def md_link($text; $url):
 def short_sha: (. // "") | tostring | .[0:7];
 def plural($n; $one; $many): "\($n) \(if $n == 1 then $one else $many end)";
 
-# file_url($ctx): the location at the pull request head commit, or null.
+# file_url($ctx): the location at the pull request head commit, or null. An
+# image finding's path lies inside the image, so it is never linked.
 def file_url($ctx):
-  if ($ctx.repository // "") != "" and ($ctx.head_sha // "") != "" and (.location.path // null) != null then
+  if ($ctx.target_kind // "") != "image" and ($ctx.repository // "") != "" and ($ctx.head_sha // "") != "" and (.location.path // null) != null then
     "\($ctx.server_url)/\($ctx.repository)/blob/\($ctx.head_sha)/\(.location.path)" + (if .location.line != null then "#L\(.location.line)" else "" end)
   else null end;
 
@@ -72,6 +75,7 @@ def callout:
 
 def body($ctx; $rows):
   . as $doc
+  | ($ctx + {target_kind: ($doc.target.kind // "")}) as $ctx
   | ([$doc.findings[] | select(.excluded == null)] + [$doc.findings[] | select(.excluded != null)]) as $ordered
   | ($ordered | length) as $total
   | [

@@ -113,11 +113,15 @@ On `pull_request` events with `post-pr-comment: true` (the default), each tool S
 - **THEN** it warns that the comment could not be posted and exits successfully
 
 ### Requirement: Comment and summary content is rendered safely
-Every value taken from a report SHALL be escaped before it reaches Markdown: `&`, `<`, `>`, `|` and backticks neutralised, line breaks replaced, each field cut to 200 characters, and links kept only when they use `https`. A comment SHALL stay below 60,000 characters and say when it was truncated. Findings links SHALL point at the pull request head commit.
+Every value taken from a report SHALL be escaped before it reaches Markdown: `&`, `<`, `>`, `|`, `[`, `]` and backticks neutralised so that report text forms no HTML, link or image, `@` followed by a zero-width space so that it mentions no one, line breaks replaced, each field cut to 200 characters, and links kept only when they use `https`. A comment SHALL stay below 60,000 characters and say when it was truncated. Findings links SHALL point at the pull request head commit, and only for repository findings.
 
 #### Scenario: Hostile package name
 - **WHEN** a finding's title contains `<img src=x onerror=alert(1)>` and a `|`
 - **THEN** the rendered comment shows the text literally and the table keeps its columns
+
+#### Scenario: Links and mentions in report text
+- **WHEN** a finding's title contains `see [docs](http://evil.example/x) ![p](http://evil.example/p.png) @octocat`
+- **THEN** the rendered comment shows the text with no link, no image and no mention
 
 ### Requirement: Severity gates use one grammar
 Each scan SHALL have a `<scan>-fail-on` input taking `CRITICAL`, `HIGH`, `MEDIUM`, `LOW` (case-insensitive) or empty for report only. Gates of scans whose findings carry fixed-version data SHALL also accept a `|fixed` suffix, which counts only findings with a fixed version; in this change those are `sca-fail-on` and `container-scan-fail-on`, and later changes MAY add others. A scan SHALL fail when an active finding is at or above the level; `UNKNOWN` findings SHALL never fail a gate.
@@ -164,7 +168,7 @@ Each scan SHALL have a `<scan>-exclusions` input of lines `ID,YYYY-MM-DD[,reason
 - **THEN** `Plan` fails, saying exclusions may last at most 366 days
 
 ### Requirement: Path exclusions apply to every scanner
-`exclude-paths` SHALL take repository-relative path prefixes, separated by newlines or commas. Each entry SHALL be trimmed of surrounding whitespace and empty entries SHALL be dropped before validation. A finding whose location is an entry or lies under it SHALL be marked excluded by path in every scanner, and scanners SHALL skip those paths where they support it, translating each entry to the scanner's own path base. `.oss-security-workflows/` SHALL always be excluded.
+`exclude-paths` SHALL take repository-relative path prefixes, separated by newlines or commas. Each entry SHALL be trimmed of surrounding whitespace and empty entries SHALL be dropped before validation. A finding whose location is an entry or lies under it SHALL be marked excluded by path in every scanner, and scanners SHALL skip those paths where they support it, translating each entry to the scanner's own path base. `.oss-security-workflows/` SHALL always be excluded. Findings of an image (`target.kind: image`), whose locations are paths inside the image, SHALL never be excluded by path.
 
 #### Scenario: Fixture directory
 - **WHEN** `exclude-paths: tests/fixtures` and gitleaks finds a secret in `tests/fixtures/secrets/planted/settings.py`
@@ -173,6 +177,10 @@ Each scan SHALL have a `<scan>-exclusions` input of lines `ID,YYYY-MM-DD[,reason
 #### Scenario: Comma-separated entries with spaces
 - **WHEN** a caller sets `exclude-paths: tests/fixtures, tests/samples, tests/sast-rules`
 - **THEN** `Plan` succeeds and its `exclude-paths` output holds `tests/fixtures`, `tests/samples`, `tests/sast-rules` and `.oss-security-workflows`, one per line
+
+#### Scenario: Image path that starts with an entry
+- **WHEN** a caller sets `exclude-paths: app` and the container scan finds a fixable `CRITICAL` in `/app/lib/python3.12/site-packages/PyYAML-5.3.dist-info/METADATA` inside the image
+- **THEN** the finding is not excluded and `container-scan-fail-on: CRITICAL|fixed` is breached
 
 #### Scenario: Exclusions under a working directory
 - **WHEN** the unit tests translate `exclude-paths: services/api/tests, docs` for syft with `working-directory: services/api`

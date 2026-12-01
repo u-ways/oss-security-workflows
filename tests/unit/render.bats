@@ -27,6 +27,9 @@ render() { # render <doc file> [ctx json]
   osw_golden "$BATS_TEST_TMPDIR/out.md" "$OSW_SAMPLES/render/hostile.golden.md"
   refute_file_contains "$BATS_TEST_TMPDIR/out.md" "<img" "javascript:"
   assert_file_contains "$BATS_TEST_TMPDIR/out.md" "&lt;img src=x onerror=alert(1)&gt; \\| &#96;rm -rf&#96; &amp; more second line"
+  # Report text forms no link, image or mention.
+  refute_file_contains "$BATS_TEST_TMPDIR/out.md" "[docs](" "![p](" "@octocat"
+  assert_file_contains "$BATS_TEST_TMPDIR/out.md" "see &#91;docs&#93;(http://evil.example/x) !&#91;p&#93;(http://evil.example/p.png) @&#8203;octocat"
   row=$(grep '^| CRITICAL |' "$BATS_TEST_TMPDIR/out.md")
   # 6 columns: 7 unescaped pipes.
   unescaped=${row//\\|/}
@@ -36,6 +39,15 @@ render() { # render <doc file> [ctx json]
 @test "findings link to the pull request head commit" {
   run render "$OSW_SAMPLES/render/hostile.json"
   assert_output_contains "(https://github.com/u-ways/example/blob/0123456789abcdef0123456789abcdef01234567/src/app.py#L12)"
+}
+
+@test "an image finding's path is shown inside the image, never linked into the repository" {
+  jq '.target = {kind: "image", ref: "ghcr.io/u-ways/example:1"} | .findings[0].location = {path: "app/lib/python3.12/site-packages/PyYAML-5.3.dist-info/METADATA", line: null}
+    | .findings[0].package = {name: "pyyaml", version: "5.3", type: "python", purl: null, fixed_in: ["5.3.1"]}' \
+    "$OSW_SAMPLES/render/hostile.json" >"$BATS_TEST_TMPDIR/image.json"
+  run render "$BATS_TEST_TMPDIR/image.json"
+  assert_output_contains "| pyyaml 5.3 · \`app/lib/python3.12/site-packages/PyYAML-5.3.dist-info/METADATA\` |"
+  refute_output_contains "/blob/"
 }
 
 @test "only excluded findings render a NOTE" {

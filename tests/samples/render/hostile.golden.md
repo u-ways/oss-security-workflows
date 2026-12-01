@@ -15,7 +15,7 @@ Target `tests/fixtures/sca/planted` · commit `0123456` · gate `HIGH` (`sast-fa
 
 | Severity | ID | Package or location | Fixed in | Title | Status |
 |---|---|---|---|---|---|
-| CRITICAL | rule-x | [src/app.py:12](https://github.com/u-ways/example/blob/0123456789abcdef0123456789abcdef01234567/src/app.py#L12) | — | Hostile &lt;img src=x onerror=alert(1)&gt; \| &#96;rm -rf&#96; &amp; more second line | **blocking** |
+| CRITICAL | rule-x | [src/app.py:12](https://github.com/u-ways/example/blob/0123456789abcdef0123456789abcdef01234567/src/app.py#L12) | — | Hostile &lt;img src=x onerror=alert(1)&gt; \| &#96;rm -rf&#96; &amp; more second line, see &#91;docs&#93;(http://evil.example/x) !&#91;p&#93;(http://evil.example/p.png) @&#8203;octocat | **blocking** |
 
 </details>
 

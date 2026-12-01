@@ -63,8 +63,10 @@ def count_findings:
   };
 
 # finalise($prefixes; $active; $input; $fail_on; $today): the published document.
+# Path exclusions apply to repository findings only: an image finding's location
+# is a path inside the image, which a repository prefix must never exclude.
 def finalise($prefixes; $active; $input; $fail_on; $today):
-  mark_paths($prefixes)
+  (if .target.kind == "image" then . else mark_paths($prefixes) end)
   | mark_exclusions($active)
   | sort_findings
   | count_findings
