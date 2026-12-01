@@ -1,0 +1,17 @@
+{
+  "description": "A tampered copy for the action tests: grype's digest is wrong on purpose.",
+  "tools": {
+    "grype": {
+      "role": "scanner",
+      "repository": "anchore/grype",
+      "version": "0.122.1",
+      "asset": "grype_{version}_linux_amd64.tar.gz",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "binary": "grype",
+      "version-command": [
+        "grype",
+        "version"
+      ]
+    }
+  }
+}

@@ -98,10 +98,81 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: just verify-versions
 
+  action-tests:
+    name: "Action tests"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Install pinned tools"
+        uses: ./.github/actions/setup-tools
+        with:
+          tools: just
+      - name: "Report a stored document with a High finding and fail-on HIGH"
+        uses: ./.github/actions/report-findings
+        with:
+          tool: grype
+          scan: sca
+          document: tests/samples/report-findings/grype.pre.json
+          fail-on: HIGH
+          artifact-slug: action-tests
+          artifact-retention-days: 1
+          post-pr-comment: "false"
+      - name: "Enforce the gates (expected to fail)"
+        id: gate-breach
+        continue-on-error: true
+        uses: ./.github/actions/enforce-gates
+      - name: "Assert the gate breach failed the enforce step"
+        env:
+          OUTCOME: ${{ steps.gate-breach.outcome }}
+        run: just assert-outcome "$OUTCOME" failure
+      - name: "Report a tool once"
+        uses: ./.github/actions/report-findings
+        with:
+          tool: gitleaks
+          scan: secrets
+          document: tests/samples/report-findings/grype.pre.json
+          artifact-slug: action-tests
+          artifact-retention-days: 1
+          post-pr-comment: "false"
+      - name: "Report the same tool and slug again (expected to fail)"
+        id: duplicate-name
+        continue-on-error: true
+        uses: ./.github/actions/report-findings
+        with:
+          tool: gitleaks
+          scan: secrets
+          document: tests/samples/report-findings/grype.pre.json
+          artifact-slug: action-tests
+          artifact-retention-days: 1
+          post-pr-comment: "false"
+      - name: "Assert the duplicate name failed before uploading"
+        env:
+          OUTCOME: ${{ steps.duplicate-name.outcome }}
+        run: just assert-outcome "$OUTCOME" failure
+      - name: "Install grype from a tampered versions file (expected to fail)"
+        id: digest-mismatch
+        continue-on-error: true
+        uses: ./.github/actions/setup-tools
+        env:
+          OSW_VERSIONS_FILE: tests/samples/setup-tools/versions-tampered.json
+        with:
+          tools: grype
+      - name: "Assert the digest mismatch failed the install"
+        env:
+          OUTCOME: ${{ steps.digest-mismatch.outcome }}
+        run: just assert-outcome "$OUTCOME" failure
+
   checks:
     name: "Checks"
     if: ${{ always() }}
-    needs: [lint, unit, specs, versions]
+    needs: [lint, unit, specs, versions, action-tests]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
