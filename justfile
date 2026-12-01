@@ -92,6 +92,14 @@ assert-e2e reports needs="{}":
 assert-gate-failure scan outcome errors:
     ./tests/e2e/assert-gate-failure.sh "$1" "$2" "$3"
 
+# Show how the live repository rulesets differ from .github/rulesets (needs gh).
+plan-rulesets:
+    ./scripts/rulesets.sh plan
+
+# Create or update the repository rulesets from .github/rulesets (needs an admin token).
+apply-rulesets:
+    ./scripts/rulesets.sh apply
+
 # Draft the next patch release for the current commit (draft-release.yml runs this on main).
 draft-release:
     ./scripts/draft-release.sh
