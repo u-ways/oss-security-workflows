@@ -1,0 +1,87 @@
+name: "SBOM attestation"
+description: "Signs the container scan's image SBOM against the image digest with actions/attest, pushing nothing to any registry."
+inputs:
+  sbom-artifact:
+    description: "The container scan's image-sbom-artifact output."
+    required: false
+    default: ""
+  image:
+    description: "The plan's image-ref, which carries a sha256 digest."
+    required: true
+  visibility:
+    description: "The plan's visibility output."
+    required: false
+    default: ""
+  workflow-repository:
+    description: "This workflow's repository (job.workflow_repository), the signer in the verify command."
+    required: false
+    default: "u-ways/oss-security-workflows"
+outputs:
+  attestation-id:
+    description: "The ID actions/attest returned."
+    value: ${{ steps.attest.outputs.attestation-id }}
+  attestation-url:
+    description: "The URL actions/attest returned."
+    value: ${{ steps.attest.outputs.attestation-url }}
+  detail:
+    description: "What was signed and where to see it, or the stage that failed."
+    value: ${{ steps.detail.outputs.detail }}
+runs:
+  using: "composite"
+  steps:
+    - name: "Check the SBOM artifact, the OIDC grant and the subject"
+      id: preflight
+      shell: bash
+      env:
+        OSW_SBOM_ARTIFACT: ${{ inputs.sbom-artifact }}
+        OSW_IMAGE: ${{ inputs.image }}
+        OSW_VISIBILITY: ${{ inputs.visibility }}
+      run: '"${GITHUB_ACTION_PATH}/preflight.sh"'
+    - name: "Download the image SBOM"
+      id: download
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: ${{ inputs.sbom-artifact }}
+        path: ${{ runner.temp }}/osw/attest-sbom
+    - name: "Check the SBOM"
+      id: check
+      shell: bash
+      env:
+        OSW_SBOM: ${{ runner.temp }}/osw/attest-sbom/${{ inputs.sbom-artifact }}
+      run: '"${GITHUB_ACTION_PATH}/check-sbom.sh" "$OSW_SBOM"'
+    - name: "Sign the SBOM attestation"
+      id: attest
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      with:
+        subject-name: ${{ steps.preflight.outputs.subject-name }}
+        subject-digest: ${{ steps.preflight.outputs.subject-digest }}
+        sbom-path: ${{ runner.temp }}/osw/attest-sbom/${{ inputs.sbom-artifact }}
+        push-to-registry: false
+        create-storage-record: false
+        show-summary: true
+    - name: "Summarise the attestation"
+      shell: bash
+      env:
+        OSW_SUBJECT_NAME: ${{ steps.preflight.outputs.subject-name }}
+        OSW_SUBJECT_DIGEST: ${{ steps.preflight.outputs.subject-digest }}
+        OSW_ATTESTATION_URL: ${{ steps.attest.outputs.attestation-url }}
+        OSW_ATTESTATION_ID: ${{ steps.attest.outputs.attestation-id }}
+        OSW_WORKFLOW_REPOSITORY: ${{ inputs.workflow-repository }}
+      run: '"${GITHUB_ACTION_PATH}/summary.sh"'
+    - name: "Repeat the permission hint after a refused signing"
+      if: ${{ failure() && steps.attest.outcome == 'failure' }}
+      shell: bash
+      run: '"${GITHUB_ACTION_PATH}/detail.sh" hint'
+    - name: "Record the attestation detail"
+      id: detail
+      if: ${{ always() }}
+      shell: bash
+      env:
+        OSW_PREFLIGHT_OUTCOME: ${{ steps.preflight.outcome }}
+        OSW_DOWNLOAD_OUTCOME: ${{ steps.download.outcome }}
+        OSW_CHECK_OUTCOME: ${{ steps.check.outcome }}
+        OSW_ATTEST_OUTCOME: ${{ steps.attest.outcome }}
+        OSW_SUBJECT_NAME: ${{ steps.preflight.outputs.subject-name }}
+        OSW_SUBJECT_DIGEST: ${{ steps.preflight.outputs.subject-digest }}
+        OSW_ATTESTATION_URL: ${{ steps.attest.outputs.attestation-url }}
+      run: '"${GITHUB_ACTION_PATH}/detail.sh" detail'

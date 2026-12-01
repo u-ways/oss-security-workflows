@@ -73,3 +73,9 @@ Renovate proposes new tool versions in `versions.json` and new action digests,
 each at least 7 days after its release. It cannot compute release asset digests,
 so the `Versions` job fails on a tool update until someone checks out the pull
 request, runs `just pin-versions`, and pushes the new digests.
+
+Image pins are digests. Upstream rebuilds version tags such as ZAP's `2.17.0`,
+so `just verify-versions` requires only that the pinned digest still resolves
+and that its image is at least 7 days old. When the tag names a newer digest,
+`Versions` passes with a warning that names it; run `just pin-versions` once
+that image is 7 days old, or take Renovate's digest update.

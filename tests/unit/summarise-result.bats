@@ -109,3 +109,53 @@ all_pass() {
   assert_failure
   assert_output_contains "IaC failed: the job failed before its gates; see its log"
 }
+
+# --- optional scanners --------------------------------------------------------
+
+# optional <job> <result> [outputs json]: add one optional job to a needs object.
+optional() {
+  jq -c --arg k "$1" --arg r "$2" --argjson o "${3:-{\}}" '. + {($k): {result: $r, outputs: $o}}'
+}
+
+@test "every optional scan is labelled, and a skipped one shows its reason" {
+  local n
+  n=$(all_pass | optional osv-scanner skipped | optional codeql skipped | optional trufflehog skipped | optional zap skipped | optional attest-sbom skipped)
+  reasons='{"osv-scanner":"turned off (osv-scanner: false)","codeql":"runs only on public repositories","trufflehog":"skipped in the merge queue: the pull request was already scanned (set scan-in-merge-queue to scan here)","zap":"turned off (zap: false)","attest-sbom":"runs only outside pull requests and the merge queue"}'
+  summarise "$n"
+  assert_success
+  assert_output_contains "| OSV-Scanner | skipped | turned off (osv-scanner: false) |" "| CodeQL | skipped | runs only on public repositories |" \
+    "| TruffleHog | skipped | skipped in the merge queue" "| ZAP API scan | skipped | turned off (zap: false) |" \
+    "| SBOM attestation | skipped | runs only outside pull requests and the merge queue |"
+}
+
+@test "an optional scan's success, failure and cancellation are reported" {
+  local n
+  n=$(all_pass | optional zap success '{"summary":"{\"zap\":{\"counts\":{},\"blocking\":0,\"gate\":\"passed\"}}"}' |
+    optional trufflehog failure '{"summary":"{\"trufflehog\":{\"counts\":{},\"blocking\":2,\"gate\":\"failed\"}}"}' |
+    optional codeql cancelled)
+  summarise "$n" "$(jq -c '. + {zap: true, trufflehog: true, codeql: true}' <<<"$run_all")"
+  assert_failure
+  assert_output_contains "| ZAP API scan | passed | zap passed |" "| TruffleHog | failed | trufflehog failed (2 blocking) |" \
+    "| CodeQL | failed | cancelled, for example by its timeout |" "::error title=Security::TruffleHog failed: trufflehog failed (2 blocking)" \
+    "::error title=Security::CodeQL failed"
+  assert_equal "$(osw_output_get "$out" results | jq -r '.codeql.result')" failed
+}
+
+@test "a planned optional scan that was skipped fails Result" {
+  summarise "$(all_pass | optional osv-scanner skipped)" "$(jq -c '. + {"osv-scanner": true}' <<<"$run_all")"
+  assert_failure
+  assert_output_contains "| OSV-Scanner | failed | planned but did not run |"
+}
+
+@test "the attestation row shows the subject with its digest and the URL, or the stage that failed" {
+  local digest=sha256:ee6521f290b2168b6e0935a181d4cff9be1ac3f505666ef0e3c98fae8199917a
+  summarise "$(all_pass | optional attest-sbom success "{\"detail\":\"ghcr.io/u-ways/example@$digest https://github.com/u-ways/example/attestations/42\"}")" \
+    "$(jq -c '. + {"attest-sbom": true}' <<<"$run_all")"
+  assert_success
+  assert_output_contains "| SBOM attestation | passed | ghcr.io/u-ways/example@$digest https://github.com/u-ways/example/attestations/42 |"
+  summarise "$(all_pass | optional attest-sbom failure '{"detail":"signing failed"}')" "$(jq -c '. + {"attest-sbom": true}' <<<"$run_all")"
+  assert_failure
+  assert_output_contains "| SBOM attestation | failed | signing failed |" "::error title=Security::SBOM attestation failed: signing failed"
+  summarise "$(all_pass | optional attest-sbom failure '{"detail":"preflight failed"}')" "$(jq -c '. + {"attest-sbom": true}' <<<"$run_all")"
+  assert_output_contains "| SBOM attestation | failed | preflight failed |"
+}

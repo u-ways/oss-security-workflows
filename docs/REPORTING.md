@@ -46,6 +46,14 @@ Each tool run produces `<tool>.scan[.<slug>].json` with
   (`target.kind: image`) it is the path inside the image, without its leading
   `/`, and it is never linked to the repository. A finding has a location, a
   package, or both.
+- `location.endpoint` locates a finding in a running service instead of a file:
+  the HTTP method and URL path, without host or query, such as `GET /echo`
+  (ZAP). It is shown as text, never linked, and never matched against
+  `exclude-paths`.
+- Two title prefixes label findings in every view: `Malicious package: ` for an
+  OSV-Scanner finding with a `MAL-` advisory (always `CRITICAL`), and
+  `Code quality: ` for a CodeQL result whose rule has no security severity
+  (always `UNKNOWN`, so it never gates).
 - `fixable` is `true` when a fixed version exists.
 - `excluded` is `null`, `{"by": "exclusion", "until": "YYYY-MM-DD", "reason": "…"}`
   or `{"by": "path", "path": "<prefix>"}`. Excluded findings stay in every report.
@@ -64,7 +72,7 @@ archiving, so it needs `actions/download-artifact` v8 or later:
 |---|---|
 | `<tool>.scan[.<slug>].json` | The findings document. |
 | `<tool>.scan[.<slug>].sarif` | SARIF 2.1.0, for tools that produce SARIF. |
-| `<tool>.scan[.<slug>].native.json` | The tool's own JSON report, for tools that have one. |
+| `<tool>.scan[.<slug>].native.json` | The tool's own JSON report, for tools that have one that cannot hold secret values. TruffleHog's holds the raw secrets, so it is never uploaded; ZAP's is uploaded only after `reduce.jq` keeps an allow-list of fields. |
 | `syft.sbom[.<slug>].cdx.json`, `syft.sbom[.<slug>].syft.json` | The repository SBOM (CycloneDX 1.6 and syft JSON). |
 | `syft-image.sbom[.<slug>].cdx.json`, `syft-image.sbom[.<slug>].syft.json` | The scanned image's SBOM. |
 
@@ -85,14 +93,17 @@ one from an earlier attempt (a re-run) only warns.
 | Tools | SARIF |
 |---|---|
 | opengrep, checkov | Native SARIF from the same run, with locations rewritten to repository-relative paths. |
-| grype, grype-image, gitleaks, hadolint, zizmor, actionlint, dependency-review | Derived from the findings document, so the rule IDs are the finding IDs. |
-| grant, scorecard | None in v1: their findings have no file location. |
+| codeql | Native SARIF, one run per analysed language, with repository-relative locations. |
+| grype, grype-image, gitleaks, hadolint, zizmor, actionlint, dependency-review, osv-scanner, trufflehog | Derived from the findings document, so the rule IDs are the finding IDs. |
+| grant, scorecard, zap | None in v1: their findings have no file location. |
 
 The SARIF artifact keeps every result and marks excluded ones with a
 `suppressions` entry. With `upload-sarif: true` the SARIF is uploaded to Code
 Scanning under the category `<tool>` or `<tool>-<slug>`, without excluded or
 inline-suppressed results, because Code Scanning opens alerts for suppressed
-results anyway.
+results anyway. CodeQL uploads one file with one run per language and no
+category, so each run's own category, `codeql[-<slug>]/language:<language>`,
+replaces earlier results for that language only.
 
 ## Step summary and sticky comment
 
@@ -131,10 +142,12 @@ image findings are not linked.
 Each scan has a `<scan>-fail-on` input: `CRITICAL`, `HIGH`, `MEDIUM` or `LOW`
 (case-insensitive), or empty for report only. A scan fails when an active
 finding is at or above the level. `UNKNOWN` findings never fail a gate.
+`zap-fail-on` rejects `CRITICAL`, which ZAP never reports; use `HIGH`.
 
-`|fixed` counts only findings with a fixed version. The inputs that accept it
-are those whose findings carry fixed-version data: `sca-fail-on` and
-`container-scan-fail-on`.
+`|fixed` counts only findings with a fixed version, and findings titled
+`Malicious package: `, because removing the package is the fix. The inputs that
+accept it are those whose findings carry fixed-version data: `sca-fail-on`,
+`osv-scanner-fail-on` and `container-scan-fail-on`.
 
 | Gate | Default |
 |---|---|
@@ -147,6 +160,10 @@ are those whose findings carry fixed-version data: `sca-fail-on` and
 | `container-scan-fail-on` | `CRITICAL\|fixed` |
 | `dependency-review-fail-on` | `HIGH` |
 | `scorecard-fail-on` | empty (report only) |
+| `osv-scanner-fail-on` | `HIGH\|fixed` |
+| `codeql-fail-on` | `HIGH` |
+| `trufflehog-fail-on` | `HIGH` |
+| `zap-fail-on` | `HIGH` |
 
 Every scan job runs all of its tools and reports before the last step,
 enforce-gates, fails the job with one error per breached gate, naming the tool,
@@ -174,6 +191,15 @@ Blank lines and lines starting with `#` are ignored.
 | Workflow lint | zizmor audit IDs or actionlint kinds |
 | Dependency review | GHSA IDs |
 | Scorecard | Check names |
+| OSV-Scanner | OSV, GHSA, CVE, PYSEC and other vulnerability IDs; `sca-exclusions` applies too (see below) |
+| CodeQL | Rule IDs, such as `py/command-line-injection` |
+| TruffleHog | Fingerprints `TH-<16 hex>` |
+| ZAP API scan | Alert references such as `10035-1`, or rule IDs such as `90020` |
+
+OSV-Scanner findings are excluded by the active lines of both `sca-exclusions`
+and `osv-scanner-exclusions`, so one line covers the same flaw for grype and
+OSV-Scanner. An ID in both counts once, the `osv-scanner-exclusions` line wins,
+and an expiry notice names the input the line came from.
 
 gitleaks fingerprints have two forms: `<file>:<rule>:<line>` from the working
 tree scan and `<commit>:<file>:<rule>:<line>` from the history scan. A finding's
@@ -212,3 +238,12 @@ not run:
 - `runs only on pull_request events`
 - `not requested (no image or image-artifact)`
 - `runs only on public repositories`
+- `runs only outside pull requests and the merge queue`
+- `runs only on push, release, schedule and workflow_dispatch events`
+
+The last two apply to `attest-sbom` only. It skips with the first of them on
+every `pull_request*` event (`pull_request`, `pull_request_target`,
+`pull_request_review` …) and on `merge_group`, whatever `scan-in-merge-queue`
+says: an attestation signs rather than scans. It skips with the second on any
+other event outside `push`, `release`, `schedule` and `workflow_dispatch`, such
+as `workflow_run` or `issue_comment`, which unreviewed changes can trigger.

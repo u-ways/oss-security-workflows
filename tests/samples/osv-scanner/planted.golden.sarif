@@ -1,0 +1,335 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "osv-scanner",
+          "version": "2.7.1",
+          "informationUri": "https://google.github.io/osv-scanner/",
+          "rules": [
+            {
+              "id": "GHSA-9x64-5r7x-2q53",
+              "name": "GHSA-9x64-5r7x-2q53",
+              "shortDescription": {
+                "text": "Malicious Package in flatmap-stream"
+              },
+              "helpUri": "https://osv.dev/vulnerability/GHSA-9x64-5r7x-2q53",
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "9.5"
+              }
+            },
+            {
+              "id": "GHSA-mh6f-8j2x-4483",
+              "name": "GHSA-mh6f-8j2x-4483",
+              "shortDescription": {
+                "text": "Critical severity vulnerability that affects event-stream and flatmap-stream"
+              },
+              "helpUri": "https://osv.dev/vulnerability/GHSA-mh6f-8j2x-4483",
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "9.5"
+              }
+            },
+            {
+              "id": "MAL-2025-20690",
+              "name": "MAL-2025-20690",
+              "shortDescription": {
+                "text": "Malicious package: flatmap-stream"
+              },
+              "helpUri": "https://osv.dev/vulnerability/MAL-2025-20690",
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "9.5"
+              }
+            },
+            {
+              "id": "PYSEC-2019-217",
+              "name": "PYSEC-2019-217",
+              "shortDescription": {
+                "text": "Jinja2 sandbox escape via string formatting"
+              },
+              "helpUri": "https://osv.dev/vulnerability/PYSEC-2019-217",
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "8.0"
+              }
+            },
+            {
+              "id": "PYSEC-2021-66",
+              "name": "PYSEC-2021-66",
+              "shortDescription": {
+                "text": "Regular Expression Denial of Service (ReDoS) in Jinja2"
+              },
+              "helpUri": "https://osv.dev/vulnerability/PYSEC-2021-66",
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "5.5"
+              }
+            },
+            {
+              "id": "PYSEC-2026-1471",
+              "name": "PYSEC-2026-1471",
+              "shortDescription": {
+                "text": "Jinja2 vulnerable to sandbox breakout through attr filter selecting format method"
+              },
+              "helpUri": "https://osv.dev/vulnerability/PYSEC-2026-1471",
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "5.5"
+              }
+            },
+            {
+              "id": "PYSEC-2026-1473",
+              "name": "PYSEC-2026-1473",
+              "shortDescription": {
+                "text": "Jinja vulnerable to HTML attribute injection when passing user input as keys to xmlattr filter"
+              },
+              "helpUri": "https://osv.dev/vulnerability/PYSEC-2026-1473",
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "5.5"
+              }
+            },
+            {
+              "id": "PYSEC-2026-1474",
+              "name": "PYSEC-2026-1474",
+              "shortDescription": {
+                "text": "Jinja vulnerable to HTML attribute injection when passing user input as keys to xmlattr filter"
+              },
+              "helpUri": "https://osv.dev/vulnerability/PYSEC-2026-1474",
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "5.5"
+              }
+            },
+            {
+              "id": "PYSEC-2026-1475",
+              "name": "PYSEC-2026-1475",
+              "shortDescription": {
+                "text": "Jinja has a sandbox breakout through indirect reference to format method"
+              },
+              "helpUri": "https://osv.dev/vulnerability/PYSEC-2026-1475",
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "8.0"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "GHSA-9x64-5r7x-2q53",
+          "level": "error",
+          "message": {
+            "text": "Malicious Package in flatmap-stream (flatmap-stream@0.1.1)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/osv-scanner/planted/package-lock.json"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "GHSA-mh6f-8j2x-4483",
+          "level": "error",
+          "message": {
+            "text": "Critical severity vulnerability that affects event-stream and flatmap-stream (event-stream@3.3.6)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/osv-scanner/planted/package-lock.json"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "GHSA-mh6f-8j2x-4483",
+          "level": "error",
+          "message": {
+            "text": "Critical severity vulnerability that affects event-stream and flatmap-stream (flatmap-stream@0.1.1)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/osv-scanner/planted/package-lock.json"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "MAL-2025-20690",
+          "level": "error",
+          "message": {
+            "text": "Malicious package: flatmap-stream (flatmap-stream@0.1.1)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/osv-scanner/planted/package-lock.json"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "PYSEC-2019-217",
+          "level": "error",
+          "message": {
+            "text": "Jinja2 sandbox escape via string formatting (jinja2@2.10)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/osv-scanner/planted/requirements.txt"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "PYSEC-2026-1475",
+          "level": "error",
+          "message": {
+            "text": "Jinja has a sandbox breakout through indirect reference to format method (jinja2@2.10)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/osv-scanner/planted/requirements.txt"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "PYSEC-2021-66",
+          "level": "warning",
+          "message": {
+            "text": "Regular Expression Denial of Service (ReDoS) in Jinja2 (jinja2@2.10)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/osv-scanner/planted/requirements.txt"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "PYSEC-2026-1471",
+          "level": "warning",
+          "message": {
+            "text": "Jinja2 vulnerable to sandbox breakout through attr filter selecting format method (jinja2@2.10)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/osv-scanner/planted/requirements.txt"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "PYSEC-2026-1473",
+          "level": "warning",
+          "message": {
+            "text": "Jinja vulnerable to HTML attribute injection when passing user input as keys to xmlattr filter (jinja2@2.10)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/osv-scanner/planted/requirements.txt"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "PYSEC-2026-1474",
+          "level": "warning",
+          "message": {
+            "text": "Jinja vulnerable to HTML attribute injection when passing user input as keys to xmlattr filter (jinja2@2.10)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/osv-scanner/planted/requirements.txt"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

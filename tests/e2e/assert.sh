@@ -7,6 +7,7 @@
 # Usage: tests/e2e/assert.sh <reports dir> [needs json]
 #
 # Reads:  OSW_EXPECTATIONS (default: tests/e2e/expectations.json),
+#         GITHUB_EVENT_NAME (event-gated calls and their outputs),
 #         OSW_PLANTED_SECRET (a value no artifact may contain; by default the
 #         api_key value in tests/fixtures/secrets/planted/settings.py).
 # Writes: one line per check; error annotations; exit 1 on any failure.
@@ -25,11 +26,44 @@ fail() {
 ok() { echo "ok: $1"; }
 
 # Every e2e call job must have succeeded: planted calls run with empty gates and
-# clean calls with the default gates.
+# clean calls with the default gates. An event-gated call (event_gated in the
+# expectations) may be skipped on any other event.
+event=${GITHUB_EVENT_NAME:-}
 while IFS=$'\t' read -r job result; do
   [[ -n $job ]] || continue
-  if [[ $result == success ]]; then ok "$job succeeded"; else fail "$job ended $result; every e2e call must succeed"; fi
+  gated=$(jq -r --arg j "$job" '.event_gated[$j] // empty' "$expectations")
+  if [[ $result == success ]]; then
+    ok "$job succeeded"
+  elif [[ -n $gated && $event != "$gated" && $result == skipped ]]; then
+    ok "$job skipped: it runs on $gated events only"
+  else
+    fail "$job ended $result; every e2e call must succeed"
+  fi
 done < <(jq -r 'to_entries[] | select(.key | startswith("e2e-")) | [.key, .value.result] | @tsv' <<<"$needs")
+
+# Workflow outputs of calls, read through the needs context on the events the
+# calls run on.
+while IFS= read -r job; do
+  [[ -n $job ]] || continue
+  gated=$(jq -r --arg j "$job" '.event_gated[$j] // empty' "$expectations")
+  if [[ -n $gated && $event != "$gated" ]]; then
+    ok "$job: outputs not checked on ${event:-this} event"
+    continue
+  fi
+  problems=$(jq -r --arg j "$job" --argjson needs "$needs" '
+    .outputs[$j] as $e | ($needs[$j].outputs // {}) as $o
+    | ($e | to_entries[] | select(.key != "results") | select(($o[.key] // "") != .value)
+        | "\($j): output \(.key) is \(($o[.key] // "") | tojson), expected \(.value | tojson)"),
+      (($o.results // "{}" | (try fromjson catch {})) as $r
+        | ($e.results // {}) | to_entries[] | .key as $k | .value | to_entries[]
+        | select(($r[$k][.key] // null) != .value)
+        | "\($j): results.\($k).\(.key) is \(($r[$k][.key] // null) | tojson), expected \(.value | tojson)")' "$expectations")
+  if [[ -n $problems ]]; then
+    while IFS= read -r problem; do fail "$problem"; done <<<"$problems"
+  else
+    ok "$job: its outputs hold what was expected"
+  fi
+done < <(jq -r '.outputs // {} | keys[]' "$expectations")
 
 check_report() { # check_report <call> <tool> <expectation json>
   local call=$1 tool=$2 expect=$3 file="$reports/$2.scan.$1.json" problems
@@ -43,12 +77,14 @@ check_report() { # check_report <call> <tool> <expectation json>
   fi
   problems=$(jq -r --argjson e "$expect" --arg name "$tool.scan.$call.json" '
     . as $doc
-    | ($e.ids // [])[] as $want
+    | (($e.ids // [])[] as $want
       | select(([$doc.findings[] | select(.id == $want.id
           and (($want.path // null) == null or .location.path == $want.path)
           and (($want.line // null) == null or .location.line == $want.line)
-          and (($want.severity // null) == null or .severity == $want.severity))] | length) == 0)
-      | "\($name) has no finding \($want | tojson)"
+          and (($want.severity // null) == null or .severity == $want.severity)
+          and (($want.title_prefix // null) == null or (.title | startswith($want.title_prefix)))
+          and (($want.endpoint // null) == null or .location.endpoint == $want.endpoint))] | length) == 0)
+      | "\($name) has no finding \($want | tojson)")
     ,
     (($e.fixable_high_or_above // [])[] as $pkg
       | select(([$doc.findings[] | select(.package.name == $pkg and (.severity == "HIGH" or .severity == "CRITICAL") and ((.package.fixed_in // []) | length) > 0)] | length) == 0)
@@ -69,6 +105,10 @@ check_report() { # check_report <call> <tool> <expectation json>
     (($e.at // [])[] as $at
       | select(([$doc.findings[] | select(.location.path == $at.path and .location.line == $at.line)] | length) == 0)
       | "\($name) has no finding at \($at.path):\($at.line)"),
+    (if ($e | has("min_findings")) and ($doc.findings | length) < $e.min_findings then "\($name) has \($doc.findings | length) findings, expected at least \($e.min_findings)" else empty end),
+    (if ($e.single_id // false) and ([$doc.findings[].id] | unique | length) > 1 then "\($name) has several finding IDs, expected one: \([$doc.findings[].id] | unique | join(", "))" else empty end),
+    (($e.id_pattern // null) as $p | select($p != null) | $doc.findings[] | select(.id | test($p) | not) | "\($name) has the finding ID \(.id), which does not match \($p)"),
+    (($e.paths_under // null) as $p | select($p != null) | $doc.findings[] | select((.location.path // "") | startswith($p) | not) | "\($name) has a finding at \(.location.path // "no path"), outside \($p)"),
     (($e.no_finding_at // [])[] as $at
       | select(([$doc.findings[] | select(.location.path == $at.path and .location.line == $at.line)] | length) > 0)
       | "\($name) has a finding at \($at.path):\($at.line), which must be suppressed")
@@ -117,6 +157,10 @@ while IFS= read -r call; do
   done < <(jq -r --arg c "$call" '.calls[$c].reports | to_entries[] | [.key, (.value | tojson)] | @tsv' "$expectations")
   sbom=$(jq -c --arg c "$call" '.calls[$c].sbom // empty' "$expectations")
   [[ -z $sbom ]] || check_sbom "$call" "$sbom"
+  while IFS= read -r name; do
+    [[ -n $name ]] || continue
+    if [[ -e $reports/$name ]]; then fail "$call: the artifact $name must not exist"; else ok "$call: no artifact $name"; fi
+  done < <(jq -r --arg c "$call" '.calls[$c].absent // [] | .[]' "$expectations")
 done < <(jq -r '.calls | keys[]' "$expectations")
 
 # Image calls: their outputs come through the needs context.
@@ -150,17 +194,25 @@ while IFS= read -r job; do
   fi
 done < <(jq -r '.images // {} | keys[]' "$expectations")
 
-planted_file="$repo_root/tests/fixtures/secrets/planted/settings.py"
-if [[ -z ${OSW_PLANTED_SECRET:-} && -f $planted_file ]]; then
-  OSW_PLANTED_SECRET=$(sed -nE 's/^api_key = "([^"]+)"$/\1/p' "$planted_file")
-fi
+# The planted secret values (gitleaks and TruffleHog fixtures) must appear in no
+# artifact. They are read from the fixture files and never printed.
+planted_values=()
 if [[ -n ${OSW_PLANTED_SECRET:-} ]]; then
-  if grep -rlF -- "$OSW_PLANTED_SECRET" "$reports" >/dev/null 2>&1; then
-    fail "the planted secret value appears in $(grep -rlF -- "$OSW_PLANTED_SECRET" "$reports" | xargs -n1 basename | LC_ALL=C sort | paste -sd, -)"
+  planted_values+=("$OSW_PLANTED_SECRET")
+else
+  planted_file="$repo_root/tests/fixtures/secrets/planted/settings.py"
+  [[ ! -f $planted_file ]] || planted_values+=("$(sed -nE 's/^api_key = "([^"]+)"$/\1/p' "$planted_file")")
+  planted_file="$repo_root/tests/fixtures/trufflehog/planted/settings.env"
+  [[ ! -f $planted_file ]] || planted_values+=("$(sed -nE 's/^OSW_FIXTURE_TOKEN=(oswfixture_[0-9a-f]{32})$/\1/p' "$planted_file")")
+fi
+for value in "${planted_values[@]}"; do
+  [[ -n $value ]] || continue
+  if grep -rlF -- "$value" "$reports" >/dev/null 2>&1; then
+    fail "the planted secret value appears in $(grep -rlF -- "$value" "$reports" | xargs -n1 basename | LC_ALL=C sort | paste -sd, -)"
   else
     ok "the planted secret value appears in no artifact"
   fi
-fi
+done
 
 if [[ $failures -gt 0 ]]; then
   echo "$failures e2e expectation(s) failed." >&2

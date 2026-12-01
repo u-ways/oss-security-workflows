@@ -1,0 +1,2 @@
+# Planted for the OSV-Scanner e2e test: jinja2 2.10 has known vulnerabilities.
+jinja2==2.10

@@ -1,0 +1,51 @@
+{
+  "schema": "oss-security-workflows/findings/v1",
+  "tool": {
+    "name": "codeql",
+    "version": "2.27.6"
+  },
+  "scan": "codeql",
+  "slug": "",
+  "target": {
+    "kind": "repository",
+    "ref": "."
+  },
+  "evaluated_on": "2026-12-01",
+  "findings": [
+    {
+      "id": "py/command-line-injection",
+      "aliases": [],
+      "rule": "py/command-line-injection",
+      "severity": "CRITICAL",
+      "title": "Uncontrolled command line",
+      "location": {
+        "path": "tests/fixtures/codeql/planted/app.py",
+        "line": 13
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    }
+  ],
+  "counts": {
+    "critical": 1,
+    "high": 0,
+    "medium": 0,
+    "low": 0,
+    "unknown": 0,
+    "excluded": 0
+  },
+  "gate": {
+    "input": "codeql-fail-on",
+    "fail_on": "HIGH",
+    "breached": true,
+    "blocking": 1,
+    "default": {
+      "fail_on": "HIGH",
+      "breached": true,
+      "blocking": 1
+    }
+  },
+  "notes": []
+}

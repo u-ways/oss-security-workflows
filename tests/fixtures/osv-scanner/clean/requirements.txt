@@ -1,0 +1,2 @@
+# Clean fixture for the OSV-Scanner e2e test: no OSV records for this version.
+six==1.17.0

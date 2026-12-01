@@ -1,0 +1,47 @@
+name: "OSV-Scanner"
+description: "Checks the exact package versions in the lockfiles under the working directory against OSV with the pinned OSV-Scanner, resolving and building nothing."
+inputs:
+  working-directory:
+    description: "The directory to scan, relative to the repository root."
+    required: false
+    default: "."
+  sca-exclusions:
+    description: "The caller's sca-exclusions, which cover the same flaws for OSV-Scanner."
+    required: false
+    default: ""
+  osv-scanner-exclusions:
+    description: "The caller's osv-scanner-exclusions."
+    required: false
+    default: ""
+outputs:
+  document:
+    description: "Path to the findings document before exclusions."
+    value: ${{ steps.osv-scanner.outputs.document }}
+  native:
+    description: "Path to OSV-Scanner's JSON report."
+    value: ${{ steps.osv-scanner.outputs.native }}
+  exclusions:
+    description: "The merged exclusion lines of osv-scanner-exclusions and sca-exclusions."
+    value: ${{ steps.merge.outputs.exclusions }}
+  exclusions-sources:
+    description: "JSON object mapping each merged sca-exclusions ID to that input, for expiry notices."
+    value: ${{ steps.merge.outputs.exclusions-sources }}
+runs:
+  using: "composite"
+  steps:
+    - name: "Install OSV-Scanner"
+      shell: bash
+      run: '"${GITHUB_ACTION_PATH}/../lib/install-tool.sh" osv-scanner "${RUNNER_TEMP}/osw/bin"'
+    - name: "Scan the lockfiles"
+      id: osv-scanner
+      shell: bash
+      env:
+        OSW_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+      run: '"${GITHUB_ACTION_PATH}/osv-scanner.sh"'
+    - name: "Merge the exclusions"
+      id: merge
+      shell: bash
+      env:
+        OSW_SCA_EXCLUSIONS: ${{ inputs.sca-exclusions }}
+        OSW_OSV_SCANNER_EXCLUSIONS: ${{ inputs.osv-scanner-exclusions }}
+      run: '"${GITHUB_ACTION_PATH}/merge-exclusions.sh"'

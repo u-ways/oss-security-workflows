@@ -1,0 +1,81 @@
+{
+  "schema": "oss-security-workflows/findings/v1",
+  "tool": {
+    "name": "codeql",
+    "version": "2.27.6"
+  },
+  "scan": "codeql",
+  "slug": "",
+  "target": {
+    "kind": "repository",
+    "ref": "."
+  },
+  "evaluated_on": "2026-12-01",
+  "findings": [
+    {
+      "id": "py/comparison-of-identical-expressions",
+      "aliases": [],
+      "rule": "py/comparison-of-identical-expressions",
+      "severity": "UNKNOWN",
+      "title": "Code quality: Comparison of identical values",
+      "location": {
+        "path": "util.py",
+        "line": 6
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    },
+    {
+      "id": "py/unused-import",
+      "aliases": [],
+      "rule": "py/unused-import",
+      "severity": "UNKNOWN",
+      "title": "Code quality: Unused import",
+      "location": {
+        "path": "util.py",
+        "line": 1
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    },
+    {
+      "id": "py/unused-import",
+      "aliases": [],
+      "rule": "py/unused-import",
+      "severity": "UNKNOWN",
+      "title": "Code quality: Unused import",
+      "location": {
+        "path": "util.py",
+        "line": 2
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    }
+  ],
+  "counts": {
+    "critical": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 0,
+    "unknown": 3,
+    "excluded": 0
+  },
+  "gate": {
+    "input": "codeql-fail-on",
+    "fail_on": "HIGH",
+    "breached": false,
+    "blocking": 0,
+    "default": {
+      "fail_on": "HIGH",
+      "breached": false,
+      "blocking": 0
+    }
+  },
+  "notes": []
+}

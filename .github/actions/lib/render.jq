@@ -44,6 +44,9 @@ def location_cell($ctx):
   elif (.location.path // null) != null then
     ((.location.path + (if .location.line != null then ":\(.location.line)" else "" end)) | md_text) as $text
     | md_link($text; file_url($ctx))
+  elif (.location.endpoint // null) != null then
+    # An endpoint of a scanned service (ZAP) is text, never a link to a file.
+    .location.endpoint | md_text
   else "—" end;
 
 def status_cell($fail_on):

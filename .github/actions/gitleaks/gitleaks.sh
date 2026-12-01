@@ -12,12 +12,10 @@
 #   gitleaks git . --config <cfg> --log-opts="<range> -- <working-directory>" --redact --exit-code 0 \
 #     --no-banner --report-format json --report-path <file>
 #
-# History ranges (secrets-history: changes): pull_request and pull_request_target
-# scan <base>..<head>, fetching refs/pull/<n>/head without checkout when the head
-# is missing (the whole history, with a notice, if that fails); push scans
-# <before>..<after>, or <merge base with the default branch>..<after> when
-# <before> was force-pushed away, or the pushed head alone for a new branch;
-# other events scan the working tree only. full scans the whole history; none
+# History ranges (secrets-history: changes) come from lib/history-range.sh,
+# which TruffleHog shares: pull_request and pull_request_target scan
+# <base>..<head>, push <before>..<after> (or the merge base, or the pushed head
+# alone), other events the working tree only. full scans the whole history; none
 # the working tree only.
 #
 # Usage: gitleaks.sh range | scan
@@ -34,71 +32,25 @@ lib="$script_dir/../lib"
 source "$lib/common.sh"
 # shellcheck source=SCRIPTDIR/../lib/paths.sh
 source "$lib/paths.sh"
+# shellcheck source=SCRIPTDIR/../lib/history-range.sh
+source "$lib/history-range.sh"
 
 wd=$(osw_path_normalise "${OSW_WORKING_DIRECTORY:-.}")
 history=${OSW_HISTORY:-changes}
 event=${OSW_EVENT_NAME:-}
 event_path=${OSW_EVENT_PATH:-}
 dir="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/osw/gitleaks"
-zero=0000000000000000000000000000000000000000
 range=none
 
-event_field() { [[ -f $event_path ]] && jq -r "$1 // empty" "$event_path" || true; }
-has_commit() { [[ -n $1 ]] && git cat-file -e "$1^{commit}" 2>/dev/null; }
 pathspec() { if [[ $wd == . ]]; then printf ''; else printf ' -- %s' "$wd"; fi; }
 
 # compute_range: sets range to "none", "full" or the --log-opts value of the history scan.
 compute_range() {
-  case $history in
-    none)
-      range=none
-      return
-      ;;
-    full)
-      range=full
-      return
-      ;;
-  esac
-  case $event in
-    pull_request | pull_request_target)
-      local base head number
-      base=$(event_field '.pull_request.base.sha')
-      head=$(event_field '.pull_request.head.sha')
-      number=$(event_field '.pull_request.number')
-      if ! has_commit "$head"; then
-        if [[ -n $number ]] && git fetch --no-tags --quiet origin "pull/$number/head" >/dev/null 2>&1 && has_commit "$head"; then
-          :
-        else
-          osw_notice "The pull request head ${head:0:7} could not be fetched, so gitleaks scanned the whole history instead of the pull request's commits."
-          range=full
-          return
-        fi
-      fi
-      range="$base..$head$(pathspec)"
-      ;;
-    push)
-      local before after base_branch merge_base
-      before=$(event_field '.before')
-      after=$(event_field '.after')
-      [[ -n $after ]] || after=$(git rev-parse HEAD)
-      if [[ -z $before || $before == "$zero" ]]; then
-        osw_summary "gitleaks scanned the pushed head commit only, because the push created the branch."
-        range="-1 $after$(pathspec)"
-      elif has_commit "$before"; then
-        range="$before..$after$(pathspec)"
-      else
-        base_branch=${OSW_DEFAULT_BRANCH:-main}
-        merge_base=$(git merge-base "$after" "origin/$base_branch" 2>/dev/null || git merge-base "$after" "$base_branch" 2>/dev/null || true)
-        if [[ -n $merge_base ]]; then
-          osw_notice "The push's previous commit ${before:0:7} is not in the history (it was force-pushed away), so gitleaks scanned $merge_base..$after."
-          range="$merge_base..$after$(pathspec)"
-        else
-          osw_notice "The push's previous commit ${before:0:7} is not in the history and there is no merge base with $base_branch, so gitleaks scanned the pushed head $after only."
-          range="-1 $after$(pathspec)"
-        fi
-      fi
-      ;;
-    *) range=none ;;
+  osw_history_range "$history" "$event" "$event_path" "${OSW_DEFAULT_BRANCH:-main}" gitleaks
+  case $OSW_RANGE_MODE in
+    none | full) range=$OSW_RANGE_MODE ;;
+    range) range="$OSW_RANGE_BASE..$OSW_RANGE_HEAD$(pathspec)" ;;
+    head) range="-1 $OSW_RANGE_HEAD$(pathspec)" ;;
   esac
 }
 

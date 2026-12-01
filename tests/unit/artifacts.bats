@@ -152,3 +152,32 @@ HANDLER
   assert_success
   assert_equal "$(osw_output_get "$out" counts)" '{"critical":1,"high":1,"medium":0,"low":0,"unknown":0,"fixable":{"critical":1,"high":0,"medium":0,"low":0,"unknown":0}}'
 }
+
+@test "sarif-category-from-runs stages the SARIF with no category, so each run keeps its own" {
+  prepare codeql codeql OSW_SARIF_MODE=derived OSW_SLUG=api
+  assert_success
+  assert_equal "$(osw_output_get "$out" category)" codeql-api
+  rm -rf "$RUNNER_TEMP/osw"
+  : >"$out"
+  prepare codeql codeql OSW_SARIF_MODE=derived OSW_SLUG=api OSW_SARIF_CATEGORY_FROM_RUNS=true
+  assert_success
+  assert_equal "$(osw_output_get "$out" category)" ""
+  [[ -n $(osw_output_get "$out" upload-sarif-file) ]] || fail "the upload copy of the SARIF was not staged"
+}
+
+@test "merged exclusions name the input each expired line came from" {
+  prepare osv-scanner osv-scanner OSW_EXCLUSIONS=$'CVE-2026-0001,2027-01-10\nGHSA-x,2027-02-20' \
+    OSW_EXCLUSIONS_SOURCES='{"CVE-2026-0001": "sca-exclusions"}'
+  assert_success
+  assert_output_contains "::notice title=Security::sca-exclusions: the exclusion of CVE-2026-0001 expired on 2027-01-10; remove the line from sca-exclusions"
+  refute_output_contains "osv-scanner-exclusions line"
+}
+
+@test "comment-body renders the sticky comment for the prepared document without posting it" {
+  prepare grype sca OSW_FAIL_ON=HIGH
+  assert_success
+  osw_run RUNNER_TEMP="$RUNNER_TEMP" OSW_TOOL=grype OSW_SCAN=sca GITHUB_EVENT_NAME=push PATH="$PATH" "$rf" comment-body
+  assert_success
+  assert_output_contains "<!-- oss-security-workflows:grype -->" "### SCA: grype"
+  assert_equal "$(cat "$STUB_LOG")" ""
+}

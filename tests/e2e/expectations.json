@@ -260,6 +260,115 @@
           "gate_breached": false
         }
       }
+    },
+    "e2e-osv-scanner-planted": {
+      "reports": {
+        "osv-scanner": {
+          "ids": [
+            {
+              "id": "MAL-2025-20690",
+              "path": "tests/fixtures/osv-scanner/planted/package-lock.json",
+              "severity": "CRITICAL",
+              "title_prefix": "Malicious package: "
+            },
+            {
+              "id": "PYSEC-2019-217",
+              "path": "tests/fixtures/osv-scanner/planted/requirements.txt",
+              "severity": "HIGH"
+            }
+          ],
+          "default_breached": true
+        }
+      }
+    },
+    "e2e-osv-scanner-clean": {
+      "reports": {
+        "osv-scanner": {
+          "max_findings": 0,
+          "gate_breached": false
+        }
+      }
+    },
+    "e2e-codeql-planted": {
+      "reports": {
+        "codeql": {
+          "ids": [
+            {
+              "id": "py/command-line-injection",
+              "path": "tests/fixtures/codeql/planted/app.py",
+              "severity": "CRITICAL"
+            }
+          ],
+          "default_breached": true
+        }
+      }
+    },
+    "e2e-codeql-clean": {
+      "reports": {
+        "codeql": {
+          "max_findings": 0,
+          "gate_breached": false
+        }
+      }
+    },
+    "e2e-trufflehog-planted": {
+      "reports": {
+        "trufflehog": {
+          "min_findings": 1,
+          "single_id": true,
+          "id_pattern": "^TH-[0-9a-f]{16}$",
+          "paths_under": "tests/fixtures/trufflehog/planted/",
+          "max_severity_findings": {
+            "CRITICAL": 0
+          },
+          "default_breached": true
+        }
+      },
+      "absent": [
+        "trufflehog.scan.e2e-trufflehog-planted.native.json"
+      ]
+    },
+    "e2e-trufflehog-clean": {
+      "reports": {
+        "trufflehog": {
+          "max_findings": 0,
+          "gate_breached": false
+        }
+      },
+      "absent": [
+        "trufflehog.scan.e2e-trufflehog-clean.native.json"
+      ]
+    },
+    "e2e-zap-planted": {
+      "reports": {
+        "zap": {
+          "ids": [
+            {
+              "id": "90020",
+              "severity": "HIGH",
+              "endpoint": "GET /echo"
+            }
+          ],
+          "default_breached": true
+        }
+      },
+      "absent": [
+        "zap.scan.e2e-zap-planted.sarif"
+      ]
+    },
+    "e2e-zap-clean": {
+      "reports": {
+        "zap": {
+          "gate_breached": false,
+          "max_severity_findings": {
+            "HIGH": 0,
+            "MEDIUM": 0
+          }
+        }
+      },
+      "absent": [
+        "zap.scan.e2e-zap-clean.sarif"
+      ]
     }
   },
   "gates": {
@@ -284,6 +393,18 @@
     ],
     "container-scan": [
       "grype-image"
+    ],
+    "osv-scanner": [
+      "osv-scanner"
+    ],
+    "codeql": [
+      "codeql"
+    ],
+    "trufflehog": [
+      "trufflehog"
+    ],
+    "zap": [
+      "zap"
     ]
   },
   "images": {
@@ -298,6 +419,20 @@
     },
     "e2e-registry-image": {
       "registry_digest": true
+    }
+  },
+  "event_gated": {
+    "e2e-attest-pr": "pull_request"
+  },
+  "outputs": {
+    "e2e-attest-pr": {
+      "sbom-attestation-url": "",
+      "results": {
+        "attest-sbom": {
+          "result": "skipped",
+          "detail": "runs only outside pull requests and the merge queue"
+        }
+      }
     }
   }
 }

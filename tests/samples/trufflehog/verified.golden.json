@@ -1,0 +1,51 @@
+{
+  "schema": "oss-security-workflows/findings/v1",
+  "tool": {
+    "name": "trufflehog",
+    "version": "3.100.1"
+  },
+  "scan": "trufflehog",
+  "slug": "",
+  "target": {
+    "kind": "repository",
+    "ref": "tests/fixtures/trufflehog/planted"
+  },
+  "evaluated_on": "2026-12-01",
+  "findings": [
+    {
+      "id": "TH-28d25a872c646c38",
+      "aliases": [],
+      "rule": "OswFixtureToken",
+      "severity": "CRITICAL",
+      "title": "OswFixtureToken secret, verified",
+      "location": {
+        "path": "tests/fixtures/trufflehog/planted/settings.env",
+        "line": 4
+      },
+      "package": null,
+      "fixable": true,
+      "url": null,
+      "excluded": null
+    }
+  ],
+  "counts": {
+    "critical": 1,
+    "high": 0,
+    "medium": 0,
+    "low": 0,
+    "unknown": 0,
+    "excluded": 0
+  },
+  "gate": {
+    "input": "trufflehog-fail-on",
+    "fail_on": "HIGH",
+    "breached": true,
+    "blocking": 1,
+    "default": {
+      "fail_on": "HIGH",
+      "breached": true,
+      "blocking": 1
+    }
+  },
+  "notes": []
+}

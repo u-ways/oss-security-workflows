@@ -1,0 +1,69 @@
+{
+  "schema": "oss-security-workflows/findings/v1",
+  "tool": {
+    "name": "trufflehog",
+    "version": "3.100.1"
+  },
+  "scan": "trufflehog",
+  "slug": "",
+  "target": {
+    "kind": "repository",
+    "ref": "tests/fixtures/trufflehog/planted"
+  },
+  "evaluated_on": "2026-12-01",
+  "findings": [
+    {
+      "id": "TH-fdc28aaf383e3ea9",
+      "aliases": [],
+      "rule": "OswFixtureToken",
+      "severity": "HIGH",
+      "title": "OswFixtureToken secret, unknown",
+      "location": {
+        "path": "app/secret.env",
+        "line": 1
+      },
+      "package": null,
+      "fixable": true,
+      "url": null,
+      "excluded": null
+    },
+    {
+      "id": "TH-fdc28aaf383e3ea9",
+      "aliases": [],
+      "rule": "OswFixtureToken",
+      "severity": "HIGH",
+      "title": "OswFixtureToken secret, unknown",
+      "location": {
+        "path": "tests/fixtures/secret.env",
+        "line": 1
+      },
+      "package": null,
+      "fixable": true,
+      "url": null,
+      "excluded": null
+    }
+  ],
+  "counts": {
+    "critical": 0,
+    "high": 2,
+    "medium": 0,
+    "low": 0,
+    "unknown": 0,
+    "excluded": 0
+  },
+  "gate": {
+    "input": "trufflehog-fail-on",
+    "fail_on": "HIGH",
+    "breached": true,
+    "blocking": 2,
+    "default": {
+      "fail_on": "HIGH",
+      "breached": true,
+      "blocking": 2
+    }
+  },
+  "notes": [
+    "TH-fdc28aaf383e3ea9 at app/secret.env:1 was added in commit ae641368181cb415b6fb5d87c5d97abec9a2a747.",
+    "TH-fdc28aaf383e3ea9 at tests/fixtures/secret.env:1 was added in commit ae641368181cb415b6fb5d87c5d97abec9a2a747."
+  ]
+}

@@ -69,24 +69,66 @@ validate-specs:
 assert-outcome actual expected:
     @if [[ "$1" != "$2" ]]; then echo "::error title=Action test::expected outcome $2, got ${1:-<empty>}"; exit 1; fi; echo "outcome $1 as expected"
 
-# Fail unless every job in a needs JSON object succeeded (the Checks aggregate in CI).
+# Fail when any job in a needs JSON object failed or was cancelled (the Checks
+# aggregate in CI). Skipped jobs pass: event-gated jobs such as e2e-attest-pr
+# skip on push, and a job skipped because a job it needs failed still fails
+# Checks through that failure.
 assert-needs needs:
     #!/usr/bin/env bash
     set -euo pipefail
-    failed=$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"' <<<"$1")
+    failed=$(jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "\(.key): \(.value.result)"' <<<"$1")
     if [[ -n $failed ]]; then
       while IFS= read -r line; do echo "::error title=Checks::$line"; done <<<"$failed"
       exit 1
     fi
-    echo "Every required job succeeded: $(jq -r 'keys | join(", ")' <<<"$1")"
+    echo "No required job failed or was cancelled: $(jq -r 'to_entries | map("\(.key) \(.value.result)") | join(", ")' <<<"$1")"
 
 # Build and save the container-scan fixtures for the e2e image calls.
 build-e2e-images:
     ./scripts/build-e2e-images.sh
 
+# Write the pinned e2e registry image (versions.json) as the registry-image output.
+read-e2e-registry-image:
+    @printf 'registry-image=%s\n' "$(jq -r '.images["e2e-registry-image"] | "\(.image):\(.version)@\(.digest)"' versions.json)" >>"${GITHUB_OUTPUT:-/dev/stdout}"
+
+# Verify the e2e SBOM attestation of an image@digest with gh, and compare its predicate with the SBOM.
+verify-e2e-attestation image url sbom="":
+    ./tests/e2e/verify-attestation.sh "$1" "$2" "$3"
+
+# Build and save the ZAP API scan fixtures from the pinned base image for the e2e calls.
+build-e2e-zap-images:
+    ./scripts/build-e2e-zap-images.sh
+
+# Fail unless a file holds a text (used by the action tests).
+assert-file-text file text:
+    @if grep -qF -- "$2" "$1" 2>/dev/null; then echo "$1 holds the expected text"; else echo "::error title=Action test::$1 does not hold: $2"; exit 1; fi
+
 # Check the downloaded e2e reports against tests/e2e/expectations.json.
 assert-e2e reports needs="{}":
     ./tests/e2e/assert.sh "$1" "$2"
+
+# Fail when the planted TruffleHog value appears in the log of a TruffleHog job or the TruffleHog gate test of this run (needs actions: read).
+check-e2e-logs:
+    ./tests/e2e/check-logs.sh
+
+# Check the TruffleHog gate test: a verified finding, and no planted value in its reports, summaries or comment body.
+check-secret-absent slug:
+    ./tests/e2e/check-secret-absent.sh "$1"
+
+# Start the local TruffleHog verification endpoint (tests/e2e/verifier.py) on 127.0.0.1:8765 in the background.
+start-e2e-verifier:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    nohup python3 tests/e2e/verifier.py >"${RUNNER_TEMP:-/tmp}/osw-verifier.log" 2>&1 &
+    for _ in $(seq 1 50); do
+      if curl -s -o /dev/null -X POST http://127.0.0.1:8765/verify; then echo "The verifier listens on 127.0.0.1:8765."; exit 0; fi
+      sleep 0.2
+    done
+    echo "::error title=Verifier::the verifier did not start"; exit 1
+
+# Fail unless a findings document holds exactly the expected number of findings (used by the action tests).
+assert-finding-count document count:
+    @n=$(jq '.findings | length' "$1"); if [[ $n != "$2" ]]; then echo "::error title=Action test::expected $2 findings in $1, got $n"; exit 1; fi; echo "$n findings as expected"
 
 # Check a gate test: the enforce outcome was failure and its errors name the expected tools.
 assert-gate-failure scan outcome errors:

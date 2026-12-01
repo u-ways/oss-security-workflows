@@ -1,0 +1,19 @@
+# The ZAP Automation Framework plan. scan.sh replaces @PORT@, @PATH@ and
+# @MAX_MINUTES@ with validated values; the target is the container under test,
+# reached by its network alias on the internal network.
+env:
+  contexts:
+    - name: target
+      urls: ["http://target:@PORT@"]
+  parameters: {failOnError: true, failOnWarning: false, progressToStdout: true}
+jobs:
+  - type: openapi
+    parameters: {apiUrl: "http://target:@PORT@@PATH@", targetUrl: "http://target:@PORT@", context: target}
+  - type: passiveScan-wait
+    parameters: {maxDuration: 5}
+  - type: activeScan
+    parameters: {context: target, policy: API-Minimal, maxScanDurationInMins: @MAX_MINUTES@}
+  - type: passiveScan-wait
+    parameters: {maxDuration: 2}
+  - type: report
+    parameters: {template: traditional-json, reportDir: /zap/wrk, reportFile: zap.json}

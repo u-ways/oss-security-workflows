@@ -11,7 +11,10 @@ def sarif_information_uri($tool):
     "hadolint": "https://github.com/hadolint/hadolint",
     "zizmor": "https://docs.zizmor.sh",
     "actionlint": "https://github.com/rhysd/actionlint",
-    "dependency-review": "https://docs.github.com/en/rest/dependency-graph/dependency-review"
+    "dependency-review": "https://docs.github.com/en/rest/dependency-graph/dependency-review",
+    "osv-scanner": "https://google.github.io/osv-scanner/",
+    "codeql": "https://codeql.github.com",
+    "trufflehog": "https://github.com/trufflesecurity/trufflehog"
   }[$tool] // "https://github.com/u-ways/oss-security-workflows";
 
 # The security-severity score Code Scanning reads for each level.

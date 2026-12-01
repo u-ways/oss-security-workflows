@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "trufflehog",
+          "version": "3.100.1",
+          "informationUri": "https://github.com/trufflesecurity/trufflehog",
+          "rules": [
+            {
+              "id": "TH-28d25a872c646c38",
+              "name": "TH-28d25a872c646c38",
+              "shortDescription": {
+                "text": "OswFixtureToken secret, verified"
+              },
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "9.5"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "TH-28d25a872c646c38",
+          "level": "error",
+          "message": {
+            "text": "OswFixtureToken secret, verified"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/trufflehog/planted/settings.env"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

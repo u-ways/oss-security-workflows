@@ -86,11 +86,23 @@ extract="$work_dir/extract"
 case $file in
   *.tar.gz | *.tgz) tar -xzf "$file" -C "$extract" ;;
   *.tar.xz) tar -xJf "$file" -C "$extract" ;;
+  *.tar.zst) tar --zstd -xf "$file" -C "$extract" ;;
   *.zip) unzip -q "$file" -d "$extract" ;;
   *) cp "$file" "$extract/$binary" ;;
 esac
 
-if [[ $install_mode == bats-core ]]; then
+if [[ $install_mode == codeql-bundle ]]; then
+  # The CodeQL launcher finds its distribution from its own real path, which a
+  # symlink can break, so a two-line wrapper runs it from the extracted tree.
+  tree="$(dirname "$bin_dir")/codeql-bundle-$version"
+  [[ -x $extract/codeql/codeql ]] || osw_die "The $name archive has no launcher at codeql/codeql."
+  rm -rf "$tree"
+  mkdir -p "$tree"
+  mv "$extract/codeql" "$tree/codeql"
+  rm -f "$bin_dir/$binary"
+  printf '#!/usr/bin/env bash\nexec "%s/codeql/codeql" "$@"\n' "$tree" >"$bin_dir/$binary"
+  chmod 0755 "$bin_dir/$binary"
+elif [[ $install_mode == bats-core ]]; then
   # The bats source archive ships its own installer, which keeps bin/, lib/ and libexec/ together.
   source_root="$extract/${archive_path:-bats-core-$version}"
   [[ -x $source_root/install.sh ]] || osw_die "The $name archive has no install.sh at ${archive_path}."

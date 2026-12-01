@@ -31,6 +31,8 @@ def schema_problems:
 def under($prefix): . as $p | $prefix == "." or $p == $prefix or ($p | startswith($prefix + "/"));
 
 # mark_paths($prefixes): findings whose location lies under a prefix are excluded by path.
+# Only location.path is matched: a location.endpoint (an HTTP method and URL path
+# of a scanned service) is never a file, so exclude-paths never covers it.
 def mark_paths($prefixes):
   .findings |= map(
     if .excluded == null and (.location.path // null) != null then
@@ -50,7 +52,7 @@ def mark_exclusions($active):
     else . end);
 
 def sort_findings:
-  .findings |= sort_by((.severity | severity_rank), .id, (.location.path // ""), (.location.line // 0), (.package.name // ""), (.package.version // ""));
+  .findings |= sort_by((.severity | severity_rank), .id, (.location.path // ""), (.location.line // 0), (.location.endpoint // ""), (.package.name // ""), (.package.version // ""));
 
 def count_findings:
   .counts = {

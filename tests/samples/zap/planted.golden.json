@@ -1,0 +1,64 @@
+{
+  "schema": "oss-security-workflows/findings/v1",
+  "tool": {
+    "name": "zap",
+    "version": "2.17.0"
+  },
+  "scan": "zap",
+  "slug": "",
+  "target": {
+    "kind": "image",
+    "ref": "e2e-zap-planted.tar"
+  },
+  "evaluated_on": "2026-12-01",
+  "findings": [
+    {
+      "id": "90020",
+      "aliases": [],
+      "rule": "90020",
+      "severity": "HIGH",
+      "title": "Remote OS Command Injection",
+      "location": {
+        "endpoint": "GET /echo"
+      },
+      "package": null,
+      "fixable": false,
+      "url": "https://cwe.mitre.org/data/definitions/78.html",
+      "excluded": null
+    },
+    {
+      "id": "10021",
+      "aliases": [],
+      "rule": "10021",
+      "severity": "LOW",
+      "title": "X-Content-Type-Options Header Missing",
+      "location": {
+        "endpoint": "GET /echo"
+      },
+      "package": null,
+      "fixable": false,
+      "url": "https://learn.microsoft.com/en-us/previous-versions/windows/internet-explorer/ie-developer/compatibility/gg622941(v=vs.85)",
+      "excluded": null
+    }
+  ],
+  "counts": {
+    "critical": 0,
+    "high": 1,
+    "medium": 0,
+    "low": 1,
+    "unknown": 0,
+    "excluded": 0
+  },
+  "gate": {
+    "input": "zap-fail-on",
+    "fail_on": "HIGH",
+    "breached": true,
+    "blocking": 1,
+    "default": {
+      "fail_on": "HIGH",
+      "breached": true,
+      "blocking": 1
+    }
+  },
+  "notes": []
+}

@@ -1,0 +1,52 @@
+name: "TruffleHog"
+description: "Scans the commits that gitleaks reads for secrets with the pinned TruffleHog, reports only verified ones by default, and keeps no secret value in any output."
+inputs:
+  working-directory:
+    description: "The directory to scan, relative to the repository root."
+    required: false
+    default: "."
+  exclude-paths:
+    description: "The plan's normalised exclude-paths, one repository-relative prefix per line."
+    required: false
+    default: ".oss-security-workflows"
+  history:
+    description: "Which commits to scan: changes, full or none (the secrets-history input)."
+    required: false
+    default: "changes"
+  results:
+    description: "verified, or verified,unknown."
+    required: false
+    default: "verified"
+  config:
+    description: "A TruffleHog configuration file with custom detectors, relative to the repository root, or empty."
+    required: false
+    default: ""
+outputs:
+  document:
+    description: "Path to the findings document before exclusions."
+    value: ${{ steps.trufflehog.outputs.document }}
+runs:
+  using: "composite"
+  steps:
+    - name: "Check the configuration file"
+      shell: bash
+      env:
+        OSW_CONFIG: ${{ inputs.config }}
+        OSW_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+      run: '"${GITHUB_ACTION_PATH}/trufflehog.sh" check-config'
+    - name: "Install TruffleHog"
+      shell: bash
+      run: '"${GITHUB_ACTION_PATH}/../lib/install-tool.sh" trufflehog "${RUNNER_TEMP}/osw/bin"'
+    - name: "Scan for secrets"
+      id: trufflehog
+      shell: bash
+      env:
+        OSW_CONFIG: ${{ inputs.config }}
+        OSW_RESULTS: ${{ inputs.results }}
+        OSW_HISTORY: ${{ inputs.history }}
+        OSW_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        OSW_EXCLUDE_PATHS: ${{ inputs.exclude-paths }}
+        OSW_EVENT_NAME: ${{ github.event_name }}
+        OSW_EVENT_PATH: ${{ github.event_path }}
+        OSW_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      run: '"${GITHUB_ACTION_PATH}/trufflehog.sh" scan'

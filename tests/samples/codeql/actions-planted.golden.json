@@ -1,0 +1,81 @@
+{
+  "schema": "oss-security-workflows/findings/v1",
+  "tool": {
+    "name": "codeql",
+    "version": "2.27.6"
+  },
+  "scan": "codeql",
+  "slug": "",
+  "target": {
+    "kind": "repository",
+    "ref": "."
+  },
+  "evaluated_on": "2026-12-01",
+  "findings": [
+    {
+      "id": "actions/code-injection/critical",
+      "aliases": [],
+      "rule": "actions/code-injection/critical",
+      "severity": "CRITICAL",
+      "title": "Code injection",
+      "location": {
+        "path": ".github/workflows/ci.yml",
+        "line": 8
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    },
+    {
+      "id": "actions/untrusted-checkout/high",
+      "aliases": [],
+      "rule": "actions/untrusted-checkout/high",
+      "severity": "HIGH",
+      "title": "Checkout of untrusted code in a privileged context",
+      "location": {
+        "path": ".github/workflows/ci.yml",
+        "line": 6
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    },
+    {
+      "id": "actions/missing-workflow-permissions",
+      "aliases": [],
+      "rule": "actions/missing-workflow-permissions",
+      "severity": "MEDIUM",
+      "title": "Workflow does not contain permissions",
+      "location": {
+        "path": ".github/workflows/ci.yml",
+        "line": 4
+      },
+      "package": null,
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    }
+  ],
+  "counts": {
+    "critical": 1,
+    "high": 1,
+    "medium": 1,
+    "low": 0,
+    "unknown": 0,
+    "excluded": 0
+  },
+  "gate": {
+    "input": "codeql-fail-on",
+    "fail_on": "HIGH",
+    "breached": true,
+    "blocking": 2,
+    "default": {
+      "fail_on": "HIGH",
+      "breached": true,
+      "blocking": 2
+    }
+  },
+  "notes": []
+}

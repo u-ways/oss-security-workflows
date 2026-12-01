@@ -7,11 +7,18 @@
 #        scripts/versions.sh pin [tool...]
 #
 #   check   Offline. Validates the file's shape and fails when a pinned version
-#           or digest is written anywhere else in the actions, workflows or scripts.
+#           or digest is written anywhere else in the actions, workflows or
+#           scripts, or when a fixture Dockerfile under tests/fixtures names an
+#           image digest (fixture base images come from versions.json).
 #   verify  Online. Each digest must equal the digest GitHub reports for the
 #           release asset (or a fresh download when GitHub reports none, as for
-#           source archives), each release must be at least OSW_MIN_AGE_DAYS old,
-#           and each image digest must equal the registry's.
+#           source archives), and each release must be at least
+#           OSW_MIN_AGE_DAYS old. Each image digest must resolve in its
+#           registry, and the linux/amd64 image behind it must have been
+#           created at least OSW_MIN_AGE_DAYS ago (version tags are rebuilt
+#           after their release). A tag that now names another digest is a
+#           warning, not a failure: the pin stays valid until it is moved.
+#           Names may be tools or images; no names means all of both.
 #   pin     Online. Writes the digest of every tool and image for the version
 #           written in the file.
 #
@@ -40,7 +47,26 @@ expand() { # expand <template> <version>
 }
 
 tool_names() {
-  if [[ $# -gt 0 ]]; then printf '%s\n' "$@"; else jq -r '.tools | keys[]' "$versions_file"; fi
+  local name
+  if [[ $# -eq 0 ]]; then
+    jq -r '.tools | keys[]' "$versions_file"
+    return
+  fi
+  for name in "$@"; do
+    jq -e --arg n "$name" '.images[$n] != null' "$versions_file" >/dev/null || printf '%s\n' "$name"
+  done
+}
+
+image_names() {
+  local name
+  if [[ $# -eq 0 ]]; then
+    jq -r '.images // {} | keys[]' "$versions_file"
+    return
+  fi
+  for name in "$@"; do
+    jq -e --arg n "$name" '.images[$n] != null' "$versions_file" >/dev/null && printf '%s\n' "$name"
+  done
+  return 0
 }
 
 check_schema() {
@@ -119,9 +145,24 @@ check_stray_pins() {
   done
 }
 
+# The all-zero digest in the IaC fixture is lint test data, not a pin.
+check_fixture_digests() {
+  local hits hit
+  [[ -d $repo_root/tests/fixtures ]] || return 0
+  hits=$(find "$repo_root/tests/fixtures" -type f -name 'Dockerfile*' -exec grep -HnE 'sha256:[0-9a-f]{64}' {} + 2>/dev/null |
+    grep -vE 'sha256:0{64}' || true)
+  while IFS= read -r hit; do
+    [[ -n $hit ]] || continue
+    fail "${hit%%:*}:$(cut -d: -f2 <<<"$hit"): a fixture Dockerfile names an image digest; take the base image from versions.json with ARG BASE_IMAGE instead."
+  done <<<"$hits"
+}
+
 cmd_check() {
   check_schema
-  if [[ $errors -eq 0 ]]; then check_stray_pins; fi
+  if [[ $errors -eq 0 ]]; then
+    check_stray_pins
+    check_fixture_digests
+  fi
   if [[ $errors -gt 0 ]]; then
     echo "versions.json check failed with $errors error(s)." >&2
     exit 1
@@ -185,15 +226,61 @@ upstream_digest() {
   printf '%s\t%s\n' "$digest" "$published"
 }
 
+# registry_split <image>: "<host> <repository path>", with Docker Hub's API host.
+registry_split() {
+  local image=$1 host path
+  host=${image%%/*}
+  path=${image#*/}
+  if [[ $host == docker.io ]]; then
+    host=registry-1.docker.io
+  elif [[ $host != *.* && $host != *:* ]]; then
+    host=registry-1.docker.io
+    path=$image
+  fi
+  printf '%s %s' "$host" "$path"
+}
+
+# registry_token <host> <path>: an anonymous pull token, empty when the
+# registry asks for none.
+registry_token() {
+  local host=$1 path=$2 headers auth realm service
+  headers=$(curl --silent --show-error --location --proto '=https' --output /dev/null --dump-header - "https://$host/v2/") || return 1
+  grep -qiE '^HTTP/[0-9.]+ 401' <<<"$headers" || return 0
+  auth=$(grep -i '^www-authenticate:' <<<"$headers" | tail -n1 | tr -d '\r')
+  realm=$(sed -nE 's/.*realm="([^"]+)".*/\1/p' <<<"$auth")
+  service=$(sed -nE 's/.*service="([^"]+)".*/\1/p' <<<"$auth")
+  curl --fail --silent --show-error --proto '=https' --get --data-urlencode "service=$service" \
+    --data-urlencode "scope=repository:$path:pull" "$realm" | jq -r '.token // .access_token'
+}
+
+# registry_get <host> <path> <api path> <accept> <token>: one registry API document.
+registry_get() {
+  local -a auth=()
+  [[ -z $5 ]] || auth=(-H "Authorization: Bearer $5")
+  curl --fail --silent --show-error --location --proto '=https' -H "Accept: $4" "${auth[@]}" "https://$1/v2/$2/$3"
+}
+
+# image_created <image> <digest>: the created date of the linux/amd64 image
+# behind the digest (an index digest resolves to its linux/amd64 manifest).
+image_created() {
+  local image=$1 digest=$2 host path token manifest platform config
+  local accept='application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json'
+  read -r host path <<<"$(registry_split "$image")"
+  token=$(registry_token "$host" "$path") || return 1
+  manifest=$(registry_get "$host" "$path" "manifests/$digest" "$accept" "$token") || return 1
+  platform=$(jq -r '[.manifests[]? | select(.platform.os == "linux" and .platform.architecture == "amd64")][0].digest // empty' <<<"$manifest")
+  if [[ -n $platform ]]; then
+    manifest=$(registry_get "$host" "$path" "manifests/$platform" "$accept" "$token") || return 1
+  fi
+  config=$(jq -r '.config.digest // empty' <<<"$manifest")
+  [[ -n $config ]] || return 1
+  registry_get "$host" "$path" "blobs/$config" '*/*' "$token" | jq -r '.created // empty'
+}
+
 # registry_digest <image> <tag>: the registry's manifest digest for image:tag.
 registry_digest() {
   local image=$1 tag=$2 host path url headers auth realm service scope token
-  host=${image%%/*}
-  path=${image#*/}
-  [[ $host == *.* || $host == *:* ]] || {
-    host=registry-1.docker.io
-    path=$image
-  }
+  read -r host path <<<"$(registry_split "$image")"
   url="https://$host/v2/$path/manifests/$tag"
   local accept='application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json'
   headers=$(curl --silent --show-error --location --proto '=https' --head -H "Accept: $accept" "$url") || return 1
@@ -235,18 +322,29 @@ cmd_verify() {
     if [[ $digest == "$pinned" ]]; then echo "ok $name"; fi
   done < <(tool_names "$@")
 
-  if [[ $# -eq 0 ]]; then
-    local image version digest_pinned digest_live
-    while IFS=$'\x1f' read -r name image version digest_pinned; do
-      if ! digest_live=$(registry_digest "$image" "$version") || [[ -z $digest_live ]]; then
-        fail "$name: could not read $image:$version from its registry."
-      elif [[ $digest_live != "$digest_pinned" ]]; then
-        fail "$name: versions.json pins $digest_pinned but $image:$version is $digest_live. Run just pin-versions."
-      else
-        echo "ok $name"
-      fi
-    done < <(jq -r '.images // {} | to_entries[] | [.key, .value.image, .value.version, .value.digest] | join("\u001f")' "$versions_file")
-  fi
+  # An image pin is its digest: it must resolve and be old enough. A version
+  # tag that upstream rebuilt since the pin is only a warning, so a rebuild
+  # never blocks pull requests; Renovate or just pin-versions moves the pin.
+  local image version digest_pinned digest_live created created_epoch live_created
+  while IFS= read -r name; do
+    IFS=$'\x1f' read -r image version digest_pinned < <(jq -r --arg n "$name" '.images[$n] | [.image, .version, .digest] | join("\u001f")' "$versions_file")
+    if ! created=$(image_created "$image" "$digest_pinned") || [[ -z $created ]]; then
+      fail "$name: could not read the linux/amd64 image behind the pinned digest $image@$digest_pinned, or its creation date, from its registry."
+      continue
+    fi
+    created_epoch=$(date -u -d "$created" +%s)
+    if ((now - created_epoch < min_age_days * 86400)); then
+      fail "$name: the image $image:$version behind the pinned digest was created ${created%%T*}, $(((now - created_epoch) / 86400)) day(s) ago; pins must be at least $min_age_days days old."
+      continue
+    fi
+    if ! digest_live=$(registry_digest "$image" "$version") || [[ -z $digest_live ]]; then
+      osw_warn "$name: could not read the tag $image:$version from its registry; the pinned digest still resolves." "Versions"
+    elif [[ $digest_live != "$digest_pinned" ]]; then
+      live_created=$(image_created "$image" "$digest_live" 2>/dev/null) || live_created=""
+      osw_warn "$name: upstream rebuilt $image:$version as $digest_live${live_created:+ (created ${live_created%%T*})}; versions.json keeps $digest_pinned, which still resolves. Run just pin-versions once the new image is $min_age_days days old." "Versions"
+    fi
+    echo "ok $name"
+  done < <(image_names "$@")
 
   if [[ $errors -gt 0 ]]; then
     echo "versions.json verification failed with $errors error(s)." >&2

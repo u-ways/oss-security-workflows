@@ -1,0 +1,19 @@
+# The ZAP Automation Framework plan. scan.sh replaces 8080, /openapi.json and
+# 2 with validated values; the target is the container under test,
+# reached by its network alias on the internal network.
+env:
+  contexts:
+    - name: target
+      urls: ["http://target:8080"]
+  parameters: {failOnError: true, failOnWarning: false, progressToStdout: true}
+jobs:
+  - type: openapi
+    parameters: {apiUrl: "http://target:8080/openapi.json", targetUrl: "http://target:8080", context: target}
+  - type: passiveScan-wait
+    parameters: {maxDuration: 5}
+  - type: activeScan
+    parameters: {context: target, policy: API-Minimal, maxScanDurationInMins: 2}
+  - type: passiveScan-wait
+    parameters: {maxDuration: 2}
+  - type: report
+    parameters: {template: traditional-json, reportDir: /zap/wrk, reportFile: zap.json}

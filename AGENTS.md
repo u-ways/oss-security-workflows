@@ -18,8 +18,16 @@ at the same commit as the workflow the caller pinned.
 | `.github/workflows/ci.yml` | This repository's CI: lint, unit, rule, action, gate and e2e tests, and the self-scan. |
 | `.github/workflows/scheduled-security.yml` | The weekly self-scan with Scorecard and full secrets history. |
 | `.github/workflows/draft-release.yml`, `publish-release.yml` | Release drafting and the floating major tag check. |
+| `.github/workflows/e2e-attestation.yml` | The SBOM attestation proven on every push to `main`: attests the pinned public e2e image digest, pushing nothing, then verifies it with `gh attestation verify`. |
 | `.github/actions/<name>/` | One composite action per tool or reporting step; logic in `*.sh` and `*.jq` beside `action.yml`. |
 | `.github/actions/lib/` | Shared bash and jq: output helpers, the installer, paths, exclusions, gates, SARIF and rendering. |
+| `.github/actions/lib/history-range.sh` | The commits a change adds, shared by gitleaks and TruffleHog. |
+| `.github/actions/lib/registry-auth.sh` | The registry credential choice, shared by the syft image SBOM and the ZAP pull. |
+| `.github/actions/codeql/` | The optional CodeQL job's action: language detection, one database per language from the pinned bundle, and the normaliser. |
+| `.github/actions/trufflehog/` | The optional TruffleHog job's action: the shared commit range as TruffleHog flags, the scan, and the allow-list projection with its log guard. |
+| `.github/actions/zap/` | The optional ZAP API scan's action: image loading with temporary registry credentials, the isolated container and its readiness waiter, the rendered Automation Framework plan, and the report reduction and normaliser. |
+| `.github/actions/attest-sbom/` | The optional SBOM attestation's action: the preflight and SBOM checks, `actions/attest`, the summary with its verify command, and the detail `Result` shows. |
+| `.github/actions/osv-scanner/` | The optional OSV-Scanner job's action: scan, normaliser and the merge of `sca-exclusions` into `osv-scanner-exclusions`. |
 | `.github/rulesets/` | Repository rulesets as code, applied with `just apply-rulesets`. |
 | `.github/actionlint.yaml` | actionlint settings for this repository: accepts the `ubuntu-26.04` label and ignores the `job.workflow_*` contexts the pinned actionlint does not know. |
 | `.github/zizmor.yml` | zizmor settings for this repository: turns off the `self-repository` audit, with the reason. |
@@ -33,7 +41,7 @@ at the same commit as the workflow the caller pinned.
 | `tests/samples/<name>/` | Stored inputs and golden outputs per tool or library: native scanner outputs and normalised documents, and the inputs of `report-findings`, `render`, `sarif`, `plan-scans`, `comment`, `resolve-image` and `setup-tools`. |
 | `tests/fixtures/<scan>/{planted,clean}/` | Fixtures for the e2e calls and gate tests. Planted fixtures are vulnerable on purpose. |
 | `tests/sast-rules/` | Test targets for the default Opengrep rules. |
-| `tests/e2e/` | Expectations and the assertion scripts for the e2e calls (`assert.sh`) and the gate tests (`assert-gate-failure.sh`). |
+| `tests/e2e/` | Expectations and the assertion scripts for the e2e calls (`assert.sh`, `check-logs.sh`) and the gate tests (`assert-gate-failure.sh`, `check-secret-absent.sh`), the attestation check of `e2e-attestation.yml` (`verify-attestation.sh`), and the local TruffleHog verification endpoint (`verifier.py`). |
 | `docs/` | Guides, ADRs (`docs/adr/`) and the draw.io diagram (`docs/diagrams/`). |
 | `openspec/` | Specifications and changes (OpenSpec). |
 

@@ -30,6 +30,10 @@ inputs:
     description: "The scan's time-boxed exclusions, one ID,YYYY-MM-DD[,reason] per line."
     required: false
     default: ""
+  exclusions-sources:
+    description: "JSON object mapping an exclusion ID to the input it came from, for exclusions merged from several inputs; expiry notices name that input. IDs not in it name <scan>-exclusions."
+    required: false
+    default: ""
   fail-on:
     description: "The scan's gate: CRITICAL, HIGH, MEDIUM, LOW (with |fixed where supported) or empty for report only."
     required: false
@@ -44,6 +48,10 @@ inputs:
     default: "30"
   upload-sarif:
     description: "Whether to upload the SARIF to Code Scanning."
+    required: false
+    default: "false"
+  sarif-category-from-runs:
+    description: "Whether the upload passes no category, so each SARIF run's automationDetails.id is its category (CodeQL's one run per language)."
     required: false
     default: "false"
   post-pr-comment:
@@ -80,8 +88,10 @@ runs:
         OSW_SARIF_MODE: ${{ inputs.sarif }}
         OSW_EXCLUDE_PATHS: ${{ inputs.exclude-paths }}
         OSW_EXCLUSIONS: ${{ inputs.exclusions }}
+        OSW_EXCLUSIONS_SOURCES: ${{ inputs.exclusions-sources }}
         OSW_FAIL_ON: ${{ inputs.fail-on }}
         OSW_SLUG: ${{ inputs.artifact-slug }}
+        OSW_SARIF_CATEGORY_FROM_RUNS: ${{ inputs.sarif-category-from-runs }}
       run: '"${GITHUB_ACTION_PATH}/report-findings.sh" prepare'
     - name: "Upload the findings document"
       id: upload-json

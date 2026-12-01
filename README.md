@@ -14,6 +14,8 @@ ruleset can require.
 - **Container scan**: syft and grype over one image, from a registry or a
   `docker save` tar from the same run.
 - **Dependency review** of pull requests, and **OpenSSF Scorecard** on request.
+- **Optional scanners**, each off until you turn it on: OSV-Scanner, CodeQL,
+  TruffleHog, a ZAP API scan of your image, and a signed SBOM attestation.
 
 Every scanner is a pinned binary verified by SHA-256 before it runs, and every
 scanner reports the same way: a findings document, SARIF, a step summary, one
@@ -69,7 +71,9 @@ this workflow asks for more.
 | `contents: read` | Check out the repository and read the dependency graph. |
 | `pull-requests: write` | Keep one sticky comment per tool on pull requests. |
 | `security-events: write` | Upload SARIF to Code Scanning when `upload-sarif` is `true`. |
-| `packages: read` | Only to scan a private image on `ghcr.io`; the container scan inherits it. |
+| `packages: read` | Only to scan, or run for the ZAP API scan, a private image on `ghcr.io`; the container scan and the `zap` job inherit it. |
+| `id-token: write` | Only with `attest-sbom: true`, for the Sigstore signing certificate. Every job without a `permissions` block inherits it, including `container-scan` and `zap`, so make the attestation a separate call with every other scan off; `container-scan` still runs there, to produce the SBOM, and holds the grant. |
+| `attestations: write` | Only with `attest-sbom: true`, to store the attestation. |
 
 `Plan` and `Result` run with no permissions. The Scorecard job does not hold
 `security-events: write`. See [ADR 005](docs/adr/005-grant-least-privilege-per-job.md).
@@ -392,6 +396,29 @@ This repository's own `scheduled-security.yml` runs every Monday at 05:17 UTC
 and on demand: every default scan, Scorecard, the whole secrets history, and
 SARIF uploaded to Code Scanning.
 
+## Optional scanners
+
+Five more jobs give a second opinion where one engine is known to miss things,
+or sign what an image holds. Each is off until you turn it on, reports through
+the same contract as the default scanners (findings document, SARIF where a file
+location exists, summary, comment, `<scan>-fail-on` gate and `<scan>-exclusions`),
+and shows as its own row in `Result`. See
+[docs/OPTIONAL_SCANNERS.md](docs/OPTIONAL_SCANNERS.md) for what each adds, its
+permissions, runtime and licence terms.
+
+| Input | Adds |
+|---|---|
+| `osv-scanner: true` | OSV-Scanner checks the exact versions in your lockfiles against OSV, including malicious-package advisories (`MAL-`, always `CRITICAL`). It resolves and builds nothing, and `sca-exclusions` apply to it too. |
+| `trufflehog: true` | TruffleHog over the commits the secrets scan reads, asking each issuer whether a found credential is live. It reports verified secrets by default and keeps no secret value in any log or report. |
+| `zap: true` | An OWASP ZAP API scan of your image, run as a container on an internal network with no route out. For an app built from `fastapi-app-template`, add `zap-container-env: AUTH_ENABLED=false`; ZAP then reaches every endpoint without credentials. |
+| `attest-sbom: true` | Signs the container scan's image SBOM against the digest in `image` with `actions/attest`, only on `push`, `release`, `schedule` and `workflow_dispatch` events. Grant `id-token: write` and `attestations: write` on that call only. A caller that scans before pushing attests in a second call after the push, with `image: <repository>@<pushed digest>` and every default scan off. |
+| `codeql: true` | CodeQL from the pinned bundle in build mode `none`, for `actions`, `c-cpp`, `javascript-typescript`, `python` and `ruby`, on public repositories with an OSI-approved licence, as the CodeQL terms require. |
+
+```yaml
+    with:
+      osv-scanner: true
+```
+
 ## Reference
 
 The tables repeat the descriptions in `security.yml` word for word.
@@ -443,6 +470,28 @@ The tables repeat the descriptions in `security.yml` word for word.
 | `workflow-lint-root` | string | `.` | The directory whose .github/workflows/ and actions are linted, relative to the repository root. It is independent of working-directory. |
 | `image` | string | empty | One container image to scan, with a tag, a sha256 digest or both, for example ghcr.io/owner/app:1.2.3. With image-artifact it names a tag inside the tar and must not carry a digest. |
 | `image-artifact` | string | empty | The name of an artifact from this run holding one tar written by docker save with one image, to scan an image before it is pushed. |
+| `osv-scanner` | boolean | `false` | Whether to check the exact package versions in the repository's lockfiles against OSV with OSV-Scanner, including malicious-package advisories. It resolves and builds nothing. |
+| `osv-scanner-fail-on` | string | `HIGH\|fixed` | The lowest severity of OSV-Scanner finding that fails the scan: CRITICAL, HIGH, MEDIUM or LOW, with \|fixed to count only vulnerabilities that have a fix, or empty to report only. Malicious packages are CRITICAL and always count. |
+| `osv-scanner-exclusions` | string | empty | Time-boxed exclusions for OSV-Scanner findings, one ID,YYYY-MM-DD[,reason] per line, where the ID is an OSV, GHSA, CVE or other vulnerability ID. The lines of sca-exclusions apply too. Each lasts until the day before its date, for at most 366 days. |
+| `codeql` | boolean | `false` | Whether to analyse the code with CodeQL in build mode none, for actions, c-cpp, javascript-typescript, python and ruby. It runs only on public repositories with an OSI-approved licence, as the CodeQL terms require. |
+| `codeql-languages` | string | empty | Comma-separated CodeQL languages to analyse, from actions, c-cpp, javascript-typescript, python and ruby, or empty to detect them from the tracked files in working-directory. Languages that need a build or run build tooling are not accepted. |
+| `codeql-query-suite` | string | `default` | The CodeQL query suite: default, security-extended or security-and-quality. |
+| `codeql-fail-on` | string | `HIGH` | The lowest severity of CodeQL finding that fails the scan: CRITICAL, HIGH, MEDIUM or LOW, or empty to report only. Results without a security severity are code-quality findings and never fail it. |
+| `codeql-exclusions` | string | empty | Time-boxed exclusions for CodeQL findings, one ID,YYYY-MM-DD[,reason] per line, where the ID is a CodeQL rule ID such as py/command-line-injection. Each lasts until the day before its date, for at most 366 days. |
+| `trufflehog` | boolean | `false` | Whether to scan the commits that the secrets scan reads with TruffleHog, which sends each candidate secret to its issuer to check that it is live. It reports verified secrets only, unless trufflehog-results says otherwise. |
+| `trufflehog-results` | string | `verified` | Which TruffleHog results to report: verified (confirmed live by the issuer) or verified,unknown (also those whose check ended in an error). Unverified matches are never reported. |
+| `trufflehog-config` | string | empty | A TruffleHog configuration file with custom detectors, relative to the repository root, or empty for the built-in detectors only. |
+| `trufflehog-fail-on` | string | `HIGH` | The lowest severity of TruffleHog finding that fails the scan: CRITICAL, HIGH, MEDIUM or LOW, or empty to report only. Verified secrets are CRITICAL and unknown ones HIGH. |
+| `trufflehog-exclusions` | string | empty | Time-boxed exclusions for TruffleHog findings, one ID,YYYY-MM-DD[,reason] per line, where the ID is a TruffleHog fingerprint TH- followed by 16 hexadecimal characters. Each lasts until the day before its date, for at most 366 days. |
+| `zap` | boolean | `false` | Whether to run the image under test on an internal Docker network and scan its API with an OWASP ZAP API scan. It needs image or image-artifact, and sends no credentials to the app. |
+| `zap-target-port` | number | `8080` | The port the app listens on inside the container, from 1 to 65535. The app must listen on 0.0.0.0. |
+| `zap-openapi-path` | string | `/openapi.json` | The URL path of the app's OpenAPI document, which ZAP imports to find the endpoints. |
+| `zap-ready-timeout-seconds` | number | `90` | How long to wait for the app to serve its OpenAPI document, from 10 to 600 seconds. |
+| `zap-max-minutes` | number | `10` | The cap on ZAP's active scan, from 1 to 60 minutes. It plus 10, plus any zap-ready-timeout-seconds above 90 in whole minutes, must not exceed timeout-minutes. |
+| `zap-container-env` | string | empty | Environment for the container under test, one NAME=value per line, such as AUTH_ENABLED=false. The values are not secret and must hold no credentials, because inputs are visible in the calling workflow. |
+| `zap-fail-on` | string | `HIGH` | The lowest risk of ZAP alert that fails the scan: HIGH, MEDIUM or LOW, or empty to report only. ZAP never reports CRITICAL, so it is not accepted. |
+| `zap-exclusions` | string | empty | Time-boxed exclusions for ZAP alerts, one ID,YYYY-MM-DD[,reason] per line, where the ID is a ZAP alert reference such as 10035-1 or a rule ID such as 90020. Each lasts until the day before its date, for at most 366 days. |
+| `attest-sbom` | boolean | `false` | Whether to sign the container scan's image SBOM against the digest in image with actions/attest, only on push, release, schedule and workflow_dispatch events. It needs image with a sha256 digest, and id-token: write and attestations: write on the calling job. |
 
 ### Secrets
 
@@ -463,6 +512,8 @@ The tables repeat the descriptions in `security.yml` word for word.
 | `image-counts` | The image's active findings per severity as JSON, whatever their fix state, with a fixable object counting only those that have a fixed version. |
 | `image-sbom-artifact` | The name of the image SBOM artifact (CycloneDX 1.6 JSON), empty when no image was scanned. It is one unarchived file, so download it with actions/download-artifact v8 or later. |
 | `sbom-artifact` | The name of the repository SBOM artifact (CycloneDX 1.6 JSON), empty when SCA did not run. It is one unarchived file, so download it with actions/download-artifact v8 or later. |
+| `sbom-attestation-id` | The ID of the image SBOM attestation, empty when none was made. |
+| `sbom-attestation-url` | The URL of the image SBOM attestation, empty when none was made. |
 
 ## Testing
 
@@ -472,7 +523,8 @@ golden files), rule tests for the default Opengrep rules, action tests for the
 failure paths, gate tests that run each real scanner on a planted fixture with
 the default gate, end-to-end calls of `security.yml` on planted and clean
 fixtures with assertions on the reports, and a self-scan of this repository with
-the default gates. See [docs/E2E_TESTS.md](docs/E2E_TESTS.md), including the
+the default gates. `e2e-attestation.yml` proves the SBOM attestation on every
+push to `main`. See [docs/E2E_TESTS.md](docs/E2E_TESTS.md), including the
 behaviours verified offline only.
 
 ## Design decisions
@@ -482,7 +534,9 @@ The decisions behind the design, with the alternatives that lost, are in
 workflow's own commit, pinned and checksum-verified binaries, one required
 `Result` check, normalised findings with time-boxed exclusions, least privilege
 per job, our own MIT-licensed SAST rules, bash and jq tested with bats, one image
-per call, lockfiles only, and the owner-moved major tag.
+per call, lockfiles only, the owner-moved major tag, CodeQL from the pinned
+bundle, the ZAP target on an internal network, and SBOM attestations only when
+asked.
 
 ## Releasing
 
@@ -493,6 +547,7 @@ Every merge to `main` drafts the next patch release; the owner publishes it with
 ## Documentation
 
 - [docs/REPORTING.md](docs/REPORTING.md): the reporting contract.
+- [docs/OPTIONAL_SCANNERS.md](docs/OPTIONAL_SCANNERS.md): the optional scanners.
 - [docs/FAQ.md](docs/FAQ.md): questions callers ask.
 - [docs/SAST_RULES.md](docs/SAST_RULES.md): the default rules and how to add one.
 - [docs/E2E_TESTS.md](docs/E2E_TESTS.md): what the tests prove, and evidence.

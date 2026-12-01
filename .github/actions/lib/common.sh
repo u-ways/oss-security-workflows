@@ -60,6 +60,19 @@ osw_random_delimiter() {
   printf 'OSW_EOF_%s' "$hex"
 }
 
+# osw_print_untrusted: copy stdin, text that untrusted code wrote (the log of
+# the image under test, a scanner's log), to stdout with workflow commands
+# paused under a random token, so none of its lines can act as ::error::,
+# ::add-mask:: or ::stop-commands::. The token is drawn after the text was
+# written, so the text cannot end the pause.
+osw_print_untrusted() {
+  local token
+  token="osw-$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+  printf '::stop-commands::%s\n' "$token"
+  awk 1 || true # ends the last line, so the resume line stands alone
+  printf '::%s::\n' "$token"
+}
+
 # osw_output <name> <value>: write one step output. Multi-line values use a
 # heredoc with a random delimiter, so content can never end the value early.
 osw_output() {
