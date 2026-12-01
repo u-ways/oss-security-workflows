@@ -1,0 +1,111 @@
+{
+  "schema": "oss-security-workflows/findings/v1",
+  "tool": {
+    "name": "zizmor",
+    "version": "1.33.1"
+  },
+  "scan": "workflow-lint",
+  "slug": "",
+  "target": {
+    "kind": "repository",
+    "ref": "tests/fixtures/workflow-lint/planted"
+  },
+  "evaluated_on": "2026-12-01",
+  "findings": [
+    {
+      "id": "template-injection",
+      "aliases": [],
+      "rule": "template-injection",
+      "severity": "HIGH",
+      "title": "code injection via template expansion: may expand into attacker-controllable code",
+      "location": {
+        "path": "tests/fixtures/workflow-lint/planted/.github/workflows/triage.yml",
+        "line": 13
+      },
+      "package": null,
+      "fixable": false,
+      "url": "https://docs.zizmor.sh/audits/#template-injection",
+      "excluded": null
+    },
+    {
+      "id": "template-injection",
+      "aliases": [],
+      "rule": "template-injection",
+      "severity": "HIGH",
+      "title": "code injection via template expansion: may expand into attacker-controllable code",
+      "location": {
+        "path": "tests/fixtures/workflow-lint/planted/.github/workflows/triage.yml",
+        "line": 15
+      },
+      "package": null,
+      "fixable": false,
+      "url": "https://docs.zizmor.sh/audits/#template-injection",
+      "excluded": null
+    },
+    {
+      "id": "unpinned-uses",
+      "aliases": [],
+      "rule": "unpinned-uses",
+      "severity": "HIGH",
+      "title": "unpinned action reference: action is not pinned to a hash (required by blanket policy)",
+      "location": {
+        "path": "tests/fixtures/workflow-lint/planted/.github/workflows/triage.yml",
+        "line": 11
+      },
+      "package": null,
+      "fixable": false,
+      "url": "https://docs.zizmor.sh/audits/#unpinned-uses",
+      "excluded": null
+    },
+    {
+      "id": "artipacked",
+      "aliases": [],
+      "rule": "artipacked",
+      "severity": "MEDIUM",
+      "title": "credential persistence through GitHub Actions artifacts: does not set persist-credentials: false",
+      "location": {
+        "path": "tests/fixtures/workflow-lint/planted/.github/workflows/triage.yml",
+        "line": 11
+      },
+      "package": null,
+      "fixable": false,
+      "url": "https://docs.zizmor.sh/audits/#artipacked",
+      "excluded": null
+    },
+    {
+      "id": "excessive-permissions",
+      "aliases": [],
+      "rule": "excessive-permissions",
+      "severity": "MEDIUM",
+      "title": "overly broad permissions: default permissions used due to no permissions: block",
+      "location": {
+        "path": "tests/fixtures/workflow-lint/planted/.github/workflows/triage.yml",
+        "line": 8
+      },
+      "package": null,
+      "fixable": false,
+      "url": "https://docs.zizmor.sh/audits/#excessive-permissions",
+      "excluded": null
+    }
+  ],
+  "counts": {
+    "critical": 0,
+    "high": 3,
+    "medium": 2,
+    "low": 0,
+    "unknown": 0,
+    "excluded": 0
+  },
+  "gate": {
+    "input": "workflow-lint-fail-on",
+    "fail_on": "HIGH",
+    "breached": true,
+    "blocking": 3,
+    "default": {
+      "fail_on": "HIGH",
+      "breached": true,
+      "blocking": 3
+    }
+  },
+  "notes": []
+}

@@ -107,15 +107,15 @@
               "column": 2
             },
             "end_point": {
-              "row": 17,
+              "row": 15,
               "column": 0
             },
             "offset_span": {
               "start": 212,
-              "end": 519
+              "end": 495
             }
           },
-          "feature": "  triage:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - name: \"Echo the issue title\"\n        run: |\n          echo \"New issue ${{ github.event.issue.title }}\"\n      - name: \"Read an undefined context property\"\n        run: |\n          echo \"${{ github.undefined_property }}\"\n",
+          "feature": "  triage:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - name: \"Echo the issue title\"\n        run: echo \"New issue ${{ github.event.issue.title }}\"\n      - name: \"Read an undefined context property\"\n        run: echo \"${{ github.undefined_property }}\"\n",
           "comments": []
         }
       },
@@ -147,15 +147,15 @@
               "column": 2
             },
             "end_point": {
-              "row": 17,
+              "row": 15,
               "column": 0
             },
             "offset_span": {
               "start": 212,
-              "end": 519
+              "end": 495
             }
           },
-          "feature": "  triage:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - name: \"Echo the issue title\"\n        run: |\n          echo \"New issue ${{ github.event.issue.title }}\"\n      - name: \"Read an undefined context property\"\n        run: |\n          echo \"${{ github.undefined_property }}\"\n",
+          "feature": "  triage:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - name: \"Echo the issue title\"\n        run: echo \"New issue ${{ github.event.issue.title }}\"\n      - name: \"Read an undefined context property\"\n        run: echo \"${{ github.undefined_property }}\"\n",
           "comments": []
         }
       }
@@ -207,15 +207,15 @@
               "column": 8
             },
             "end_point": {
-              "row": 13,
-              "column": 58
+              "row": 12,
+              "column": 61
             },
             "offset_span": {
               "start": 300,
-              "end": 402
+              "end": 390
             }
           },
-          "feature": "name: \"Echo the issue title\"\n        run: |\n          echo \"New issue ${{ github.event.issue.title }}\"",
+          "feature": "name: \"Echo the issue title\"\n        run: echo \"New issue ${{ github.event.issue.title }}\"",
           "comments": []
         }
       },
@@ -259,19 +259,19 @@
         "concrete": {
           "location": {
             "start_point": {
-              "row": 13,
-              "column": 30
+              "row": 12,
+              "column": 33
             },
             "end_point": {
-              "row": 13,
-              "column": 54
+              "row": 12,
+              "column": 57
             },
             "offset_span": {
-              "start": 374,
-              "end": 398
+              "start": 362,
+              "end": 386
             }
           },
-          "feature": "|\n          echo \"New issue ${{ github.event.issue.title }}\"",
+          "feature": "echo \"New issue ${{ github.event.issue.title }}\"",
           "comments": []
         }
       },
@@ -378,19 +378,19 @@
         "concrete": {
           "location": {
             "start_point": {
-              "row": 14,
+              "row": 13,
               "column": 8
             },
             "end_point": {
-              "row": 17,
+              "row": 15,
               "column": 0
             },
             "offset_span": {
-              "start": 411,
-              "end": 519
+              "start": 399,
+              "end": 495
             }
           },
-          "feature": "name: \"Read an undefined context property\"\n        run: |\n          echo \"${{ github.undefined_property }}\"\n",
+          "feature": "name: \"Read an undefined context property\"\n        run: echo \"${{ github.undefined_property }}\"\n",
           "comments": []
         }
       },
@@ -434,19 +434,19 @@
         "concrete": {
           "location": {
             "start_point": {
-              "row": 16,
-              "column": 20
+              "row": 14,
+              "column": 23
             },
             "end_point": {
-              "row": 16,
-              "column": 45
+              "row": 14,
+              "column": 48
             },
             "offset_span": {
-              "start": 489,
-              "end": 514
+              "start": 465,
+              "end": 490
             }
           },
-          "feature": "|\n          echo \"${{ github.undefined_property }}\"\n",
+          "feature": "echo \"${{ github.undefined_property }}\"",
           "comments": []
         }
       },
@@ -483,16 +483,16 @@
         "concrete": {
           "location": {
             "start_point": {
-              "row": 15,
+              "row": 14,
               "column": 8
             },
             "end_point": {
-              "row": 15,
+              "row": 14,
               "column": 11
             },
             "offset_span": {
-              "start": 462,
-              "end": 465
+              "start": 450,
+              "end": 453
             }
           },
           "feature": "run",

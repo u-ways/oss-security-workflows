@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "zizmor",
+          "version": "1.33.1",
+          "informationUri": "https://docs.zizmor.sh",
+          "rules": [
+            {
+              "id": "artipacked",
+              "name": "artipacked",
+              "shortDescription": {
+                "text": "credential persistence through GitHub Actions artifacts: does not set persist-credentials: false"
+              },
+              "helpUri": "https://docs.zizmor.sh/audits/#artipacked",
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "5.5"
+              }
+            },
+            {
+              "id": "excessive-permissions",
+              "name": "excessive-permissions",
+              "shortDescription": {
+                "text": "overly broad permissions: default permissions used due to no permissions: block"
+              },
+              "helpUri": "https://docs.zizmor.sh/audits/#excessive-permissions",
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "5.5"
+              }
+            },
+            {
+              "id": "template-injection",
+              "name": "template-injection",
+              "shortDescription": {
+                "text": "code injection via template expansion: may expand into attacker-controllable code"
+              },
+              "helpUri": "https://docs.zizmor.sh/audits/#template-injection",
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "8.0"
+              }
+            },
+            {
+              "id": "unpinned-uses",
+              "name": "unpinned-uses",
+              "shortDescription": {
+                "text": "unpinned action reference: action is not pinned to a hash (required by blanket policy)"
+              },
+              "helpUri": "https://docs.zizmor.sh/audits/#unpinned-uses",
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "8.0"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "template-injection",
+          "level": "error",
+          "message": {
+            "text": "code injection via template expansion: may expand into attacker-controllable code"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/workflow-lint/planted/.github/workflows/triage.yml"
+                },
+                "region": {
+                  "startLine": 13
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "template-injection",
+          "level": "error",
+          "message": {
+            "text": "code injection via template expansion: may expand into attacker-controllable code"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/workflow-lint/planted/.github/workflows/triage.yml"
+                },
+                "region": {
+                  "startLine": 15
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "unpinned-uses",
+          "level": "error",
+          "message": {
+            "text": "unpinned action reference: action is not pinned to a hash (required by blanket policy)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/workflow-lint/planted/.github/workflows/triage.yml"
+                },
+                "region": {
+                  "startLine": 11
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "artipacked",
+          "level": "warning",
+          "message": {
+            "text": "credential persistence through GitHub Actions artifacts: does not set persist-credentials: false"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/workflow-lint/planted/.github/workflows/triage.yml"
+                },
+                "region": {
+                  "startLine": 11
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "excessive-permissions",
+          "level": "warning",
+          "message": {
+            "text": "overly broad permissions: default permissions used due to no permissions: block"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/workflow-lint/planted/.github/workflows/triage.yml"
+                },
+                "region": {
+                  "startLine": 8
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
