@@ -59,6 +59,25 @@ HANDLER
   assert_output_contains "stray.sh:1: gitleaks 8.30.1 is pinned outside versions.json"
 }
 
+@test "check fails when a capitalised tool name is followed by its pinned version in a comment" {
+  version=$(jq -r '.tools.grype.version' "$root/versions.json")
+  printf '#!/usr/bin/env bash\n# Grype %s reads the SBOM.\n' "$version" >"$root/scripts/stray.sh"
+  versions check
+  assert_failure
+  assert_output_contains "stray.sh:2: grype $version is pinned outside versions.json"
+}
+
+@test "check reads the tool configurations under .github" {
+  mkdir -p "$root/.github"
+  actionlint=$(jq -r '.tools.actionlint.version' "$root/versions.json")
+  zizmor=$(jq -r '.tools.zizmor.version' "$root/versions.json")
+  printf '# actionlint %s predates a label.\n' "$actionlint" >"$root/.github/actionlint.yaml"
+  printf '# Needed until zizmor %s changes.\n' "$zizmor" >"$root/.github/zizmor.yml"
+  versions check
+  assert_failure
+  assert_output_contains ".github/actionlint.yaml:1: actionlint $actionlint is pinned outside versions.json" ".github/zizmor.yml:1: zizmor $zizmor is pinned outside versions.json"
+}
+
 @test "check fails when the e2e image is pinned outside versions.json" {
   mkdir -p "$root/.github/workflows"
   printf 'image: registry.k8s.io/pause:3.10\n' >"$root/.github/workflows/ci.yml"

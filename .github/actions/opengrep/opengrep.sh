@@ -12,7 +12,7 @@
 #   opengrep scan --config .github/actions/opengrep/rules --config tests/fixtures/sast/rules \
 #     --no-rewrite-rule-ids --exclude=/.oss-security-workflows --json-output=<file> \
 #     --sarif-output=<file> --quiet tests/fixtures/sast/planted
-# --disable-version-check is not passed: Opengrep 2.0.0 accepts it but it is inert.
+# --disable-version-check is not passed: the pinned Opengrep accepts it but it is inert.
 #
 # Reads:  OSW_WORKING_DIRECTORY, OSW_EXCLUDE_PATHS, OSW_SAST_RULES (one path per
 #         line, repository-relative), OSW_DEFAULT_RULES (true|false), RUNNER_TEMP.

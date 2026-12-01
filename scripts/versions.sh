@@ -73,10 +73,12 @@ check_schema() {
   done <<<"$problems"
 }
 
-# Every place outside versions.json where a pin must never be written.
+# Every place outside versions.json where a pin must never be written: the
+# actions, workflows and tool configurations under .github, the scripts and the
+# justfile.
 pin_search_paths() {
   local p
-  for p in .github/actions .github/workflows scripts justfile tests/e2e; do
+  for p in .github/actions .github/workflows .github/actionlint.yaml .github/zizmor.yml scripts justfile tests/e2e; do
     if [[ -e $repo_root/$p ]]; then printf '%s\n' "$repo_root/$p"; fi
   done
 }
@@ -109,7 +111,7 @@ check_stray_pins() {
 
   local i hits hit
   for i in "${!patterns[@]}"; do
-    hits=$(grep -rnIE --exclude=versions.json -- "${patterns[$i]}" "${paths[@]}" 2>/dev/null || true)
+    hits=$(grep -rniIE --exclude=versions.json -- "${patterns[$i]}" "${paths[@]}" 2>/dev/null || true)
     while IFS= read -r hit; do
       [[ -n $hit ]] || continue
       fail "${hit%%:*}:$(cut -d: -f2 <<<"$hit"): ${labels[$i]} is pinned outside versions.json; read it from versions.json instead."
