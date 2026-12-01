@@ -20,7 +20,7 @@ and the one-off evidence recorded while building the workflow.
 | E2E image clean | `security.yml` scans the clean tar through `image-artifact` and passes with the default gate. |
 | E2E registry image | `security.yml` scans the registry image pinned in `versions.json` by digest, with no credentials. |
 | E2E assertions | Every call succeeded and every report holds its expected IDs; a planted report with no findings fails by name; each tar's `.Id` after `docker load` equals the call's `image-id`. |
-| Security | This repository passes its own scan with the default gates. |
+| Security | This repository passes its own scan with the default gates, with CodeQL (`actions` and `python`, uploading one SARIF with two runs) turned on. |
 
 | Scan | Planted fixture | Expected |
 |---|---|---|
@@ -31,6 +31,7 @@ and the one-off evidence recorded while building the workflow.
 | IaC | A privileged Deployment with `hostNetwork`, a security group open to SSH, and a Dockerfile `FROM ubuntu:latest` with `USER root` | checkov `CKV_K8S_16`, `CKV_K8S_19` and `CKV_AWS_24`; hadolint `DL3007` and `DL3002` (HIGH); the clean call has nothing HIGH or above. |
 | Workflow lint | A workflow under the fixture's `.github/workflows/` with template injection, an undefined context property, an unpinned action and no permissions | zizmor `template-injection` (HIGH) and actionlint `expression` under the planted fixture; the clean call lints its one workflow and passes. |
 | Container scan | An image from scratch carrying PyYAML 5.3 metadata | A Critical `CVE-2020-1747` with a fixed version; `.Id` after `docker load` equals `image-id`; `image-counts.critical` at least 1 with a `fixable` part; the registry call returns a `sha256:` `image-digest`. |
+| CodeQL | A Flask route that passes `request.args` to `subprocess.run(..., shell=True)` in `app.py`; Flask is never installed | `py/command-line-injection` as `CRITICAL` (security severity 9.8) at `tests/fixtures/codeql/planted/app.py`; the clean route, with an allow-listed argument list and no shell, has no finding. |
 | OSV-Scanner | `jinja2==2.10` in `requirements.txt`, and `event-stream` 3.3.6 with `flatmap-stream` 0.1.1 as lockfile entries only in `package-lock.json` | `MAL-2025-20690` as `CRITICAL` with a `Malicious package:` title, and `PYSEC-2019-217` (with `GHSA-462w-v97r-4m45`) as `HIGH` for `jinja2` 2.10; the default gate `HIGH\|fixed` is breached; the clean `six==1.17.0` has no finding. |
 
 ## Scheduled self-scan

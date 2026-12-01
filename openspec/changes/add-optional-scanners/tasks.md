@@ -97,20 +97,20 @@ the fallback taken. Store captured outputs under `tests/samples/<tool>/`, with f
 ## 4. CodeQL
 
 - [x] 4.1 Add the `codeql-bundle` entry from D14 (or the 1.3 fallback asset), the `install: codeql-bundle` handler with its `exec` wrapper, and the Renovate `extractVersion` for its tag. Verify with `just verify-versions`, `just check-versions`, an `install-tool` bats case using a stub archive (the wrapper runs the extracted launcher by its real path), and the Renovate config check.
-- [ ] 4.2 Add plan validation for `codeql-languages`, `codeql-query-suite`, `codeql-fail-on` and `codeql-exclusions`, and the licence check against `.github/actions/plan-scans/osi-licences.txt` (D7). Verify with bats cases for:
+- [x] 4.2 Add plan validation for `codeql-languages`, `codeql-query-suite`, `codeql-fail-on` and `codeql-exclusions`, and the licence check against `.github/actions/plan-scans/osi-licences.txt` (D7). Verify with bats cases for:
   - `python,go` (needs a build), `java-kotlin`, `csharp` and `rust` (run build tooling), and an unknown language
   - an unknown suite, `HIGH|fixed`, and an exclusion containing `/`
   - a stubbed `gh` answering `MIT`, `CC0-1.0`, `NOASSERTION` and no licence
   - `osi-licences.txt` equal to the list in D7
-- [ ] 4.3 Write `.github/actions/codeql/languages.sh` per D6 (tracked files under `working-directory`, minus `exclude-paths`, by extension). Verify with bats over scratch git repositories: Python plus Go, JavaScript only under an excluded prefix, Java only (skipped with a warning), and no accepted language.
-- [ ] 4.4 Add `tests/fixtures/codeql/{planted,clean}/app.py` per D15, and add `codeql` to the fixture-layout test. Verify with that test and a local analysis using the 1.3 bundle that finds `py/command-line-injection` only in the planted fixture.
-- [ ] 4.5 Write `codeql.sh` (config with `paths` and `paths-ignore`, one database per language from the repository root, the no-source skip, per-language analysis, `jq -s` merge) and `normalise.jq` (security-severity lookup across `driver` and `extensions`, `Code quality:` titles). Verify with:
+- [x] 4.3 Write `.github/actions/codeql/languages.sh` per D6 (tracked files under `working-directory`, minus `exclude-paths`, by extension). Verify with bats over scratch git repositories: Python plus Go, JavaScript only under an excluded prefix, Java only (skipped with a warning), and no accepted language.
+- [x] 4.4 Add `tests/fixtures/codeql/{planted,clean}/app.py` per D15, and add `codeql` to the fixture-layout test. Verify with that test and a local analysis using the 1.3 bundle that finds `py/command-line-injection` only in the planted fixture.
+- [x] 4.5 Write `codeql.sh` (config with `paths` and `paths-ignore`, one database per language from the repository root, the no-source skip, per-language analysis, `jq -s` merge) and `normalise.jq` (security-severity lookup across `driver` and `extensions`, `Code quality:` titles). Verify with:
   - a bats case rendering the config for `working-directory: services/api` and `exclude-paths: services/api/tests`, which holds `paths: [services/api]` and `paths-ignore` entries for `services/api/tests/**` and `.oss-security-workflows/**`
   - a bats case with a stub `codeql` that exits 32 for one of two languages
   - golden tests over the stored 1.3 SARIF in `tests/samples/codeql/`, including a repository-relative planted path and a quality-only result that does not gate
-- [ ] 4.6 Write `.github/actions/codeql/action.yml`. Wire the `codeql` job, its five inputs and the `result` need into `security.yml`, with `sarif-category-from-runs: true`, and add the README Reference rows and the `AGENTS.md` row. Verify with the `action.yml`, `static-workflows.bats` and `docs.bats` tests.
+- [x] 4.6 Write `.github/actions/codeql/action.yml`. Wire the `codeql` job, its five inputs and the `result` need into `security.yml`, with `sarif-category-from-runs: true`, and add the README Reference rows and the `AGENTS.md` row. Verify with the `action.yml`, `static-workflows.bats` and `docs.bats` tests.
 - [ ] 4.7 Add the `codeql` e2e matrix entries, expectations (including the planted path `tests/fixtures/codeql/planted/app.py`), the `codeql` `gate-tests` entry and the `docs/E2E_TESTS.md` rows. Turn on `codeql` with `codeql-languages: actions,python` in the self-scan (D16). Verify on the PR that the planted report holds the `CRITICAL` result at that path, that the clean call passes, and that `Security / Result` shows CodeQL passed.
-- [ ] 4.8 Add the CodeQL section of `docs/OPTIONAL_SCANNERS.md` (terms and the OSI list, accepted and rejected languages, default setup), the FAQ entry on private repositories and rejected languages, and the ADR "Run CodeQL from the pinned CLI bundle" at the next free number (011 if the base ends at 010) with its index row. Verify with `docs.bats`.
+- [x] 4.8 Add the CodeQL section of `docs/OPTIONAL_SCANNERS.md` (terms and the OSI list, accepted and rejected languages, default setup), the FAQ entry on private repositories and rejected languages, and the ADR "Run CodeQL from the pinned CLI bundle" at the next free number (011 if the base ends at 010) with its index row. Verify with `docs.bats`.
 
 ## 5. TruffleHog
 

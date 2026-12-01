@@ -182,7 +182,7 @@ diagram_problems() {
 
 @test "E2E_TESTS.md has an expected row for every scan and a row for every e2e job" {
   local label name
-  for label in SCA Licences SAST Secrets IaC "Workflow lint" "Container scan" OSV-Scanner; do
+  for label in SCA Licences SAST Secrets IaC "Workflow lint" "Container scan" OSV-Scanner CodeQL; do
     grep -qE "^\| $label \| .+ \| .+ \|$" "$OSW_REPO_ROOT/docs/E2E_TESTS.md" || fail "E2E_TESTS.md has no expected row for $label"
   done
   while IFS= read -r name; do
@@ -251,10 +251,19 @@ diagram_problems() {
 }
 
 @test "the README links the optional scanners guide, which has a section for each optional scanner" {
-  local -a headings=("## OSV-Scanner")
+  local -a headings=("## OSV-Scanner" "## CodeQL")
   local heading
   assert_file_contains "$OSW_REPO_ROOT/README.md" "## Optional scanners" "(docs/OPTIONAL_SCANNERS.md)"
   for heading in "${headings[@]}"; do
     assert_file_contains "$OSW_REPO_ROOT/docs/OPTIONAL_SCANNERS.md" "$heading"
   done
+}
+
+@test "the CodeQL guide lists the licences on the plan's OSI list and the FAQ explains the skips" {
+  local licence
+  while IFS= read -r licence; do
+    assert_file_contains "$OSW_REPO_ROOT/docs/OPTIONAL_SCANNERS.md" "\`$licence\`"
+  done <"$OSW_ACTIONS/plan-scans/osi-licences.txt"
+  assert_file_contains "$OSW_REPO_ROOT/docs/FAQ.md" "## Why is CodeQL skipped on my private repository, or rejected for my language?"
+  assert_text_contains "$OSW_REPO_ROOT/docs/OPTIONAL_SCANNERS.md" "Turn default setup off"
 }

@@ -1,0 +1,61 @@
+name: "CodeQL"
+description: "Analyses the code with the pinned CodeQL bundle in build mode none, one database per language, for the languages whose extraction runs no repository tooling."
+inputs:
+  working-directory:
+    description: "The directory to analyse, relative to the repository root."
+    required: false
+    default: "."
+  exclude-paths:
+    description: "The plan's normalised exclude-paths, one repository-relative prefix per line."
+    required: false
+    default: ".oss-security-workflows"
+  languages:
+    description: "Comma-separated CodeQL languages, or empty to detect them from the tracked files."
+    required: false
+    default: ""
+  query-suite:
+    description: "default, security-extended or security-and-quality."
+    required: false
+    default: "default"
+  artifact-slug:
+    description: "The plan's sanitised artifact slug, part of each run's SARIF category."
+    required: false
+    default: ""
+outputs:
+  document:
+    description: "Path to the findings document before exclusions."
+    value: ${{ steps.codeql.outputs.document }}
+  sarif:
+    description: "Path to the merged SARIF, one run per analysed language."
+    value: ${{ steps.codeql.outputs.sarif }}
+  sarif-mode:
+    description: "native, or none when no language was analysed."
+    value: ${{ steps.codeql.outputs.sarif-mode }}
+  languages:
+    description: "The languages analysed or attempted, space-separated."
+    value: ${{ steps.languages.outputs.languages }}
+runs:
+  using: "composite"
+  steps:
+    - name: "Choose the languages"
+      id: languages
+      shell: bash
+      env:
+        OSW_LANGUAGES: ${{ inputs.languages }}
+        OSW_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        OSW_EXCLUDE_PATHS: ${{ inputs.exclude-paths }}
+      run: '"${GITHUB_ACTION_PATH}/languages.sh"'
+    - name: "Install the CodeQL bundle"
+      if: ${{ steps.languages.outputs.languages != '' }}
+      shell: bash
+      run: '"${GITHUB_ACTION_PATH}/../lib/install-tool.sh" codeql-bundle "${RUNNER_TEMP}/osw/bin"'
+    - name: "Analyse the code"
+      id: codeql
+      shell: bash
+      env:
+        OSW_LANGUAGES: ${{ steps.languages.outputs.languages }}
+        OSW_QUERY_SUITE: ${{ inputs.query-suite }}
+        OSW_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        OSW_EXCLUDE_PATHS: ${{ inputs.exclude-paths }}
+        OSW_SLUG: ${{ inputs.artifact-slug }}
+      run: '"${GITHUB_ACTION_PATH}/codeql.sh" scan'

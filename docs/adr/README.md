@@ -16,3 +16,4 @@ Each ADR records one decision, why it was made and what it costs. See
 | [008](008-scan-one-image-per-call.md) | Scan one image per call, from a registry or a same-run tar | Accepted |
 | [009](009-scan-lockfiles-only-and-never-run-repository-code.md) | Scan lockfiles only and never run repository code | Accepted |
 | [010](010-move-the-floating-major-tag-with-the-owners-credentials.md) | Move the floating major tag with the owner's credentials | Accepted |
+| [011](011-run-codeql-from-the-pinned-cli-bundle.md) | Run CodeQL from the pinned CLI bundle | Accepted |

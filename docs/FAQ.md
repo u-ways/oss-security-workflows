@@ -158,6 +158,17 @@ scores the check -1. The workflow reports it as an UNKNOWN, inconclusive finding
 and no gate counts UNKNOWN findings, so it never fails the job. Map a token that can read the rules as
 `SCORECARD_TOKEN` to score it.
 
+## Why is CodeQL skipped on my private repository, or rejected for my language?
+
+The GitHub CodeQL terms allow CI use only on open-source codebases hosted on
+GitHub.com, so the `codeql` job runs only on public repositories, and `Plan`
+fails it unless GitHub detects an OSI-approved licence. It accepts only
+`actions`, `c-cpp`, `javascript-typescript`, `python` and `ruby`: in build mode
+`none`, `csharp`, `java-kotlin` and `rust` still run repository build tooling
+(dotnet restore, Gradle or Maven, `build.rs`), and `go` and `swift` need a
+build, which this workflow never runs. Opengrep still scans those languages.
+See [OPTIONAL_SCANNERS.md](OPTIONAL_SCANNERS.md#codeql).
+
 ## Should I run Scorecard on every pull request?
 
 No. Each run re-scores the whole repository against the GitHub API and the

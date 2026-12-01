@@ -111,7 +111,7 @@ finalise() { # finalise <doc> <input> <fail-on> [prefixes json] [active json]
   run jq -c -n -L "$OSW_LIB" 'include "gate"; [default_gates | to_entries[] | select(.value | endswith("|fixed")) | .key]'
   assert_equal "$output" '["sca-fail-on","container-scan-fail-on","osv-scanner-fail-on"]'
   run jq -c -n -L "$OSW_LIB" 'include "gate"; default_gates | keys | length'
-  assert_equal "$output" 10
+  assert_equal "$output" 11
   assert_equal "$(problem osv-scanner-fail-on "MEDIUM|fixed")" ""
 }
 

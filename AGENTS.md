@@ -22,6 +22,7 @@ at the same commit as the workflow the caller pinned.
 | `.github/actions/lib/` | Shared bash and jq: output helpers, the installer, paths, exclusions, gates, SARIF and rendering. |
 | `.github/actions/lib/history-range.sh` | The commits a change adds, shared by gitleaks and TruffleHog. |
 | `.github/actions/lib/registry-auth.sh` | The registry credential choice, shared by the syft image SBOM and the ZAP pull. |
+| `.github/actions/codeql/` | The optional CodeQL job's action: language detection, one database per language from the pinned bundle, and the normaliser. |
 | `.github/actions/osv-scanner/` | The optional OSV-Scanner job's action: scan, normaliser and the merge of `sca-exclusions` into `osv-scanner-exclusions`. |
 | `.github/rulesets/` | Repository rulesets as code, applied with `just apply-rulesets`. |
 | `.github/actionlint.yaml` | actionlint settings for this repository: accepts the `ubuntu-26.04` label and ignores the `job.workflow_*` contexts the pinned actionlint does not know. |

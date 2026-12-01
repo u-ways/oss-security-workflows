@@ -286,3 +286,60 @@ reason() { osw_output_get "$out" reasons | jq -r --arg j "$1" '.[$j] // ""'; }
   assert_failure
   assert_output_contains "::error title=Security: osv-scanner-exclusions::osv-scanner-exclusions line 1: \"GHSA-462w-v97r-4m45 until next year\" is not an exclusion"
 }
+
+@test "codeql-languages accepts the languages that run no repository tooling and rejects the others with the reason" {
+  plan pull_request '.codeql = true | .["codeql-languages"] = "python, actions,javascript-typescript,c-cpp,ruby"'
+  assert_success
+  plan pull_request '.codeql = true | .["codeql-languages"] = "python,go"'
+  assert_failure
+  assert_output_contains "::error title=Security: codeql-languages::codeql-languages lists go, whose CodeQL extraction needs a build, which this workflow does not run"
+  for language in java-kotlin csharp rust; do
+    plan pull_request ".[\"codeql-languages\"] = \"$language\""
+    assert_failure
+    assert_output_contains "codeql-languages lists $language, whose CodeQL extraction runs repository build tooling (Gradle or Maven, dotnet restore or build.rs), which this workflow does not run"
+  done
+  plan pull_request '.["codeql-languages"] = "cobol"'
+  assert_failure
+  assert_output_contains "codeql-languages lists \"cobol\", which is not a CodeQL language this workflow analyses; accepted languages are actions c-cpp javascript-typescript python ruby."
+}
+
+@test "codeql-query-suite, codeql-fail-on and codeql-exclusions are validated" {
+  plan pull_request '.["codeql-query-suite"] = "security-experimental"'
+  assert_failure
+  assert_output_contains "::error title=Security: codeql-query-suite::codeql-query-suite must be default, security-extended or security-and-quality; got \"security-experimental\"."
+  plan pull_request '.["codeql-fail-on"] = "HIGH|fixed"'
+  assert_failure
+  assert_output_contains "codeql-fail-on does not accept |fixed"
+  plan pull_request '.["codeql-fail-on"] = "SEVERE"'
+  assert_failure
+  assert_output_contains "::error title=Security: codeql-fail-on::codeql-fail-on must be one of CRITICAL, HIGH, MEDIUM, LOW"
+  plan pull_request '.["codeql-exclusions"] = "py/command-line-injection,2026-12-31,reviewed"'
+  assert_success
+}
+
+@test "CodeQL on a public repository needs an OSI-approved licence that GitHub detects" {
+  STUB_LICENCE=MIT plan pull_request '.codeql = true'
+  assert_success
+  assert_equal "$(runs codeql)" true
+  for licence in CC0-1.0 NOASSERTION; do
+    STUB_LICENCE=$licence plan pull_request '.codeql = true'
+    assert_failure
+    assert_output_contains "::error title=Security: codeql::codeql: the GitHub CodeQL terms allow CI use only on open-source codebases hosted on GitHub.com, and the detected licence of this repository is $licence"
+  done
+  STUB_LICENCE="" plan pull_request '.codeql = true'
+  assert_failure
+  assert_output_contains "the detected licence of this repository is none"
+  # A private repository skips CodeQL instead, whatever its licence.
+  STUB_VISIBILITY=private STUB_LICENCE="" plan pull_request '.codeql = true'
+  assert_success
+  assert_equal "$(reason codeql)" "runs only on public repositories"
+  # Without codeql the licence is never checked.
+  STUB_LICENCE="" plan pull_request
+  assert_success
+}
+
+@test "the OSI licence list holds the 38 OSI-approved licences GitHub detects (design D7)" {
+  expected="0BSD AFL-3.0 AGPL-3.0 Apache-2.0 Artistic-2.0 BSD-2-Clause BSD-2-Clause-Patent BSD-3-Clause BSL-1.0 BlueOak-1.0.0 CECILL-2.1 CERN-OHL-P-2.0 CERN-OHL-S-2.0 CERN-OHL-W-2.0 ECL-2.0 EPL-1.0 EPL-2.0 EUPL-1.1 EUPL-1.2 GPL-2.0 GPL-3.0 ISC LGPL-2.1 LGPL-3.0 LPPL-1.3c MIT MIT-0 MPL-2.0 MS-PL MS-RL MulanPSL-2.0 NCSA OFL-1.1 OSL-3.0 PostgreSQL UPL-1.0 Unlicense Zlib"
+  assert_equal "$(paste -sd' ' "$OSW_ACTIONS/plan-scans/osi-licences.txt")" "$expected"
+  assert_equal "$(wc -l <"$OSW_ACTIONS/plan-scans/osi-licences.txt")" 38
+}

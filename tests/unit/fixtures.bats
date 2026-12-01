@@ -6,7 +6,7 @@
 load helpers
 
 # The optional scans with fixtures of their own.
-optional_scans=(osv-scanner)
+optional_scans=(osv-scanner codeql)
 
 @test "every optional scan has a planted and a clean fixture directory" {
   local scan variant

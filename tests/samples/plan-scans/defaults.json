@@ -44,5 +44,10 @@
   "image-artifact": "",
   "osv-scanner": false,
   "osv-scanner-fail-on": "HIGH|fixed",
-  "osv-scanner-exclusions": ""
+  "osv-scanner-exclusions": "",
+  "codeql": false,
+  "codeql-languages": "",
+  "codeql-query-suite": "default",
+  "codeql-fail-on": "HIGH",
+  "codeql-exclusions": ""
 }

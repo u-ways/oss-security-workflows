@@ -190,6 +190,26 @@ on:
         description: "Time-boxed exclusions for OSV-Scanner findings, one ID,YYYY-MM-DD[,reason] per line, where the ID is an OSV, GHSA, CVE or other vulnerability ID. The lines of sca-exclusions apply too. Each lasts until the day before its date, for at most 366 days."
         type: string
         default: ""
+      codeql:
+        description: "Whether to analyse the code with CodeQL in build mode none, for actions, c-cpp, javascript-typescript, python and ruby. It runs only on public repositories with an OSI-approved licence, as the CodeQL terms require."
+        type: boolean
+        default: false
+      codeql-languages:
+        description: "Comma-separated CodeQL languages to analyse, from actions, c-cpp, javascript-typescript, python and ruby, or empty to detect them from the tracked files in working-directory. Languages that need a build or run build tooling are not accepted."
+        type: string
+        default: ""
+      codeql-query-suite:
+        description: "The CodeQL query suite: default, security-extended or security-and-quality."
+        type: string
+        default: "default"
+      codeql-fail-on:
+        description: "The lowest severity of CodeQL finding that fails the scan: CRITICAL, HIGH, MEDIUM or LOW, or empty to report only. Results without a security severity are code-quality findings and never fail it."
+        type: string
+        default: "HIGH"
+      codeql-exclusions:
+        description: "Time-boxed exclusions for CodeQL findings, one ID,YYYY-MM-DD[,reason] per line, where the ID is a CodeQL rule ID such as py/command-line-injection. Each lasts until the day before its date, for at most 366 days."
+        type: string
+        default: ""
     secrets:
       REGISTRY_USERNAME:
         description: "The user name for reading a private image from a registry other than GitHub Container Registry. Pass it together with REGISTRY_PASSWORD."
@@ -924,10 +944,75 @@ jobs:
         id: enforce
         uses: ./.oss-security-workflows/.github/actions/enforce-gates
 
+  codeql:
+    name: "CodeQL"
+    needs: plan
+    if: ${{ fromJSON(needs.plan.outputs.run).codeql }}
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository
+      pull-requests: write # keep one sticky comment per tool on pull requests
+      security-events: write # upload SARIF to Code Scanning when upload-sarif is true
+    outputs:
+      summary: ${{ steps.enforce.outputs.summary }}
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Reserve the workflow's directory"
+        # language=bash
+        run: |
+          if [[ -d .git ]] && git ls-files --error-unmatch .oss-security-workflows >/dev/null 2>&1; then
+            echo "::error title=Security::.oss-security-workflows is reserved by the security workflow. Rename it in your repository."
+            exit 1
+          fi
+          rm -rf .oss-security-workflows # a leftover from an earlier run on a persistent runner
+          if [[ -d .git ]]; then printf '/.oss-security-workflows/\n' >>.git/info/exclude; fi
+      - name: "Check out the security workflow at its own commit"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .oss-security-workflows
+          sparse-checkout: .github/actions
+          persist-credentials: false
+      - name: "Analyse the code with CodeQL"
+        id: codeql
+        uses: ./.oss-security-workflows/.github/actions/codeql
+        with:
+          working-directory: ${{ inputs.working-directory }}
+          exclude-paths: ${{ needs.plan.outputs.exclude-paths }}
+          languages: ${{ inputs.codeql-languages }}
+          query-suite: ${{ inputs.codeql-query-suite }}
+          artifact-slug: ${{ needs.plan.outputs.artifact-slug }}
+      - name: "Report the CodeQL findings"
+        uses: ./.oss-security-workflows/.github/actions/report-findings
+        with:
+          tool: codeql
+          scan: codeql
+          document: ${{ steps.codeql.outputs.document }}
+          native-sarif: ${{ steps.codeql.outputs.sarif }}
+          sarif: ${{ steps.codeql.outputs.sarif-mode }}
+          sarif-category-from-runs: true
+          exclude-paths: ${{ needs.plan.outputs.exclude-paths }}
+          exclusions: ${{ inputs.codeql-exclusions }}
+          fail-on: ${{ inputs.codeql-fail-on }}
+          artifact-slug: ${{ needs.plan.outputs.artifact-slug }}
+          artifact-retention-days: ${{ inputs.artifact-retention-days }}
+          upload-sarif: ${{ inputs.upload-sarif }}
+          post-pr-comment: ${{ inputs.post-pr-comment }}
+          workflow-sha: ${{ job.workflow_sha }}
+      - name: "Enforce the gates"
+        id: enforce
+        uses: ./.oss-security-workflows/.github/actions/enforce-gates
+
   result:
     name: "Result"
     if: ${{ always() }}
-    needs: [plan, sca, sast, secrets, iac, workflow-lint, container-scan, dependency-review, scorecard, osv-scanner]
+    needs: [plan, sca, sast, secrets, iac, workflow-lint, container-scan, dependency-review, scorecard, osv-scanner, codeql]
     runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
     timeout-minutes: 5
     permissions: {} # Result reads only the needs context and this public repository

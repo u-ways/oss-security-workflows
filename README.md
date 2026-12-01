@@ -407,6 +407,7 @@ permissions, runtime and licence terms.
 | Input | Adds |
 |---|---|
 | `osv-scanner: true` | OSV-Scanner checks the exact versions in your lockfiles against OSV, including malicious-package advisories (`MAL-`, always `CRITICAL`). It resolves and builds nothing, and `sca-exclusions` apply to it too. |
+| `codeql: true` | CodeQL from the pinned bundle in build mode `none`, for `actions`, `c-cpp`, `javascript-typescript`, `python` and `ruby`, on public repositories with an OSI-approved licence, as the CodeQL terms require. |
 
 ```yaml
     with:
@@ -467,6 +468,11 @@ The tables repeat the descriptions in `security.yml` word for word.
 | `osv-scanner` | boolean | `false` | Whether to check the exact package versions in the repository's lockfiles against OSV with OSV-Scanner, including malicious-package advisories. It resolves and builds nothing. |
 | `osv-scanner-fail-on` | string | `HIGH\|fixed` | The lowest severity of OSV-Scanner finding that fails the scan: CRITICAL, HIGH, MEDIUM or LOW, with \|fixed to count only vulnerabilities that have a fix, or empty to report only. Malicious packages are CRITICAL and always count. |
 | `osv-scanner-exclusions` | string | empty | Time-boxed exclusions for OSV-Scanner findings, one ID,YYYY-MM-DD[,reason] per line, where the ID is an OSV, GHSA, CVE or other vulnerability ID. The lines of sca-exclusions apply too. Each lasts until the day before its date, for at most 366 days. |
+| `codeql` | boolean | `false` | Whether to analyse the code with CodeQL in build mode none, for actions, c-cpp, javascript-typescript, python and ruby. It runs only on public repositories with an OSI-approved licence, as the CodeQL terms require. |
+| `codeql-languages` | string | empty | Comma-separated CodeQL languages to analyse, from actions, c-cpp, javascript-typescript, python and ruby, or empty to detect them from the tracked files in working-directory. Languages that need a build or run build tooling are not accepted. |
+| `codeql-query-suite` | string | `default` | The CodeQL query suite: default, security-extended or security-and-quality. |
+| `codeql-fail-on` | string | `HIGH` | The lowest severity of CodeQL finding that fails the scan: CRITICAL, HIGH, MEDIUM or LOW, or empty to report only. Results without a security severity are code-quality findings and never fail it. |
+| `codeql-exclusions` | string | empty | Time-boxed exclusions for CodeQL findings, one ID,YYYY-MM-DD[,reason] per line, where the ID is a CodeQL rule ID such as py/command-line-injection. Each lasts until the day before its date, for at most 366 days. |
 
 ### Secrets
 

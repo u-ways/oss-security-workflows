@@ -29,7 +29,8 @@ def default_gates: {
   "container-scan-fail-on": "CRITICAL|fixed",
   "dependency-review-fail-on": "HIGH",
   "scorecard-fail-on": "",
-  "osv-scanner-fail-on": "HIGH|fixed"
+  "osv-scanner-fail-on": "HIGH|fixed",
+  "codeql-fail-on": "HIGH"
 };
 
 def gate_trim: (. // "") | tostring | gsub("^\\s+|\\s+$"; "");

@@ -269,7 +269,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scan: [osv-scanner]
+        scan: [osv-scanner, codeql]
+        include:
+          - scan: codeql
+            codeql-languages: python
     uses: ./.github/workflows/security.yml
     permissions:
       actions: read # list the run's artifacts for the duplicate-name check
@@ -292,13 +295,19 @@ jobs:
       container-scan-fail-on: ""
       osv-scanner: ${{ matrix.scan == 'osv-scanner' }}
       osv-scanner-fail-on: ""
+      codeql: ${{ matrix.scan == 'codeql' }}
+      codeql-languages: ${{ matrix.codeql-languages || '' }}
+      codeql-fail-on: ""
 
   e2e-optional-clean:
     name: "E2E optional clean"
     strategy:
       fail-fast: false
       matrix:
-        scan: [osv-scanner]
+        scan: [osv-scanner, codeql]
+        include:
+          - scan: codeql
+            codeql-languages: python
     uses: ./.github/workflows/security.yml
     permissions:
       actions: read # list the run's artifacts for the duplicate-name check
@@ -320,6 +329,8 @@ jobs:
       dependency-review: false
       container-scan-fail-on: ""
       osv-scanner: ${{ matrix.scan == 'osv-scanner' }}
+      codeql: ${{ matrix.scan == 'codeql' }}
+      codeql-languages: ${{ matrix.codeql-languages || '' }}
 
   e2e-image-build:
     name: "E2E image build"
@@ -467,7 +478,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scan: [sca, licences, sast, secrets, iac, workflow-lint, container-scan, osv-scanner]
+        scan: [sca, licences, sast, secrets, iac, workflow-lint, container-scan, osv-scanner, codeql]
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -693,6 +704,28 @@ jobs:
           artifact-slug: gate-osv-scanner
           artifact-retention-days: 1
           post-pr-comment: "false"
+      - name: "Analyse the code with CodeQL"
+        id: codeql
+        if: ${{ matrix.scan == 'codeql' }}
+        uses: ./.github/actions/codeql
+        with:
+          working-directory: tests/fixtures/codeql/planted
+          languages: python
+          artifact-slug: gate-codeql
+      - name: "Report codeql with the default gate"
+        if: ${{ matrix.scan == 'codeql' }}
+        uses: ./.github/actions/report-findings
+        with:
+          tool: codeql
+          scan: codeql
+          document: ${{ steps.codeql.outputs.document }}
+          native-sarif: ${{ steps.codeql.outputs.sarif }}
+          sarif: ${{ steps.codeql.outputs.sarif-mode }}
+          sarif-category-from-runs: "true"
+          fail-on: HIGH
+          artifact-slug: gate-codeql
+          artifact-retention-days: 1
+          post-pr-comment: "false"
       - name: "Enforce the default gates (expected to fail)"
         id: enforce
         continue-on-error: true
@@ -715,6 +748,8 @@ jobs:
     with:
       exclude-paths: tests/fixtures, tests/samples, tests/sast-rules
       upload-sarif: true
+      codeql: true
+      codeql-languages: actions,python
 
   checks:
     name: "Checks"

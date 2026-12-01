@@ -288,6 +288,28 @@
           "gate_breached": false
         }
       }
+    },
+    "e2e-codeql-planted": {
+      "reports": {
+        "codeql": {
+          "ids": [
+            {
+              "id": "py/command-line-injection",
+              "path": "tests/fixtures/codeql/planted/app.py",
+              "severity": "CRITICAL"
+            }
+          ],
+          "default_breached": true
+        }
+      }
+    },
+    "e2e-codeql-clean": {
+      "reports": {
+        "codeql": {
+          "max_findings": 0,
+          "gate_breached": false
+        }
+      }
     }
   },
   "gates": {
@@ -315,6 +337,9 @@
     ],
     "osv-scanner": [
       "osv-scanner"
+    ],
+    "codeql": [
+      "codeql"
     ]
   },
   "images": {

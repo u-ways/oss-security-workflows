@@ -15,6 +15,7 @@ others, and `Result` shows it as its own row. See [REPORTING.md](REPORTING.md).
 | Job | Input | What it adds | Extra permissions | Typical runtime |
 |---|---|---|---|---|
 | OSV-Scanner | `osv-scanner` | Exact lockfile matching against OSV, including malicious packages | None | Under a minute |
+| CodeQL | `codeql` | Semantic data-flow analysis of the code | None | About 3 to 6 minutes per language, plus the bundle download |
 
 None of the optional scanners builds or runs your repository's code or build
 tooling.
@@ -56,3 +57,74 @@ the `osv-scanner-exclusions` line wins.
 findings document, with the lockfile as location) and `.native.json`.
 
 **Licence.** OSV-Scanner is Apache-2.0.
+
+## CodeQL
+
+**What it adds.** Opengrep matches patterns; CodeQL follows data from a source,
+such as a request argument, to a sink, such as a shell command, across
+functions and files. Its results are a second opinion on the same code.
+
+**How to turn it on.**
+
+```yaml
+    with:
+      codeql: true
+      codeql-languages: python # or empty to detect them
+```
+
+**Terms.** The GitHub CodeQL Terms and Conditions allow running CodeQL in CI
+only on open-source codebases (released under an OSI-approved licence) hosted
+and maintained on GitHub.com. So the job skips private and internal
+repositories ("runs only on public repositories"), and on a public repository
+`Plan` fails unless GitHub detects one of these licences:
+
+`0BSD`, `AFL-3.0`, `AGPL-3.0`, `Apache-2.0`, `Artistic-2.0`, `BSD-2-Clause`,
+`BSD-2-Clause-Patent`, `BSD-3-Clause`, `BSL-1.0`, `BlueOak-1.0.0`, `CECILL-2.1`,
+`CERN-OHL-P-2.0`, `CERN-OHL-S-2.0`, `CERN-OHL-W-2.0`, `ECL-2.0`, `EPL-1.0`,
+`EPL-2.0`, `EUPL-1.1`, `EUPL-1.2`, `GPL-2.0`, `GPL-3.0`, `ISC`, `LGPL-2.1`,
+`LGPL-3.0`, `LPPL-1.3c`, `MIT`, `MIT-0`, `MPL-2.0`, `MS-PL`, `MS-RL`,
+`MulanPSL-2.0`, `NCSA`, `OFL-1.1`, `OSL-3.0`, `PostgreSQL`, `UPL-1.0`,
+`Unlicense`, `Zlib`.
+
+These are the licences GitHub detects that the SPDX licence list marks as OSI
+approved. `CC0-1.0`, `NOASSERTION` (GitHub's "Other") and a missing licence fail.
+The check is a guard, not a legal opinion: you stay responsible for meeting the
+terms.
+
+**Languages.** The pinned bundle runs in build mode `none`, which builds
+nothing, and only for the languages whose extraction runs none of your
+repository's tooling:
+
+| Language | Accepted | Why |
+|---|---|---|
+| `actions`, `c-cpp`, `javascript-typescript`, `python`, `ruby` | Yes | Extraction reads the sources only. |
+| `csharp`, `java-kotlin`, `rust` | No | Build mode `none` still runs repository build tooling: dotnet restore, Gradle or Maven, `build.rs`. |
+| `go`, `swift` | No | They need a build. |
+
+With `codeql-languages` empty the job detects languages from the git-tracked
+files in `working-directory` that no `exclude-paths` entry covers, and warns
+about each rejected language it sees. `actions` runs only when listed, because
+zizmor and actionlint already lint workflows. A listed language without sources
+is skipped with a note.
+
+**Query suites.** `codeql-query-suite` is `default` (the bundle's
+`<language>-code-scanning.qls`), `security-extended` or `security-and-quality`.
+
+**Gate and exclusions.** `codeql-fail-on` defaults to `HIGH`. A result's
+severity is its rule's security severity (9.0 or more `CRITICAL`, 7.0 `HIGH`,
+4.0 `MEDIUM`, above 0 `LOW`). A result whose rule has none is a code-quality
+finding, `UNKNOWN`, titled `Code quality: `, and never fails a gate. Exclusion
+IDs are rule IDs such as `py/command-line-injection`.
+
+**Reports.** `codeql.scan[.<slug>].json` and `codeql.scan[.<slug>].sarif`, one
+SARIF file with one run per language. With `upload-sarif: true` each run is
+uploaded under its own category, `codeql[-<slug>]/language:<language>`, so a
+later upload replaces earlier results for that language only.
+
+**Default setup.** Code Scanning rejects CodeQL SARIF uploaded by other means
+while CodeQL default setup is on for the repository, so the upload only warns.
+Turn default setup off (Settings, Code security, Code scanning) before using
+`codeql` with `upload-sarif: true`.
+
+**Licence.** The CodeQL bundle is under the GitHub CodeQL Terms and Conditions;
+see [ADR 011](adr/011-run-codeql-from-the-pinned-cli-bundle.md).
