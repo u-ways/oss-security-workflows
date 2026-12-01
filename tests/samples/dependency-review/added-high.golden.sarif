@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "dependency-review",
+          "version": "compare-api",
+          "informationUri": "https://docs.github.com/en/rest/dependency-graph/dependency-review",
+          "rules": [
+            {
+              "id": "GHSA-6757-jp84-gxfx",
+              "name": "GHSA-6757-jp84-gxfx",
+              "shortDescription": {
+                "text": "Improper Input Validation in PyYAML"
+              },
+              "helpUri": "https://github.com/advisories/GHSA-6757-jp84-gxfx",
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "8.0"
+              }
+            },
+            {
+              "id": "GHSA-8q59-q68h-6hv4",
+              "name": "GHSA-8q59-q68h-6hv4",
+              "shortDescription": {
+                "text": "Improper Input Validation in PyYAML"
+              },
+              "helpUri": "https://github.com/advisories/GHSA-8q59-q68h-6hv4",
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "8.0"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "GHSA-6757-jp84-gxfx",
+          "level": "error",
+          "message": {
+            "text": "Improper Input Validation in PyYAML (pyyaml@5.3)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "spike/sca/requirements.txt"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "GHSA-8q59-q68h-6hv4",
+          "level": "error",
+          "message": {
+            "text": "Improper Input Validation in PyYAML (pyyaml@5.3)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "spike/sca/requirements.txt"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+name: "Dependency review"
+description: "Reviews the dependencies a pull request adds through the dependency graph compare API and writes a findings document."
+inputs:
+  repository:
+    description: "The repository, owner/name."
+    required: true
+  base-sha:
+    description: "The pull request's base commit."
+    required: true
+  head-sha:
+    description: "The pull request's head commit."
+    required: true
+  token:
+    description: "A token with contents: read on the repository."
+    required: false
+    default: ${{ github.token }}
+outputs:
+  document:
+    description: "Path to the findings document before exclusions."
+    value: ${{ steps.review.outputs.document }}
+  native:
+    description: "Path to the compare API's answer."
+    value: ${{ steps.review.outputs.native }}
+  available:
+    description: "Whether the dependency graph was available."
+    value: ${{ steps.review.outputs.available }}
+runs:
+  using: "composite"
+  steps:
+    - name: "Compare the dependency graphs"
+      id: review
+      shell: bash
+      env:
+        OSW_REPOSITORY: ${{ inputs.repository }}
+        OSW_BASE_SHA: ${{ inputs.base-sha }}
+        OSW_HEAD_SHA: ${{ inputs.head-sha }}
+        GH_TOKEN: ${{ inputs.token }}
+      run: '"${GITHUB_ACTION_PATH}/dependency-review.sh"'

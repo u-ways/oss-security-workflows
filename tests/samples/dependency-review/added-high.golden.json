@@ -1,0 +1,78 @@
+{
+  "schema": "oss-security-workflows/findings/v1",
+  "tool": {
+    "name": "dependency-review",
+    "version": "compare-api"
+  },
+  "scan": "dependency-review",
+  "slug": "",
+  "target": {
+    "kind": "pull-request",
+    "ref": "1111111...2222222"
+  },
+  "evaluated_on": "2026-12-01",
+  "findings": [
+    {
+      "id": "GHSA-6757-jp84-gxfx",
+      "aliases": [],
+      "rule": null,
+      "severity": "HIGH",
+      "title": "Improper Input Validation in PyYAML",
+      "location": {
+        "path": "spike/sca/requirements.txt",
+        "line": null
+      },
+      "package": {
+        "name": "pyyaml",
+        "version": "5.3",
+        "type": "pip",
+        "purl": "pkg:pypi/pyyaml@5.3",
+        "fixed_in": []
+      },
+      "fixable": false,
+      "url": "https://github.com/advisories/GHSA-6757-jp84-gxfx",
+      "excluded": null
+    },
+    {
+      "id": "GHSA-8q59-q68h-6hv4",
+      "aliases": [],
+      "rule": null,
+      "severity": "HIGH",
+      "title": "Improper Input Validation in PyYAML",
+      "location": {
+        "path": "spike/sca/requirements.txt",
+        "line": null
+      },
+      "package": {
+        "name": "pyyaml",
+        "version": "5.3",
+        "type": "pip",
+        "purl": "pkg:pypi/pyyaml@5.3",
+        "fixed_in": []
+      },
+      "fixable": false,
+      "url": "https://github.com/advisories/GHSA-8q59-q68h-6hv4",
+      "excluded": null
+    }
+  ],
+  "counts": {
+    "critical": 0,
+    "high": 2,
+    "medium": 0,
+    "low": 0,
+    "unknown": 0,
+    "excluded": 0
+  },
+  "gate": {
+    "input": "dependency-review-fail-on",
+    "fail_on": "HIGH",
+    "breached": true,
+    "blocking": 2,
+    "default": {
+      "fail_on": "HIGH",
+      "breached": true,
+      "blocking": 2
+    }
+  },
+  "notes": []
+}
