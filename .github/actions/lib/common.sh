@@ -91,3 +91,14 @@ osw_temp_dir() {
   mkdir -p "$dir"
   printf '%s' "$dir"
 }
+
+# osw_slug <value>: the artifact slug rules. Lower-case; characters outside
+# [a-z0-9._-] become "-"; runs of "-" collapse; leading and trailing "-" go; cut
+# to 100 characters; a trailing "-" or "." goes. May print an empty string.
+osw_slug() {
+  local s
+  s=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | LC_ALL=C sed -E 's/[^a-z0-9._-]/-/g; s/-+/-/g; s/^-+//; s/-+$//')
+  s=${s:0:100}
+  while [[ $s == *- || $s == *. ]]; do s=${s%?}; done
+  printf '%s' "$s"
+}
