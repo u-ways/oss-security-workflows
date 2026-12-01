@@ -1,0 +1,9 @@
+{
+  "name": "osw-fixture-sca-planted",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Planted, vulnerable on purpose: lodash 4.17.15.",
+  "dependencies": {
+    "lodash": "4.17.15"
+  }
+}

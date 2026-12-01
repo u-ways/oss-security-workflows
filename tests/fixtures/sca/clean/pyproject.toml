@@ -1,0 +1,6 @@
+[project]
+name = "osw-fixture-sca-clean"
+version = "0.1.0"
+description = "Clean SCA fixture: declares no dependencies."
+requires-python = ">=3.12"
+dependencies = []

@@ -1,0 +1,137 @@
+{
+  "tool": "grant",
+  "version": "0.8.0",
+  "run": {
+    "argv": [
+      "grant",
+      "check",
+      "-c",
+      ".github/actions/grant/default-policy.yaml",
+      "/home/runner/work/_temp/osw/licences-clean.syft.json"
+    ],
+    "policy": {
+      "rules": {
+        "allow": [
+          "0BSD",
+          "Apache-2.0",
+          "BlueOak-1.0.0",
+          "BSD-2-Clause",
+          "BSD-3-Clause",
+          "BSL-1.0",
+          "CC0-1.0",
+          "CC-BY-4.0",
+          "EPL-2.0",
+          "ISC",
+          "LGPL-2.1-only",
+          "LGPL-2.1-or-later",
+          "LGPL-3.0-only",
+          "LGPL-3.0-or-later",
+          "MIT",
+          "MIT-0",
+          "MPL-2.0",
+          "OFL-1.1",
+          "PSF-2.0",
+          "Python-2.0",
+          "Unicode-3.0",
+          "Unicode-DFS-2016",
+          "Unlicense",
+          "X11",
+          "Zlib"
+        ],
+        "ignorePackages": []
+      },
+      "requireLicense": false,
+      "requireKnownLicense": false
+    },
+    "targets": [
+      {
+        "source": {
+          "type": "file",
+          "ref": "/home/runner/work/_temp/osw/licences-clean.syft.json"
+        },
+        "evaluation": {
+          "status": "compliant",
+          "summary": {
+            "packages": {
+              "cataloged": 3,
+              "total": 3,
+              "allowed": 3,
+              "denied": 0,
+              "ignored": 0,
+              "unlicensed": 1
+            },
+            "licenses": {
+              "unique": 1,
+              "allowed": 1,
+              "denied": 0,
+              "nonSPDX": 0
+            }
+          },
+          "findings": {
+            "packages": [
+              {
+                "id": "python:iniconfig@2.1.0",
+                "name": "iniconfig",
+                "type": "python",
+                "version": "2.1.0",
+                "decision": "allow",
+                "licenses": [
+                  {
+                    "id": "MIT",
+                    "isDeprecatedLicenseId": false,
+                    "isOsiApproved": true,
+                    "detailsUrl": "https://spdx.org/licenses/MIT.json",
+                    "reference": "https://spdx.org/licenses/MIT.html",
+                    "seeAlso": [
+                      "https://opensource.org/license/mit/",
+                      "http://opensource.org/licenses/MIT"
+                    ],
+                    "riskCategory": "Permissive (Low Risk)"
+                  }
+                ],
+                "locations": [
+                  "/uv.lock"
+                ]
+              },
+              {
+                "id": "python:six@1.17.0",
+                "name": "six",
+                "type": "python",
+                "version": "1.17.0",
+                "decision": "allow",
+                "licenses": [
+                  {
+                    "id": "MIT",
+                    "isDeprecatedLicenseId": false,
+                    "isOsiApproved": true,
+                    "detailsUrl": "https://spdx.org/licenses/MIT.json",
+                    "reference": "https://spdx.org/licenses/MIT.html",
+                    "seeAlso": [
+                      "https://opensource.org/license/mit/",
+                      "http://opensource.org/licenses/MIT"
+                    ],
+                    "riskCategory": "Permissive (Low Risk)"
+                  }
+                ],
+                "locations": [
+                  "/uv.lock"
+                ]
+              },
+              {
+                "id": "python:osw-fixture-licences-clean@0.1.0",
+                "name": "osw-fixture-licences-clean",
+                "type": "python",
+                "version": "0.1.0",
+                "decision": "allow",
+                "licenses": [],
+                "locations": [
+                  "/uv.lock"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

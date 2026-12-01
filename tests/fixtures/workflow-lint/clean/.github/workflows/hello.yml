@@ -1,0 +1,16 @@
+# Clean workflow-lint fixture: a run-only workflow with no permissions.
+name: "Hello"
+on:
+  push:
+    branches: [main]
+permissions: {}
+jobs:
+  hello:
+    name: "Say hello"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: "Say hello"
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: echo "Hello from $REF_NAME"

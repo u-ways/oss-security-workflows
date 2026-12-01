@@ -1,0 +1,4 @@
+# Opengrep ignore file. Its presence at the root replaces Opengrep's built-in ignore list,
+# which would otherwise skip tests/ and hide the SAST fixtures from the e2e calls.
+.tools/
+.render/

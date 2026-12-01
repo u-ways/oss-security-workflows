@@ -1,0 +1,9 @@
+{
+  "name": "osw-fixture-licences-planted",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Planted on purpose: depends on a package licensed GPL-3.0-only.",
+  "dependencies": {
+    "@osw-fixtures/gpl-component": "1.0.0"
+  }
+}
