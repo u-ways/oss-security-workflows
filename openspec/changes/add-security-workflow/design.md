@@ -770,7 +770,7 @@ repository.
 AGENTS.md  LICENSE  README.md  SECURITY.md  justfile  versions.json
 .github/
   CODEOWNERS (* @u-ways)  PULL_REQUEST_TEMPLATE.md  release.yml  renovate.json  zizmor.yml
-  rulesets/default-branch.json  rulesets/release-tags.json
+  rulesets/default-branch.json  rulesets/release-tags.json  rulesets/floating-tags.json
   workflows/security.yml  ci.yml  scheduled-security.yml  draft-release.yml  publish-release.yml
   actions/
     lib/            common.sh exclusions.sh paths.sh install-tool.sh gate.jq sarif.jq render.jq findings.jq cvss.jq
@@ -970,7 +970,12 @@ IDs.
   `allowed_merge_methods: ["squash"]`, `required_status_checks` strict with `Checks` and
   `Security / Result` on integration 15368; bypass actor `RepositoryRole` 5 in `pull_request`
   mode, so the owner can merge a stuck pull request but nobody pushes to `main` directly) and
-  `release-tags.json` ("Managed: Release tags", `refs/tags/v*.*.*`, rules `deletion` and `update`).
+  `release-tags.json` ("Managed: Release tags", `refs/tags/v*.*.*`, rules `deletion` and `update`)
+  and `floating-tags.json` ("Managed: Floating major tags", `refs/tags/v*` excluding
+  `refs/tags/v*.*.*`, rules `creation`, `deletion` and `update`, bypass actor `RepositoryRole` 5
+  in `always` mode). S4 showed that a job token with `contents: write` can move tags, so without
+  the floating-tags ruleset any workflow holding that permission could point `v1` at other code;
+  with it, only the owner moves `v1`, through `just publish-release`.
   `scripts/rulesets.sh plan|apply` matches by name and needs an admin token.
 - Renovate (`.github/renovate.json`, plain JSON so jq can validate it): `config:recommended`,
   GitHub Actions digest pinning with version comments, `minimumReleaseAge: "7 days"`,

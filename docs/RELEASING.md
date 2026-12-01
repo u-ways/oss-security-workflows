@@ -37,8 +37,11 @@ runs `just check-release-tags <tag>`, which waits up to 10 minutes for `v1` to
 reach the release commit. A release published from the web UI therefore leaves
 a red run that names `just publish-release <tag>`.
 
-The `Managed: Release tags` ruleset blocks updating and deleting `vX.Y.Z` tags;
-the floating `v1` is not covered by it.
+The `Managed: Release tags` ruleset blocks updating and deleting `vX.Y.Z` tags.
+The `Managed: Floating major tags` ruleset blocks creating, moving and deleting
+`v<major>` tags for everyone but repository administrators, who bypass it: a
+job token with `contents: write` could otherwise move `v1` (spike S4), so only
+the owner moves it, with `just publish-release`.
 
 ## After publishing
 

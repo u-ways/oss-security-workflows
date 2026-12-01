@@ -166,6 +166,13 @@ A workflow on `release: published`, holding only `contents: read`, SHALL fail wi
 - **WHEN** the unit tests run `just plan-rulesets` against a stubbed `gh` whose live default-branch ruleset differs from `.github/rulesets/default-branch.json`, as after an edit in the GitHub UI
 - **THEN** it prints the difference and exits non-zero
 
+### Requirement: Only administrators move the floating major tag
+`.github/rulesets/` SHALL also hold a ruleset over `refs/tags/v*`, excluding `refs/tags/v*.*.*`, that blocks creating, updating and deleting those tags, with the repository administrator role as the only bypass actor, so that no job token or stored credential can point `v1` at other code.
+
+#### Scenario: Floating-tags ruleset
+- **WHEN** the unit tests read `.github/rulesets/floating-tags.json`
+- **THEN** it targets tags, includes `refs/tags/v*`, excludes `refs/tags/v*.*.*`, has the rules `creation`, `deletion` and `update`, and its only bypass actor is `RepositoryRole` 5 in `always` mode
+
 ### Requirement: The diagram export stays current
 `just export-diagrams` SHALL export the diagram's PNG with the draw.io desktop CLI and record, beside it, the SHA-256 of the `.drawio` file it was exported from.
 

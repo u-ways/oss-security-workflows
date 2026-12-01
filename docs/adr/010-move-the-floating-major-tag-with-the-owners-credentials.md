@@ -37,6 +37,10 @@ token moved throwaway tags in all four cases.
 The refusal did not happen for tags moved between commits already on the
 remote. The recipe stays: the behaviour is undocumented and a later GitHub
 change could revoke it, and publishing a release is a human decision anyway.
+Because a job token can move tags, the `Managed: Floating major tags` ruleset
+(`.github/rulesets/floating-tags.json`) blocks creating, updating and deleting
+`v<major>` tags for everyone but repository administrators, so no workflow
+with `contents: write` can point `v1` at other code.
 
 ## Reasons
 
@@ -49,9 +53,11 @@ change could revoke it, and publishing a release is a human decision anyway.
 
 - A release needs the owner at a keyboard; `publish-release.yml` fails loudly
   when the tag was not moved, so a release published from the web UI is caught.
-- No stored credential can move `v1`.
+- No stored credential and no job token can move `v1`: the floating-tags
+  ruleset lets only administrators bypass it.
 - Rollback is `just publish-release <previous tag>`.
 
 ## Related documents
 
-- `docs/RELEASING.md`, `scripts/publish-release.sh`, `scripts/check-release-tags.sh`.
+- `docs/RELEASING.md`, `scripts/publish-release.sh`, `scripts/check-release-tags.sh`,
+  `.github/rulesets/floating-tags.json`.

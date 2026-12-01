@@ -37,6 +37,13 @@ plan() { osw_run PATH="$PATH" OSW_REPOSITORY=u-ways/example OSW_RULESETS_DIR="$B
   assert_equal "$(jq -c '[.target, .conditions.ref_name.include, ([.rules[].type] | sort)]' "$file")" '["tag",["refs/tags/v*.*.*"],["deletion","update"]]'
 }
 
+@test "the floating-tags ruleset lets only administrators create, move or delete v<major> tags" {
+  file="$rulesets/floating-tags.json"
+  assert_equal "$(jq -c '[.target, .conditions.ref_name.include, .conditions.ref_name.exclude, ([.rules[].type] | sort)]' "$file")" \
+    '["tag",["refs/tags/v*"],["refs/tags/v*.*.*"],["creation","deletion","update"]]'
+  assert_equal "$(jq -c '.bypass_actors' "$file")" '[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"always"}]'
+}
+
 @test "plan reports no drift when the live rulesets match" {
   mkdir -p "$BATS_TEST_TMPDIR/rulesets"
   cp "$rulesets/default-branch.json" "$BATS_TEST_TMPDIR/rulesets/"
