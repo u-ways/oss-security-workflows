@@ -102,6 +102,20 @@ reference_problems() {
   assert_equal "$output" "sast-rules: the README description differs from security.yml"
 }
 
+@test "the README quick start grants the base permissions and maps every secret explicitly" {
+  local block secret
+  block=$(sed -n '/^## Quick start/,/^## /p' "$OSW_REPO_ROOT/README.md" | sed -n '/^```yaml/,/^```/p' | head -n 20)
+  [[ $block == *"security.yml@"* ]] || fail "the quick start has no call of security.yml"
+  for permission in "actions: read" "contents: read" "pull-requests: write" "security-events: write"; do
+    [[ $block == *"$permission"* ]] || fail "the quick start does not grant $permission"
+  done
+  [[ $block == *"    secrets:"* ]] || fail "the quick start does not map secrets explicitly"
+  [[ $block != *"secrets: inherit"* ]] || fail "the quick start uses secrets: inherit"
+  while IFS= read -r secret; do
+    [[ $block == *"$secret: \${{ secrets.$secret }}"* ]] || fail "the quick start does not map $secret"
+  done < <(yq -r '.on.workflow_call.secrets | keys | .[]' "$OSW_REPO_ROOT/.github/workflows/security.yml")
+}
+
 @test "the FAQ answers whether a repository needs a set-up hook" {
   assert_file_contains "$OSW_REPO_ROOT/docs/FAQ.md" "## Does my repository need a set-up hook?"
 }

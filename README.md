@@ -42,6 +42,10 @@ jobs:
       contents: read # check out the repository and read the dependency graph
       pull-requests: write # keep one sticky comment per tool on pull requests
       security-events: write # upload SARIF to Code Scanning
+    secrets: # all optional: map only those you use, one by one, never `inherit`
+      REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }} # a private registry image
+      REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+      SCORECARD_TOKEN: ${{ secrets.SCORECARD_TOKEN }} # Scorecard checks the job token cannot read
 ```
 
 Pinned form, once released:
