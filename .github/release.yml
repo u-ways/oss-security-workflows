@@ -1,0 +1,9 @@
+# Groups for the release notes GitHub generates for each draft.
+changelog:
+  categories:
+    - title: "⬆️ Dependency updates"
+      labels:
+        - dependencies
+    - title: "🔧 Changed"
+      labels:
+        - "*"
