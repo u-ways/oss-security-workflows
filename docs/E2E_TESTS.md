@@ -29,6 +29,13 @@ and the one-off evidence recorded while building the workflow.
 branch, so its first manual run is recorded here after this pull request
 merges.
 
+Before merge, the Scorecard job was proven once by a temporary commit that set
+`scorecard: true` on the self-scan, reverted in the next commit: in run
+[46577224152](https://github.com/u-ways/oss-security-workflows/actions/runs/46577224152)
+`Security / Scorecard` and `Security / Result` passed and `scorecard.scan.json`
+listed the 15 checks below 10 (4 HIGH, 3 MEDIUM, 8 LOW, including the
+inconclusive ones as LOW) with the default report-only gate.
+
 ## Verified offline only
 
 Some behaviours cannot run live here: the repositories are public, the build
