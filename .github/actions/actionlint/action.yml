@@ -1,0 +1,26 @@
+name: "Workflows with actionlint"
+description: "Checks the GitHub Actions workflows under workflow-lint-root with the pinned actionlint."
+inputs:
+  root:
+    description: "The directory whose .github/workflows/ is checked, relative to the repository root."
+    required: false
+    default: "."
+outputs:
+  document:
+    description: "Path to the findings document before exclusions."
+    value: ${{ steps.actionlint.outputs.document }}
+  native:
+    description: "Path to actionlint's JSON report."
+    value: ${{ steps.actionlint.outputs.native }}
+runs:
+  using: "composite"
+  steps:
+    - name: "Install actionlint"
+      shell: bash
+      run: '"${GITHUB_ACTION_PATH}/../lib/install-tool.sh" actionlint "${RUNNER_TEMP}/osw/bin"'
+    - name: "Check the workflows"
+      id: actionlint
+      shell: bash
+      env:
+        OSW_ROOT: ${{ inputs.root }}
+      run: '"${GITHUB_ACTION_PATH}/actionlint.sh"'
