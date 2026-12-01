@@ -73,3 +73,39 @@ adr_index_problems() {
 @test "REPORTING.md names the tools without SARIF and both gitleaks fingerprint forms" {
   assert_file_contains "$OSW_REPO_ROOT/docs/REPORTING.md" "| grant, scorecard | None in v1" "\`<file>:<rule>:<line>\`" "\`<commit>:<file>:<rule>:<line>\`"
 }
+
+# reference_problems <workflow> <readme>: README reference rows that differ from
+# the workflow's descriptions, and inputs, secrets or outputs with no row.
+reference_problems() {
+  local workflow=$1 readme=$2
+  yq -o=json '.on.workflow_call' "$workflow" | jq -r --rawfile readme "$readme" '
+    ($readme | split("\n") | map(select(test("^\\| `[A-Za-z0-9_-]+` \\|")))
+      | map(capture("^\\| `(?<name>[A-Za-z0-9_-]+)` \\|(?<rest>.*)\\|$"))
+      | map({key: .name, value: (.rest | split(" | ") | last | ltrimstr(" ") | rtrimstr(" ") | gsub("\\\\\\|"; "|"))})
+      | from_entries) as $rows
+    | ((.inputs // {}), (.secrets // {}), (.outputs // {})) | to_entries[]
+    | .key as $k
+    | if ($rows | has($k) | not) then "\($k) has no row in the README reference"
+      elif $rows[$k] != .value.description then "\($k): the README description differs from security.yml"
+      else empty end'
+}
+
+@test "the README reference tables repeat every description in security.yml word for word" {
+  run reference_problems "$OSW_REPO_ROOT/.github/workflows/security.yml" "$OSW_REPO_ROOT/README.md"
+  assert_success
+  assert_equal "$output" ""
+}
+
+@test "changing one input description makes the drift check fail naming the input" {
+  yq '.on.workflow_call.inputs["sast-rules"].description = "Something else."' "$OSW_REPO_ROOT/.github/workflows/security.yml" >"$BATS_TEST_TMPDIR/security.yml"
+  run reference_problems "$BATS_TEST_TMPDIR/security.yml" "$OSW_REPO_ROOT/README.md"
+  assert_equal "$output" "sast-rules: the README description differs from security.yml"
+}
+
+@test "the FAQ answers whether a repository needs a set-up hook" {
+  assert_file_contains "$OSW_REPO_ROOT/docs/FAQ.md" "## Does my repository need a set-up hook?"
+}
+
+@test "the README says paths are relative to the repository root and malformed runs-on fails at set-up" {
+  assert_text_contains "$OSW_REPO_ROOT/README.md" "is relative to the repository root, never to \`working-directory\`" "a malformed JSON value fails at job set-up"
+}

@@ -1,0 +1,194 @@
+# oss-security-workflows
+
+One reusable GitHub Actions workflow that gives any repository a complete
+security scan with popular open-source scanners, and one `Result` check that a
+ruleset can require.
+
+- **SCA**: syft builds an SBOM of your lockfiles and grype finds known
+  vulnerabilities in it; grant checks the licences.
+- **SAST**: Opengrep with our own MIT-licensed rules, plus yours.
+- **Secrets**: gitleaks over the working tree and the commits a change adds.
+- **IaC**: checkov over Terraform, Kubernetes, Helm and Dockerfiles; hadolint
+  for Dockerfiles.
+- **Workflow lint**: zizmor and actionlint over your GitHub Actions.
+- **Container scan**: syft and grype over one image, from a registry or a
+  `docker save` tar from the same run.
+- **Dependency review** of pull requests, and **OpenSSF Scorecard** on request.
+
+Every scanner is a pinned binary verified by SHA-256 before it runs, and every
+scanner reports the same way: a findings document, SARIF, a step summary, one
+sticky pull request comment, a severity gate and time-boxed exclusions.
+
+## Quick start
+
+> [!NOTE]
+> Until `v1.0.0` is published, pin `@main`. From then on, pin the release's full
+> commit SHA with its version as a comment, as below, and let Renovate move it.
+
+```yaml
+jobs:
+  security:
+    name: "Security"
+    uses: u-ways/oss-security-workflows/.github/workflows/security.yml@main
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository and read the dependency graph
+      pull-requests: write # keep one sticky comment per tool on pull requests
+      security-events: write # upload SARIF to Code Scanning
+```
+
+Pinned form, once released:
+
+```yaml
+    uses: u-ways/oss-security-workflows/.github/workflows/security.yml@<40-character commit SHA> # vX.Y.Z
+```
+
+Then require the check `Security / Result` (`<your job name> / Result`) in a
+ruleset. `Result` needs every other job, so it is the only check you require.
+
+## Permissions
+
+Grant these four on the calling job. GitHub fails a run at start-up when any
+job, even a skipped one, asks for more than the caller granted, so no job of
+this workflow asks for more.
+
+| Permission | Why |
+|---|---|
+| `actions: read` | List the run's artifacts to catch duplicate artifact names. |
+| `contents: read` | Check out the repository and read the dependency graph. |
+| `pull-requests: write` | Keep one sticky comment per tool on pull requests. |
+| `security-events: write` | Upload SARIF to Code Scanning when `upload-sarif` is `true`. |
+| `packages: read` | Only to scan a private image on `ghcr.io`; the container scan inherits it. |
+
+`Plan` and `Result` run with no permissions. The Scorecard job does not hold
+`security-events: write`. See [ADR 005](docs/adr/005-grant-least-privilege-per-job.md).
+
+## Secrets
+
+Every secret is optional. Map the ones you need one by one; never use
+`secrets: inherit`, which hands every secret of your repository to the workflow.
+
+```yaml
+    secrets:
+      REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
+      REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+```
+
+## Paths
+
+Every path input (`working-directory`, `exclude-paths`, `sast-rules`,
+`licences-policy` and `workflow-lint-root`) is relative to the repository root,
+never to `working-directory`. Paths may not contain `..`, a leading `/`, glob
+characters or spaces. `.oss-security-workflows/` is reserved: each job checks
+out this workflow's own commit there.
+
+## Gates and exclusions
+
+Each scan has a `<scan>-fail-on` gate and a `<scan>-exclusions` input of
+`ID,YYYY-MM-DD[,reason]` lines that expire on their date and last at most 366
+days. Invalid values fail `Plan` before any scan starts. See
+[docs/REPORTING.md](docs/REPORTING.md) for the defaults, the `|fixed` filter and
+the ID of each scan.
+
+```yaml
+    with:
+      sca-exclusions: |
+        # waiting for the upstream fix
+        CVE-2026-1234,2027-01-31,waiting for upstream
+      exclude-paths: tests/fixtures, docs
+```
+
+## Merge queues
+
+Scans are skipped on `merge_group` events, because the pull request was already
+scanned; `Plan` and `Result` still run, so `Result` passes. Set
+`scan-in-merge-queue: true` to scan there too.
+
+## Runners
+
+`runs-on` takes a label or a JSON array of labels, for example
+`'["self-hosted", "linux", "x64"]'`. Only Linux x86-64 runners are supported.
+`Plan` does not validate `runs-on`, because it runs on the same expression: a
+malformed JSON value fails at job set-up, before any step runs.
+
+## Reference
+
+The tables repeat the descriptions in `security.yml` word for word.
+
+### Inputs
+
+| Input | Type | Default | Description |
+|---|---|---|---|
+| `working-directory` | string | `.` | The directory to scan, relative to the repository root. SCA, licences, SAST, secrets and IaC scan only this directory. |
+| `exclude-paths` | string | empty | Repository-relative path prefixes to leave out of every scan, separated by new lines or commas. Findings under them are reported as excluded by path. |
+| `artifact-slug` | string | empty | A suffix for every artifact name, needed when one workflow run calls this workflow more than once. It is lower-cased and reduced to letters, digits, dots, underscores and hyphens. |
+| `artifact-retention-days` | number | `30` | How many days to keep the report and SBOM artifacts, from 1 to 90. |
+| `post-pr-comment` | boolean | `true` | Whether to keep one sticky comment per tool on pull requests while that tool has active findings. |
+| `upload-sarif` | boolean | `false` | Whether to upload the SARIF reports to GitHub Code Scanning. Excluded findings are left out of the upload. |
+| `scan-in-merge-queue` | boolean | `false` | Whether to run the scans on merge_group events. By default they are skipped there, because the pull request was already scanned. |
+| `runs-on` | string | `ubuntu-26.04` | The runner for every job: a label, or a JSON array of labels such as ["self-hosted", "linux", "x64"]. Only Linux x86-64 runners are supported. |
+| `timeout-minutes` | number | `20` | The timeout of each scan job, in minutes. |
+| `sca` | boolean | `true` | Whether to scan the dependencies in the repository's lockfiles for known vulnerabilities with syft and grype. |
+| `licences` | boolean | `true` | Whether to check the licences of the repository's dependencies against a policy with grant. |
+| `sast` | boolean | `true` | Whether to scan the code for insecure patterns with Opengrep. |
+| `secrets` | boolean | `true` | Whether to scan the working tree and the changed commits for secrets with gitleaks. |
+| `iac` | boolean | `true` | Whether to scan infrastructure as code, Kubernetes and Helm manifests and Dockerfiles with checkov and hadolint. |
+| `workflow-lint` | boolean | `true` | Whether to lint the GitHub Actions workflows and actions with zizmor and actionlint. |
+| `dependency-review` | boolean | `true` | Whether to review the dependencies a pull request adds against GitHub's advisory database. It runs on pull_request events only. |
+| `scorecard` | boolean | `false` | Whether to run the OpenSSF Scorecard checks. They run on public repositories only. |
+| `sca-fail-on` | string | `HIGH\|fixed` | The lowest severity of dependency vulnerability that fails the scan: CRITICAL, HIGH, MEDIUM or LOW, with \|fixed to count only vulnerabilities that have a fix, or empty to report only. |
+| `licences-fail-on` | string | `HIGH` | The lowest severity of licence finding that fails the scan: CRITICAL, HIGH, MEDIUM or LOW, or empty to report only. Denied licences are HIGH and missing licences LOW. |
+| `sast-fail-on` | string | `HIGH` | The lowest severity of code finding that fails the scan: CRITICAL, HIGH, MEDIUM or LOW, or empty to report only. |
+| `secrets-fail-on` | string | `HIGH` | The lowest severity of secret finding that fails the scan: CRITICAL, HIGH, MEDIUM or LOW, or empty to report only. Every secret is CRITICAL. |
+| `iac-fail-on` | string | `HIGH` | The lowest severity of infrastructure finding that fails the scan: CRITICAL, HIGH, MEDIUM or LOW, or empty to report only. |
+| `workflow-lint-fail-on` | string | `HIGH` | The lowest severity of workflow finding that fails the scan: CRITICAL, HIGH, MEDIUM or LOW, or empty to report only. |
+| `container-scan-fail-on` | string | `CRITICAL\|fixed` | The lowest severity of image vulnerability that fails the scan: CRITICAL, HIGH, MEDIUM or LOW, with \|fixed to count only vulnerabilities that have a fix, or empty to report only. |
+| `dependency-review-fail-on` | string | `HIGH` | The lowest severity of advisory on an added dependency that fails the review: CRITICAL, HIGH, MEDIUM or LOW, or empty to report only. |
+| `scorecard-fail-on` | string | empty | The lowest risk of a Scorecard check below the top score that fails the scan: CRITICAL, HIGH, MEDIUM or LOW, or empty to report only. |
+| `sca-exclusions` | string | empty | Time-boxed exclusions for dependency vulnerabilities, one ID,YYYY-MM-DD[,reason] per line, where the ID is a CVE, GHSA or other vulnerability ID. Each lasts until the day before its date, for at most 366 days. |
+| `licences-exclusions` | string | empty | Time-boxed exclusions for licence findings, one ID,YYYY-MM-DD[,reason] per line, where the ID is a package name or package URL. Each lasts until the day before its date, for at most 366 days. |
+| `sast-exclusions` | string | empty | Time-boxed exclusions for code findings, one ID,YYYY-MM-DD[,reason] per line, where the ID is a rule ID. Each lasts until the day before its date, for at most 366 days. |
+| `secrets-exclusions` | string | empty | Time-boxed exclusions for secrets, one ID,YYYY-MM-DD[,reason] per line, where the ID is a gitleaks fingerprint. Each lasts until the day before its date, for at most 366 days. |
+| `iac-exclusions` | string | empty | Time-boxed exclusions for infrastructure findings, one ID,YYYY-MM-DD[,reason] per line, where the ID is a checkov check ID or a hadolint rule ID. Each lasts until the day before its date, for at most 366 days. |
+| `workflow-lint-exclusions` | string | empty | Time-boxed exclusions for workflow findings, one ID,YYYY-MM-DD[,reason] per line, where the ID is a zizmor audit ID or an actionlint kind. Each lasts until the day before its date, for at most 366 days. |
+| `container-scan-exclusions` | string | empty | Time-boxed exclusions for image vulnerabilities, one ID,YYYY-MM-DD[,reason] per line, where the ID is a CVE, GHSA or other vulnerability ID. Each lasts until the day before its date, for at most 366 days. |
+| `dependency-review-exclusions` | string | empty | Time-boxed exclusions for dependency review findings, one ID,YYYY-MM-DD[,reason] per line, where the ID is a GHSA ID. Each lasts until the day before its date, for at most 366 days. |
+| `scorecard-exclusions` | string | empty | Time-boxed exclusions for Scorecard findings, one ID,YYYY-MM-DD[,reason] per line, where the ID is a check name. Each lasts until the day before its date, for at most 366 days. |
+| `sca-require-lockfiles` | boolean | `true` | Whether a manifest that declares dependencies without a lockfile, or declared dependencies that resolve to no packages, fail the SCA scan. When false they only warn. |
+| `licences-policy` | string | empty | A grant policy file, relative to the repository root, that replaces the built-in licence policy. |
+| `sast-rules` | string | empty | Opengrep rule files or directories, relative to the repository root, one per line, that run in addition to the default rules. Registry rules and URLs are not accepted. |
+| `sast-default-rules` | boolean | `true` | Whether to run this workflow's default Opengrep rules. |
+| `secrets-history` | string | `changes` | Which commits to scan for secrets besides the working tree: changes (the commits a pull request or push adds), full (the whole history) or none. |
+| `workflow-lint-root` | string | `.` | The directory whose .github/workflows/ and actions are linted, relative to the repository root. It is independent of working-directory. |
+| `image` | string | empty | One container image to scan, with a tag, a sha256 digest or both, for example ghcr.io/owner/app:1.2.3. With image-artifact it names a tag inside the tar and must not carry a digest. |
+| `image-artifact` | string | empty | The name of an artifact from this run holding one tar written by docker save with one image, to scan an image before it is pushed. |
+
+### Secrets
+
+| Secret | Description |
+|---|---|
+| `REGISTRY_USERNAME` | The user name for reading a private image from a registry other than GitHub Container Registry. Pass it together with REGISTRY_PASSWORD. |
+| `REGISTRY_PASSWORD` | The password or token for reading a private image from a registry other than GitHub Container Registry. Pass it together with REGISTRY_USERNAME. |
+| `SCORECARD_TOKEN` | A token for the Scorecard checks the job token cannot read, such as Branch-Protection. The job token is used when it is not set. |
+
+### Outputs
+
+| Output | Description |
+|---|---|
+| `results` | The result of every scan as JSON keyed by scan job id, each with result (passed, failed or skipped) and detail. |
+
+## Documentation
+
+- [docs/REPORTING.md](docs/REPORTING.md): the reporting contract.
+- [docs/FAQ.md](docs/FAQ.md): questions callers ask.
+- [docs/E2E_TESTS.md](docs/E2E_TESTS.md): what the end-to-end tests prove.
+- [docs/adr/](docs/adr/README.md): the decisions behind the design.
+
+## Contributing
+
+Run `./scripts/install-tools.sh && .tools/bin/just check` on Linux x86-64; `just`
+lists every recipe. See [AGENTS.md](AGENTS.md) for the conventions.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
