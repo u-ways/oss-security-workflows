@@ -121,7 +121,7 @@ and adds any workflow output it owns. Design references (D1 to D20) point at `de
 - [x] 13.2 British English and confidentiality pass over every file the change adds: no AI attribution, and no private or proprietary references; verify by a read-through recorded in the pull request description.
 - [x] 13.3 Record in `docs/E2E_TESTS.md` the one-off evidence from this pull request's self-scan: `dependency-review.scan.json` (expected to list the planted `lodash` and `pyyaml` advisories as excluded by path; the compare API did not list the fixture manifests, so it holds no findings, as recorded); verify `docs.bats` passes.
 - [x] 13.4 Apply the rulesets with `just apply-rulesets` using the owner's admin token, now that `Checks` and `Security / Result` have passed on this pull request; verify `just plan-rulesets` reports no drift.
-- [ ] 13.5 Archive the change with `openspec archive add-security-workflow -y` as the last commit in this pull request; verify `openspec validate --all --strict` passes after archiving and every task above is ticked.
+- [x] 13.5 Archive the change with `openspec archive add-security-workflow -y` as the last commit in this pull request; verify `openspec validate --all --strict` passes after archiving and every task above is ticked.
 
 ## After merge
 
