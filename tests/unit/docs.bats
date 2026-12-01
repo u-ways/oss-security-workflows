@@ -184,3 +184,8 @@ diagram_problems() {
   done < <(jq -r '.checks | keys[]' "$OSW_ACTIONS/checkov/severity-map.json")
   assert_text_contains "$OSW_REPO_ROOT/README.md" "the job writes a notice that the framework was skipped" "\`DL3002\` (the last user is root), which is HIGH"
 }
+
+@test "the README says workflow-lint-root, not working-directory, chooses what is linted" {
+  assert_text_contains "$OSW_REPO_ROOT/README.md" "\`workflow-lint-root\`, not \`working-directory\`, chooses what both tools lint"
+  assert_file_contains "$OSW_REPO_ROOT/.github/workflows/security.yml" "It is independent of working-directory."
+}

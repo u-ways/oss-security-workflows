@@ -102,3 +102,17 @@ misconfigurations without failing on every best-practice check. Set
 For a single resource, use the tool's inline skip: `# checkov:skip=<ID>:<reason>`
 or `# hadolint ignore=<rule>`. For a time-boxed exception across the
 repository, add `<ID>,YYYY-MM-DD,reason` to `iac-exclusions`.
+
+## Why does workflow lint ignore working-directory?
+
+GitHub runs workflows only from the repository root's `.github/workflows/`, so
+that is what the workflow tools lint by default, wherever your code lives.
+`workflow-lint-root` changes it, for example to lint a workflow template kept in
+a sub-directory.
+
+## How do I accept a zizmor finding on purpose?
+
+Add an inline comment with the reason on the line zizmor points at, for example
+`permissions: write-all # zizmor: ignore[excessive-permissions] needed to …`,
+or a rule in `.github/zizmor.yml`. Both are versioned with the workflow they
+explain.

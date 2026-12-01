@@ -251,6 +251,28 @@ framework was skipped. Inline skips work as each tool defines them
 (`# checkov:skip=CKV_K8S_16:reason`, `# hadolint ignore=DL3008`), and
 `iac-exclusions` takes checkov check IDs and hadolint rule IDs with a date.
 
+## Workflows (workflow lint)
+
+The `workflow-lint` job audits your GitHub Actions with zizmor (template
+injection, dangerous triggers, unpinned actions, excessive permissions, known
+vulnerable actions through its online audits with the job token) and checks
+them with actionlint (syntax, expressions, and shell scripts through the runner's
+shellcheck).
+
+`workflow-lint-root`, not `working-directory`, chooses what both tools lint: the
+workflows in `<workflow-lint-root>/.github/workflows/`, and for zizmor the
+actions under that root. It defaults to the repository root, which is where
+GitHub runs workflows from, so most callers never set it. When no workflow
+exists there, both tools say so and pass.
+
+zizmor's `high` is HIGH, `medium` MEDIUM, and `low` and `informational` LOW.
+actionlint's `credentials` findings are HIGH, `shellcheck` and `pyflakes`
+findings LOW, and every other kind MEDIUM. With the default
+`workflow-lint-fail-on: HIGH`, template injection and unpinned actions fail the
+scan. Inline `# zizmor: ignore[<audit>]` comments and your `.github/zizmor.yml`
+and `.github/actionlint.yaml` apply; `workflow-lint-exclusions` takes zizmor
+audit IDs and actionlint kinds with a date.
+
 ## Reference
 
 The tables repeat the descriptions in `security.yml` word for word.

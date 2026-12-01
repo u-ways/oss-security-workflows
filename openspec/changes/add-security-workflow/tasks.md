@@ -89,7 +89,7 @@ and adds any workflow output it owns. Design references (D1 to D20) point at `de
 - [x] 9.1 Write `.github/actions/zizmor/` (`json-v1`, `--no-exit-codes`, job token for online audits, the S2-confirmed input form for sub-directory roots, severity mapping, derived SARIF); verify `tests/unit/normalise-zizmor.bats`.
 - [x] 9.2 Write `.github/actions/actionlint/` (explicit file list from `<root>/.github/workflows/`, JSON template, kind mapping, nothing-found case, derived SARIF); verify `tests/unit/normalise-actionlint.bats`.
 - [x] 9.3 Add the `workflow-lint` job with `workflow-lint-root`, its `result.needs` entry and Plan keys; add `tests/fixtures/workflow-lint/{planted,clean}/.github/workflows/*.yml` (template injection, an undefined context property, unpinned action and missing permissions; a clean `run`-only workflow), e2e entries that set `workflow-lint-root` to the fixture through a matrix `include`, and a `gate-tests` entry; add `.github/zizmor.yml` and inline zizmor ignores with reasons where this repository deliberately deviates; verify the planted zizmor report lists `template-injection` at a path under `tests/fixtures/workflow-lint/planted/.github/workflows/`, the clean call lints at least one file under its fixture and passes, the gate test names zizmor and `workflow-lint-fail-on`, and the self-scan's Workflow lint job passes.
-- [ ] 9.4 Document workflow lint in the README and FAQ, including that `workflow-lint-root`, not `working-directory`, chooses what is linted; verify `docs.bats` passes.
+- [x] 9.4 Document workflow lint in the README and FAQ, including that `workflow-lint-root`, not `working-directory`, chooses what is linted; verify `docs.bats` passes.
 
 ## 10. Container scan
 
