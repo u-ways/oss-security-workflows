@@ -229,6 +229,28 @@ Your `.gitleaks.toml` in `working-directory` is used (extended with the path
 exclusions), and a `.gitleaksignore` at the repository root is honoured as
 gitleaks defines.
 
+## Infrastructure code (IaC)
+
+The `iac` job runs checkov over Terraform, Kubernetes manifests, Helm charts,
+Kustomize overlays, Dockerfiles and the other frameworks it detects in
+`working-directory`, from the pinned binary, with downloads from the vendor
+platform turned off. Its secrets and GitHub Actions frameworks are off, because
+gitleaks and zizmor own those. hadolint lints every `Dockerfile`,
+`Dockerfile.*`, `*.Dockerfile` and `Containerfile`.
+
+checkov reports no severity without a vendor account, so a curated map in
+`.github/actions/checkov/severity-map.json` sets it: `CKV_K8S_16`, `CKV_K8S_27`, `CKV_AWS_41` are CRITICAL;
+`CKV_K8S_17`, `CKV_K8S_18`, `CKV_K8S_19`, `CKV_K8S_20`, `CKV_K8S_23`, `CKV_K8S_39`, `CKV_DOCKER_1`, `CKV_DOCKER_8`, `CKV_AWS_20`, `CKV_AWS_24`, `CKV_AWS_25`, `CKV_AWS_46`, `CKV_AWS_57` are HIGH; every other failed check is MEDIUM. With the default
+`iac-fail-on: HIGH`, only the curated high-risk checks fail the scan and the long
+tail is reported. hadolint's `error` is HIGH, `warning` MEDIUM and `info` and
+`style` LOW, except `DL3002` (the last user is root), which is HIGH.
+
+Helm and Kustomize need `helm` and `kustomize` (or `kubectl`) on `PATH`; when a
+chart or overlay is found without them, the job writes a notice that the
+framework was skipped. Inline skips work as each tool defines them
+(`# checkov:skip=CKV_K8S_16:reason`, `# hadolint ignore=DL3008`), and
+`iac-exclusions` takes checkov check IDs and hadolint rule IDs with a date.
+
 ## Reference
 
 The tables repeat the descriptions in `security.yml` word for word.

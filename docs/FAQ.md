@@ -88,3 +88,17 @@ fingerprints are in `gitleaks.scan.json` and in the step summary. A
 The secrets job checks out with `fetch-depth: 0` so it can scan the commits a
 pull request or push adds, catching a secret that was added and then removed.
 With `secrets-history: none` it scans the working tree only.
+
+## Why are most checkov findings MEDIUM?
+
+checkov gives severities only with a vendor account. This workflow ranks a
+curated list of high-risk checks as CRITICAL or HIGH (see the README) and the
+rest as MEDIUM, so the default `iac-fail-on: HIGH` blocks the dangerous
+misconfigurations without failing on every best-practice check. Set
+`iac-fail-on: MEDIUM` to enforce them all.
+
+## How do I skip one IaC check?
+
+For a single resource, use the tool's inline skip: `# checkov:skip=<ID>:<reason>`
+or `# hadolint ignore=<rule>`. For a time-boxed exception across the
+repository, add `<ID>,YYYY-MM-DD,reason` to `iac-exclusions`.

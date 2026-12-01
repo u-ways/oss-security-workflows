@@ -176,3 +176,11 @@ diagram_problems() {
   assert_file_contains "$OSW_REPO_ROOT/README.md" "| \`changes\` (default) |" "| \`full\` |" "| \`none\` |" "\`<file>:<rule>:<line>\`" "\`<commit>:<file>:<rule>:<line>\`" "\`.gitleaksignore\`"
   assert_file_contains "$OSW_REPO_ROOT/docs/FAQ.md" "## How do I exclude a secret that is not one?"
 }
+
+@test "the README lists every check in the checkov severity map" {
+  local id
+  while IFS= read -r id; do
+    assert_file_contains "$OSW_REPO_ROOT/README.md" "\`$id\`"
+  done < <(jq -r '.checks | keys[]' "$OSW_ACTIONS/checkov/severity-map.json")
+  assert_text_contains "$OSW_REPO_ROOT/README.md" "the job writes a notice that the framework was skipped" "\`DL3002\` (the last user is root), which is HIGH"
+}
