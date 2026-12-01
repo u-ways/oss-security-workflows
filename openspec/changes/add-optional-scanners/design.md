@@ -721,6 +721,11 @@ gh attestation verify "oci://<subject>@<digest>" --repo "<caller owner/repo>" \
 
 The signer is this reusable workflow, not the caller's. Task 1.6 confirms these flags against a
 real reusable-workflow attestation from this repository, and task 8.1 from another repository.
+Confirmed on 2026-12-01 by `e2e-attestation.yml` on the implementation branch (run
+[46595429668](https://github.com/u-ways/oss-security-workflows/actions/runs/46595429668)):
+`actions/attest` with `push-to-registry: false` and `create-storage-record: false` created
+attestation 74477052 for `registry.k8s.io/pause@sha256:ee6521f2…`, the command above verified
+with exactly these flags, and the stored predicate was JSON-equal to the SBOM artifact.
 
 **Scan before push.** The base README recommends scanning a saved image before pushing it, and
 `fastapi-app-template` does so. An attestation cannot come from that call: the tar has no
@@ -1016,7 +1021,8 @@ The self-scan turns on only the scanners that add value to this repository:
   proves, plus the Dependabot alerts from the OSV fixtures.
 - `AGENTS.md`: inventory rows for the five new action directories, `lib/history-range.sh`,
   `lib/registry-auth.sh` and `e2e-attestation.yml`.
-- Three ADRs with index rows, at the next free numbers (011 to 013 if the base ends at 010):
+- Three ADRs with index rows, at the next free numbers (011 to 013 if the base ends at 010, in
+  task order: CodeQL 011, ZAP 012, attestation 013):
   "Run CodeQL from the pinned CLI bundle", "Attest SBOMs only when asked and outside pull
   requests", and "Run the image under test only on an internal network for ZAP". The last records
   why ZAP, as an opt-in exception, departs from base ADR 008 (no untrusted images loaded into the
@@ -1113,9 +1119,51 @@ with local paths replaced by `/home/runner/work/example/example` and fake secret
   `sequences` and `site[]` (`@name`, `@host`, `@port`, `@ssl`, `alerts[]`), as the `reduce.jq`
   allow-list expects.
 - **1.6 Attestation.** Not run as a separate throwaway-branch spike: the implementation branch's
-  temporary push trigger on `e2e-attestation.yml` (task 7.4) runs the same flow (a reusable
+  temporary push trigger on `e2e-attestation.yml` (task 7.4) ran the same flow (a reusable
   workflow call with `actions/attest`, `push-to-registry: false`, the pinned public digest and
-  `gh attestation verify`), and its outcome is recorded in the PR.
+  `gh attestation verify`), and its outcome is recorded in D10.
+
+## Implementation notes (2026-12-01)
+
+Where the build settled a point this design left open, or departed from it:
+
+- **ADR numbers.** The ADRs follow the task order: 011 "Run CodeQL from the
+  pinned CLI bundle", 012 "Run the image under test only on an internal network
+  for ZAP" and 013 "Attest SBOMs only when asked and outside pull requests".
+- **Merged OSV exclusions.** `report-findings` gains an `exclusions-sources`
+  input (a JSON object from exclusion ID to input name), so an expiry notice of
+  a merged `sca-exclusions` line names `sca-exclusions`; the
+  `osv-scanner-exclusions` text comes first and unchanged, so its line numbers
+  stay right. `report-findings.sh` gains a `comment-body` command for the
+  offline dry run (1.1).
+- **Endpoints.** `lib/paths.sh` needed no change: findings are matched against
+  `exclude-paths` in `lib/findings.jq` (`mark_paths`), which reads
+  `location.path` only, so an endpoint is never path-matched; `render.jq` shows
+  it as text.
+- **CodeQL.** The bundle is installed only when there is a language to analyse.
+  When none is, the action's `sarif-mode` output is `none` and no SARIF is staged
+  or uploaded.
+- **TruffleHog.** A finding's commit goes into the document notes
+  (`<id> at <path>:<line> was added in commit <sha>.`), because the findings
+  schema has no per-finding notes. A `range` scan passes the merge base of the
+  pull request's base and head as `--since-commit`, which reads the same commits
+  as gitleaks' `base..head`. `tests/e2e/check-logs.sh` reads only the TruffleHog
+  jobs that ran, because a skipped job has no log, and passes
+  `--allow-escape-sequences` to `gh api`, which otherwise refuses job logs.
+- **ZAP.** `aliases` is `[pluginid]` without the ID, so an alert whose
+  reference equals its rule ID has none. The ZAP action test reads the wait
+  failure's reason from `$RUNNER_TEMP/osw/zap/wait.error` to prove it failed on
+  the exit code, before the 600-second readiness timeout.
+- **Versions.** `just verify-versions` accepts image names as well as tool names,
+  so one image can be verified alone. The fixture digest check ignores the
+  all-zero placeholder digest that the base IaC fixture uses as lint test data.
+- **E2E assertions.** `e2e-assert` keeps the base download pattern `*.e2e-*`,
+  which already covers `*.scan.e2e-*` and `*.sbom.e2e-*`. `tests/e2e/assert.sh`
+  had a precedence bug: every check after the expected IDs ran once per expected
+  ID, so a call without `ids` was never checked. The checks now run for every
+  call, and the base expectations still hold.
+- **Integration check 8.1** runs in another repository, which this build may
+  only read; it is left to the maintainer and recorded in the pull request.
 
 ## Risks / Trade-offs
 

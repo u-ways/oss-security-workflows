@@ -7,7 +7,7 @@ name: "E2E attestation"
 # Sigstore log for that digest.
 on:
   push:
-    branches: [main, feat/add-optional-scanners] # temporary: proves the workflow before merge (task 7.4)
+    branches: [main]
   workflow_dispatch:
 
 permissions: {}
