@@ -12,10 +12,12 @@
 #           image digest (fixture base images come from versions.json).
 #   verify  Online. Each digest must equal the digest GitHub reports for the
 #           release asset (or a fresh download when GitHub reports none, as for
-#           source archives), each release must be at least OSW_MIN_AGE_DAYS old,
-#           each image digest must equal the registry's, and the linux/amd64
-#           image behind each image digest must have been created at least
-#           OSW_MIN_AGE_DAYS ago (version tags are rebuilt after their release).
+#           source archives), and each release must be at least
+#           OSW_MIN_AGE_DAYS old. Each image digest must resolve in its
+#           registry, and the linux/amd64 image behind it must have been
+#           created at least OSW_MIN_AGE_DAYS ago (version tags are rebuilt
+#           after their release). A tag that now names another digest is a
+#           warning, not a failure: the pin stays valid until it is moved.
 #           Names may be tools or images; no names means all of both.
 #   pin     Online. Writes the digest of every tool and image for the version
 #           written in the file.
@@ -320,26 +322,28 @@ cmd_verify() {
     if [[ $digest == "$pinned" ]]; then echo "ok $name"; fi
   done < <(tool_names "$@")
 
-  local image version digest_pinned digest_live created created_epoch
+  # An image pin is its digest: it must resolve and be old enough. A version
+  # tag that upstream rebuilt since the pin is only a warning, so a rebuild
+  # never blocks pull requests; Renovate or just pin-versions moves the pin.
+  local image version digest_pinned digest_live created created_epoch live_created
   while IFS= read -r name; do
     IFS=$'\x1f' read -r image version digest_pinned < <(jq -r --arg n "$name" '.images[$n] | [.image, .version, .digest] | join("\u001f")' "$versions_file")
-    if ! digest_live=$(registry_digest "$image" "$version") || [[ -z $digest_live ]]; then
-      fail "$name: could not read $image:$version from its registry."
-      continue
-    elif [[ $digest_live != "$digest_pinned" ]]; then
-      fail "$name: versions.json pins $digest_pinned but $image:$version is $digest_live. Run just pin-versions."
-      continue
-    fi
     if ! created=$(image_created "$image" "$digest_pinned") || [[ -z $created ]]; then
-      fail "$name: could not read the creation date of the linux/amd64 image behind $image@$digest_pinned."
+      fail "$name: could not read the linux/amd64 image behind the pinned digest $image@$digest_pinned, or its creation date, from its registry."
       continue
     fi
     created_epoch=$(date -u -d "$created" +%s)
     if ((now - created_epoch < min_age_days * 86400)); then
       fail "$name: the image $image:$version behind the pinned digest was created ${created%%T*}, $(((now - created_epoch) / 86400)) day(s) ago; pins must be at least $min_age_days days old."
-    else
-      echo "ok $name"
+      continue
     fi
+    if ! digest_live=$(registry_digest "$image" "$version") || [[ -z $digest_live ]]; then
+      osw_warn "$name: could not read the tag $image:$version from its registry; the pinned digest still resolves." "Versions"
+    elif [[ $digest_live != "$digest_pinned" ]]; then
+      live_created=$(image_created "$image" "$digest_live" 2>/dev/null) || live_created=""
+      osw_warn "$name: upstream rebuilt $image:$version as $digest_live${live_created:+ (created ${live_created%%T*})}; versions.json keeps $digest_pinned, which still resolves. Run just pin-versions once the new image is $min_age_days days old." "Versions"
+    fi
+    echo "ok $name"
   done < <(image_names "$@")
 
   if [[ $errors -gt 0 ]]; then

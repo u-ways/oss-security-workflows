@@ -140,12 +140,16 @@ HANDLER
   assert_equal "$(jq -r '.tools.syft.sha256' "$root/versions.json")" "$new"
 }
 
-# registry_stub <created>: a curl stub for the registry API: no token needed, the
-# pinned zap digest for its tag, an index with a linux/amd64 manifest, and a
-# config created at the given date.
+# registry_stub <created> [tag digest] [tag created]: a curl stub for the
+# registry API: no token needed, the zap tag 2.17.0 naming the tag digest
+# (default: the pinned one), and for the pinned digest an index with a
+# linux/amd64 manifest whose config was created at <created>. A tag digest
+# other than the pinned one is a single-platform manifest created at
+# [tag created]. The pinned digest is gone when <created> is "missing".
 registry_stub() {
-  local digest
-  digest=$(jq -r '.images.zap.digest' "$root/versions.json")
+  local pinned tag_digest
+  pinned=$(jq -r '.images.zap.digest' "$root/versions.json")
+  tag_digest=${2:-$pinned}
   rm -f "$BATS_TEST_TMPDIR/stubbin/curl"
   cat >"$BATS_TEST_TMPDIR/stubbin/curl" <<STUB
 #!/usr/bin/env bash
@@ -154,10 +158,12 @@ for arg in "\$@"; do [[ \$arg == https://* ]] && url=\$arg; done
 printf 'curl %s\n' "\$url" >>"$STUB_LOG"
 case \$url in
   */v2/) printf 'HTTP/2 200\r\n\r\n' ;;
-  */manifests/2.17.0) printf 'HTTP/2 200\r\ndocker-content-digest: %s\r\n\r\n' "$digest" ;;
-  */manifests/$digest) printf '{"manifests": [{"digest": "sha256:arm", "platform": {"os": "linux", "architecture": "arm64"}}, {"digest": "sha256:amd", "platform": {"os": "linux", "architecture": "amd64"}}]}' ;;
+  */manifests/2.17.0) printf 'HTTP/2 200\r\ndocker-content-digest: %s\r\n\r\n' "$tag_digest" ;;
+  */manifests/$pinned) [[ $1 != missing ]] || exit 22; printf '{"manifests": [{"digest": "sha256:arm", "platform": {"os": "linux", "architecture": "arm64"}}, {"digest": "sha256:amd", "platform": {"os": "linux", "architecture": "amd64"}}]}' ;;
   */manifests/sha256:amd) printf '{"config": {"digest": "sha256:config"}}' ;;
   */blobs/sha256:config) printf '{"created": "$1"}' ;;
+  */manifests/$tag_digest) printf '{"config": {"digest": "sha256:newconfig"}}' ;;
+  */blobs/sha256:newconfig) printf '{"created": "${3:-}"}' ;;
   *) exit 22 ;;
 esac
 STUB
@@ -175,6 +181,26 @@ STUB
   versions verify zap
   assert_success
   assert_output_contains "ok zap"
+  refute_output_contains "::warning"
+}
+
+@test "verify passes with a warning naming the new digest when upstream rebuilt the tag after the pin" {
+  # The pinned digest is ten days old; upstream rebuilt 2.17.0 yesterday.
+  pinned=$(jq -r '.images.zap.digest' "$root/versions.json")
+  rebuilt="sha256:$(printf 'c%.0s' {1..64})"
+  registry_stub 2026-11-21T00:00:00Z "$rebuilt" 2026-11-30T00:00:00Z
+  versions verify zap
+  assert_success
+  assert_output_contains "::warning title=Versions::zap: upstream rebuilt ghcr.io/zaproxy/zaproxy:2.17.0 as $rebuilt (created 2026-11-30); versions.json keeps $pinned, which still resolves. Run just pin-versions once the new image is 7 days old." \
+    "ok zap"
+  refute_output_contains "::error"
+}
+
+@test "verify fails when the pinned image digest no longer resolves, whatever the tag names" {
+  registry_stub missing
+  versions verify zap
+  assert_failure
+  assert_output_contains "zap: could not read the linux/amd64 image behind the pinned digest ghcr.io/zaproxy/zaproxy@$(jq -r '.images.zap.digest' "$root/versions.json"), or its creation date, from its registry."
 }
 
 @test "check fails and names the file when a fixture Dockerfile names an image digest" {
