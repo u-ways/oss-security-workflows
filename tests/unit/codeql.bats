@@ -79,9 +79,17 @@ languages() { # languages [NAME=value...]
 @test "the configuration limits analysis to the working directory and ignores every exclude-paths prefix" {
   osw_run OSW_WORKING_DIRECTORY=services/api OSW_EXCLUDE_PATHS=$'services/api/tests\n.oss-security-workflows' "$OSW_ACTIONS/codeql/codeql.sh" config
   assert_success
-  assert_equal "$output" $'paths:\n  - services/api\npaths-ignore:\n  - services/api/tests/**\n  - .oss-security-workflows/**'
+  assert_equal "$output" $'paths:\n  - "services/api"\npaths-ignore:\n  - "services/api/tests/**"\n  - ".oss-security-workflows/**"'
   osw_run "$OSW_ACTIONS/codeql/codeql.sh" config
-  assert_equal "$output" $'paths-ignore:\n  - .oss-security-workflows/**'
+  assert_equal "$output" $'paths-ignore:\n  - ".oss-security-workflows/**"'
+}
+
+@test "paths starting with @ are quoted, so the configuration stays valid YAML with the same entries" {
+  osw_run OSW_WORKING_DIRECTORY=@scope/pkg OSW_EXCLUDE_PATHS=$'@generated\n.oss-security-workflows' "$OSW_ACTIONS/codeql/codeql.sh" config
+  assert_success
+  printf '%s\n' "$output" >"$BATS_TEST_TMPDIR/config.yml"
+  assert_equal "$(yq -o=json -I=0 '.' "$BATS_TEST_TMPDIR/config.yml")" \
+    '{"paths":["@scope/pkg"],"paths-ignore":["@generated/**",".oss-security-workflows/**"]}'
 }
 
 # scan [NAME=value...]: codeql.sh scan with a stub codeql that exits 32 for

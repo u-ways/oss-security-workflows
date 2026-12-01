@@ -54,15 +54,17 @@ suite_file() {
   esac
 }
 
-# render_config: the CodeQL configuration, repository-relative like every path input.
+# render_config: the CodeQL configuration, repository-relative like every path
+# input. Entries are double-quoted YAML scalars: a path may start with @, which
+# cannot start a plain scalar, and validated paths hold no quote or backslash.
 render_config() {
   local entry
   if [[ $wd != . ]]; then
-    printf 'paths:\n  - %s\n' "$wd"
+    printf 'paths:\n  - "%s"\n' "$wd"
   fi
   printf 'paths-ignore:\n'
   while IFS= read -r entry; do
-    [[ -n $entry ]] && printf '  - %s/**\n' "$entry"
+    [[ -n $entry ]] && printf '  - "%s/**"\n' "$entry"
   done < <(osw_exclude_paths "${OSW_EXCLUDE_PATHS:-}")
 }
 
