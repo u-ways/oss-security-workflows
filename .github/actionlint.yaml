@@ -4,3 +4,10 @@ self-hosted-runner:
   # the current ubuntu-latest; list it so the label is accepted.
   labels:
     - ubuntu-26.04
+paths:
+  .github/workflows/security.yml:
+    ignore:
+      # actionlint 1.7.12 predates the job.workflow_repository and job.workflow_sha
+      # contexts (GitHub, September 2026), which security.yml uses to check out
+      # its own commit (docs/adr/001-compose-actions-from-the-workflows-own-commit.md).
+      - 'property "workflow_(repository|sha)" is not defined in object type'
