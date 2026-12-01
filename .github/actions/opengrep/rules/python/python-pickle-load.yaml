@@ -1,0 +1,24 @@
+rules:
+  - id: python-pickle-load
+    message: >-
+      pickle runs code from the data it loads. Never unpickle data that could come from outside the program;
+      use JSON or another data-only format.
+    languages: [python]
+    severity: ERROR
+    metadata:
+      license: MIT
+      source: https://github.com/u-ways/oss-security-workflows
+      cwe:
+        - "CWE-502: Deserialization of Untrusted Data"
+      security-severity: "8.0"
+      category: security
+      references:
+        - https://docs.python.org/3/library/pickle.html
+    pattern-either:
+      - pattern: pickle.load(...)
+      - pattern: pickle.loads(...)
+      - pattern: pickle.Unpickler(...)
+      - pattern: _pickle.load(...)
+      - pattern: _pickle.loads(...)
+      - pattern: dill.load(...)
+      - pattern: dill.loads(...)

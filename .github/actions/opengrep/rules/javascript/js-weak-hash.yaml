@@ -1,0 +1,20 @@
+rules:
+  - id: js-weak-hash
+    message: >-
+      MD5 and SHA-1 are broken for security use. Use SHA-256 or stronger.
+    languages: [javascript, typescript]
+    severity: WARNING
+    metadata:
+      license: MIT
+      source: https://github.com/u-ways/oss-security-workflows
+      cwe:
+        - "CWE-328: Use of Weak Hash"
+      security-severity: "5.5"
+      category: security
+      references:
+        - https://nodejs.org/api/crypto.html#cryptocreatehashalgorithm-options
+    patterns:
+      - pattern: $CRYPTO.createHash($ALG, ...)
+      - metavariable-regex:
+          metavariable: $ALG
+          regex: ^["'](md5|MD5|sha1|SHA1|sha-1|SHA-1)["']$

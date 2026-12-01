@@ -1,0 +1,25 @@
+rules:
+  - id: python-weak-hash
+    message: >-
+      MD5 and SHA-1 are broken for security use. Use SHA-256 or stronger, or pass usedforsecurity=False when the
+      hash protects nothing.
+    languages: [python]
+    severity: WARNING
+    metadata:
+      license: MIT
+      source: https://github.com/u-ways/oss-security-workflows
+      cwe:
+        - "CWE-328: Use of Weak Hash"
+      security-severity: "5.5"
+      category: security
+      references:
+        - https://docs.python.org/3/library/hashlib.html
+    patterns:
+      - pattern-either:
+          - pattern: hashlib.md5(...)
+          - pattern: hashlib.sha1(...)
+          - pattern: hashlib.new("md5", ...)
+          - pattern: hashlib.new("sha1", ...)
+          - pattern: hashlib.new("MD5", ...)
+          - pattern: hashlib.new("SHA1", ...)
+      - pattern-not: hashlib.$F(..., usedforsecurity=False, ...)

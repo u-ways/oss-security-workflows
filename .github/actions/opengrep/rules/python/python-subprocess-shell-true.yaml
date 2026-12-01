@@ -1,9 +1,8 @@
 rules:
   - id: python-subprocess-shell-true
     message: >-
-      subprocess runs this command through a shell with a value that is not a
-      literal string, which allows shell injection. Pass the arguments as a list
-      and drop shell=True.
+      subprocess runs this command through a shell with a value that is not a literal string, which allows shell
+      injection. Pass the arguments as a list and drop shell=True.
     languages: [python]
     severity: ERROR
     metadata:
@@ -16,8 +15,7 @@ rules:
       references:
         - https://docs.python.org/3/library/subprocess.html#security-considerations
     patterns:
-      - pattern-either:
-          - pattern: subprocess.$FUNC($CMD, ..., shell=True, ...)
+      - pattern: subprocess.$FUNC($CMD, ..., shell=True, ...)
       - metavariable-regex:
           metavariable: $FUNC
           regex: ^(run|call|check_call|check_output|Popen|getoutput|getstatusoutput)$

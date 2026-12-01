@@ -1,0 +1,21 @@
+rules:
+  - id: js-jwt-none-algorithm
+    message: >-
+      This JWT accepts or uses the 'none' algorithm, so tokens need no signature and anyone can forge them.
+      List only signing algorithms you expect.
+    languages: [javascript, typescript]
+    severity: ERROR
+    metadata:
+      license: MIT
+      source: https://github.com/u-ways/oss-security-workflows
+      cwe:
+        - "CWE-347: Improper Verification of Cryptographic Signature"
+      security-severity: "8.0"
+      category: security
+      references:
+        - https://github.com/auth0/node-jsonwebtoken#algorithms-supported
+    pattern-either:
+      - pattern: |
+          $JWT.verify($TOKEN, $KEY, {..., algorithms: [..., "none", ...], ...}, ...)
+      - pattern: |
+          $JWT.sign($PAYLOAD, $KEY, {..., algorithm: "none", ...}, ...)

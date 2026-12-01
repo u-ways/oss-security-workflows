@@ -45,6 +45,10 @@ test-unit *files:
 update-golden:
     OSW_UPDATE_GOLDEN=1 bats tests/unit
 
+# Test every default Opengrep rule against its target in tests/sast-rules.
+test-rules:
+    ./scripts/test-rules.sh
+
 # Check versions.json offline: its shape, and no pin written anywhere else.
 check-versions:
     ./scripts/versions.sh check
@@ -89,4 +93,4 @@ export-diagrams:
     ./scripts/export-diagrams.sh
 
 # Run every local check: the same recipes CI runs.
-check: lint-shell lint-workflows test-unit check-versions validate-specs
+check: lint-shell lint-workflows test-unit test-rules check-versions validate-specs

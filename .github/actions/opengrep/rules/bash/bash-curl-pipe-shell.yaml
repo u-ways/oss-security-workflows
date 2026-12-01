@@ -1,0 +1,23 @@
+rules:
+  - id: bash-curl-pipe-shell
+    message: >-
+      A script downloaded over the network is piped straight into a shell, so whatever the server returns runs
+      unchecked. Download it, verify its checksum, then run it.
+    languages: [bash]
+    severity: ERROR
+    metadata:
+      license: MIT
+      source: https://github.com/u-ways/oss-security-workflows
+      cwe:
+        - "CWE-494: Download of Code Without Integrity Check"
+      security-severity: "8.0"
+      category: security
+      references:
+        - https://www.gnu.org/software/bash/manual/bash.html#Pipelines
+    patterns:
+      - pattern-either:
+          - pattern: curl ... | $SHELL ...
+          - pattern: wget ... | $SHELL ...
+      - metavariable-regex:
+          metavariable: $SHELL
+          regex: ^(sh|bash|zsh|sudo)$

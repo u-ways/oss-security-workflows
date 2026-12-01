@@ -1,0 +1,17 @@
+rules:
+  - id: python-tempfile-mktemp
+    message: >-
+      tempfile.mktemp returns a name without creating the file, so another process can create it first. Use
+      tempfile.mkstemp or tempfile.NamedTemporaryFile.
+    languages: [python]
+    severity: INFO
+    metadata:
+      license: MIT
+      source: https://github.com/u-ways/oss-security-workflows
+      cwe:
+        - "CWE-377: Insecure Temporary File"
+      security-severity: "3.0"
+      category: security
+      references:
+        - https://docs.python.org/3/library/tempfile.html#tempfile.mktemp
+    pattern: tempfile.mktemp(...)

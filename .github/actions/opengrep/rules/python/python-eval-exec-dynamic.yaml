@@ -1,0 +1,22 @@
+rules:
+  - id: python-eval-exec-dynamic
+    message: >-
+      eval or exec runs code built from a value that is not a literal string, which allows code injection.
+      Parse the data instead, for example with ast.literal_eval or json.loads.
+    languages: [python]
+    severity: ERROR
+    metadata:
+      license: MIT
+      source: https://github.com/u-ways/oss-security-workflows
+      cwe:
+        - "CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code ('Eval Injection')"
+      security-severity: "8.0"
+      category: security
+      references:
+        - https://docs.python.org/3/library/functions.html#eval
+    patterns:
+      - pattern-either:
+          - pattern: eval($CODE, ...)
+          - pattern: exec($CODE, ...)
+      - pattern-not: eval("...", ...)
+      - pattern-not: exec("...", ...)

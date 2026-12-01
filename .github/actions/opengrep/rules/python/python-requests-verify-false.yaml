@@ -1,0 +1,19 @@
+rules:
+  - id: python-requests-verify-false
+    message: >-
+      TLS certificate verification is turned off for this request, which allows machine-in-the-middle attacks.
+      Keep verify=True, or pass the path of a CA bundle.
+    languages: [python]
+    severity: WARNING
+    metadata:
+      license: MIT
+      source: https://github.com/u-ways/oss-security-workflows
+      cwe:
+        - "CWE-295: Improper Certificate Validation"
+      security-severity: "5.5"
+      category: security
+      references:
+        - https://requests.readthedocs.io/en/latest/user/advanced/#ssl-cert-verification
+    pattern-either:
+      - pattern: requests.$FUNC(..., verify=False, ...)
+      - pattern: httpx.$FUNC(..., verify=False, ...)
