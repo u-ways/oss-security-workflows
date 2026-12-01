@@ -184,6 +184,54 @@
           }
         }
       }
+    },
+    "e2e-workflow-lint-planted": {
+      "reports": {
+        "zizmor": {
+          "ids": [
+            {
+              "id": "template-injection",
+              "path": "tests/fixtures/workflow-lint/planted/.github/workflows/triage.yml",
+              "line": 13,
+              "severity": "HIGH"
+            }
+          ],
+          "default_breached": true
+        },
+        "actionlint": {
+          "ids": [
+            {
+              "id": "expression",
+              "path": "tests/fixtures/workflow-lint/planted/.github/workflows/triage.yml",
+              "line": 15
+            }
+          ]
+        }
+      }
+    },
+    "e2e-workflow-lint-clean": {
+      "reports": {
+        "zizmor": {
+          "gate_breached": false,
+          "max_severity_findings": {
+            "CRITICAL": 0,
+            "HIGH": 0
+          },
+          "notes_contain": [
+            "Audited: tests/fixtures/workflow-lint/clean/.github/workflows/hello.yml"
+          ]
+        },
+        "actionlint": {
+          "gate_breached": false,
+          "max_severity_findings": {
+            "CRITICAL": 0,
+            "HIGH": 0
+          },
+          "notes_contain": [
+            "Checked: tests/fixtures/workflow-lint/clean/.github/workflows/hello.yml"
+          ]
+        }
+      }
     }
   },
   "gates": {

@@ -63,6 +63,9 @@ check_report() { # check_report <call> <tool> <expectation json>
     (($e.exactly // [])[] as $x
       | ([$doc.findings[] | select(.rule == $x.rule)] | length) as $n
       | select($n != $x.count) | "\($name) has \($n) findings of rule \($x.rule), expected exactly \($x.count)"),
+    (($e.notes_contain // [])[] as $note
+      | select(($doc.notes // []) | index($note) | not)
+      | "\($name) does not note \($note)"),
     (($e.at // [])[] as $at
       | select(([$doc.findings[] | select(.location.path == $at.path and .location.line == $at.line)] | length) == 0)
       | "\($name) has no finding at \($at.path):\($at.line)"),

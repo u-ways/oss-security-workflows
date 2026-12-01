@@ -193,6 +193,9 @@ jobs:
       fail-fast: false
       matrix:
         scan: [sca, licences, sast, secrets, iac]
+        include:
+          - scan: workflow-lint
+            workflow-lint-root: tests/fixtures/workflow-lint/planted
     uses: ./.github/workflows/security.yml
     permissions:
       actions: read # list the run's artifacts for the duplicate-name check
@@ -202,6 +205,7 @@ jobs:
     with:
       working-directory: tests/fixtures/${{ matrix.scan }}/planted
       sast-rules: ${{ matrix.scan == 'sast' && 'tests/fixtures/sast/rules' || '' }}
+      workflow-lint-root: ${{ matrix.workflow-lint-root || '.' }}
       artifact-slug: e2e-${{ matrix.scan }}-planted
       artifact-retention-days: 3
       post-pr-comment: false
@@ -226,6 +230,9 @@ jobs:
       fail-fast: false
       matrix:
         scan: [sca, licences, sast, secrets, iac]
+        include:
+          - scan: workflow-lint
+            workflow-lint-root: tests/fixtures/workflow-lint/clean
     uses: ./.github/workflows/security.yml
     permissions:
       actions: read # list the run's artifacts for the duplicate-name check
@@ -234,6 +241,7 @@ jobs:
       security-events: write # granted because every security.yml job may ask for it
     with:
       working-directory: tests/fixtures/${{ matrix.scan }}/clean
+      workflow-lint-root: ${{ matrix.workflow-lint-root || '.' }}
       artifact-slug: e2e-${{ matrix.scan }}-clean
       artifact-retention-days: 3
       post-pr-comment: false
@@ -280,7 +288,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scan: [sca, licences, sast, secrets, iac]
+        scan: [sca, licences, sast, secrets, iac, workflow-lint]
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -413,6 +421,40 @@ jobs:
           document: ${{ steps.hadolint.outputs.document }}
           fail-on: HIGH
           artifact-slug: gate-iac
+          artifact-retention-days: 1
+          post-pr-comment: "false"
+      - name: "Audit the workflows"
+        id: zizmor
+        if: ${{ matrix.scan == 'workflow-lint' }}
+        uses: ./.github/actions/zizmor
+        with:
+          root: tests/fixtures/workflow-lint/planted
+      - name: "Report zizmor with the default gate"
+        if: ${{ matrix.scan == 'workflow-lint' }}
+        uses: ./.github/actions/report-findings
+        with:
+          tool: zizmor
+          scan: workflow-lint
+          document: ${{ steps.zizmor.outputs.document }}
+          fail-on: HIGH
+          artifact-slug: gate-workflow-lint
+          artifact-retention-days: 1
+          post-pr-comment: "false"
+      - name: "Check the workflows"
+        id: actionlint
+        if: ${{ matrix.scan == 'workflow-lint' }}
+        uses: ./.github/actions/actionlint
+        with:
+          root: tests/fixtures/workflow-lint/planted
+      - name: "Report actionlint with the default gate"
+        if: ${{ matrix.scan == 'workflow-lint' }}
+        uses: ./.github/actions/report-findings
+        with:
+          tool: actionlint
+          scan: workflow-lint
+          document: ${{ steps.actionlint.outputs.document }}
+          fail-on: HIGH
+          artifact-slug: gate-workflow-lint
           artifact-retention-days: 1
           post-pr-comment: "false"
       - name: "Enforce the default gates (expected to fail)"
