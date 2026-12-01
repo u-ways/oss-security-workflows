@@ -19,6 +19,11 @@ Every scanner is a pinned binary verified by SHA-256 before it runs, and every
 scanner reports the same way: a findings document, SARIF, a step summary, one
 sticky pull request comment, a severity gate and time-boxed exclusions.
 
+![The job graph: the caller job calls Plan, which runs the scan jobs, which Result summarises into the one required check](docs/diagrams/security-workflow.drawio.png)
+
+The diagram's second page shows the reporting pipeline every scan job runs.
+Edit [the .drawio](docs/diagrams/security-workflow.drawio), then run `just export-diagrams`.
+
 ## Quick start
 
 > [!NOTE]

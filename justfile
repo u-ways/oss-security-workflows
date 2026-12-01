@@ -76,5 +76,9 @@ assert-needs needs:
     fi
     echo "Every required job succeeded: $(jq -r 'keys | join(", ")' <<<"$1")"
 
+# Export each diagram's PNG with the draw.io desktop app and record its .sha256 sidecar.
+export-diagrams:
+    ./scripts/export-diagrams.sh
+
 # Run every local check: the same recipes CI runs.
 check: lint-shell lint-workflows test-unit check-versions validate-specs

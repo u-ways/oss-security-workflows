@@ -109,3 +109,33 @@ reference_problems() {
 @test "the README says paths are relative to the repository root and malformed runs-on fails at set-up" {
   assert_text_contains "$OSW_REPO_ROOT/README.md" "is relative to the repository root, never to \`working-directory\`" "a malformed JSON value fails at job set-up"
 }
+
+# diagram_problems <diagrams dir>: diagrams that are not XML, or whose PNG was not
+# exported from the current .drawio (the .sha256 sidecar differs).
+diagram_problems() {
+  local diagram
+  for diagram in "$1"/*.drawio; do
+    yq -p xml -o json '.mxfile.diagram' "$diagram" >/dev/null 2>&1 || echo "$(basename "$diagram") does not parse as XML"
+    [[ -f $diagram.png ]] || echo "$(basename "$diagram").png is missing; run just export-diagrams"
+    if [[ ! -f $diagram.sha256 || $(sha256sum "$diagram" | cut -d' ' -f1) != "$(<"$diagram.sha256")" ]]; then
+      echo "$(basename "$diagram").png is out of date: edit the .drawio, then run just export-diagrams"
+    fi
+  done
+}
+
+@test "every diagram parses as XML and its PNG was exported from the current .drawio" {
+  run diagram_problems "$OSW_REPO_ROOT/docs/diagrams"
+  assert_equal "$output" ""
+  [[ $(yq -p xml -o json '.mxfile.diagram | length' "$OSW_REPO_ROOT/docs/diagrams/security-workflow.drawio") -eq 2 ]]
+}
+
+@test "an edit to the .drawio without a new export makes the PNG out of date" {
+  cp -r "$OSW_REPO_ROOT/docs/diagrams" "$BATS_TEST_TMPDIR/diagrams"
+  sed -i 's/Job graph/Job graph (edited)/' "$BATS_TEST_TMPDIR/diagrams/security-workflow.drawio"
+  run diagram_problems "$BATS_TEST_TMPDIR/diagrams"
+  assert_output_contains "security-workflow.drawio.png is out of date: edit the .drawio, then run just export-diagrams"
+}
+
+@test "the README embeds the diagram and says how to update it" {
+  assert_file_contains "$OSW_REPO_ROOT/README.md" "(docs/diagrams/security-workflow.drawio.png)" "then run \`just export-diagrams\`"
+}
