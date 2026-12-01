@@ -33,15 +33,19 @@ Grype `Critical`, `High`, `Medium` and `Low` SHALL map to `CRITICAL`, `HIGH`, `M
 - **THEN** the normalised finding has severity `LOW`
 
 ### Requirement: Unresolvable manifests fail the scan
-Before scanning, the job SHALL find dependency manifests under `working-directory`, skipping every `exclude-paths` entry and `.oss-security-workflows/`. It SHALL fail when a `package.json`, `pyproject.toml`, `Pipfile`, `Gemfile` or `composer.json` that declares dependencies has no lockfile in its directory or an ancestor directory inside the repository. With `sca-require-lockfiles: false` this SHALL be a warning.
+Before scanning, the job SHALL find dependency manifests under `working-directory`, skipping every `exclude-paths` entry and `.oss-security-workflows/`. It SHALL fail when a `package.json`, `pyproject.toml`, `Pipfile`, `Gemfile` or `composer.json` that declares dependencies has no lockfile in its directory or an ancestor directory inside `working-directory`. Because syft scans only `working-directory`, a manifest whose nearest lockfile lies above `working-directory` SHALL fail the check with an error that names the lockfile's directory as the `working-directory` to use. With `sca-require-lockfiles: false` these SHALL be warnings.
 
 #### Scenario: Missing npm lockfile
 - **WHEN** `working-directory` holds a `package.json` with dependencies and no `package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `pnpm-lock.yaml` or `bun.lock`
 - **THEN** the job fails with an error naming the `package.json` path and the lockfiles it looked for
 
 #### Scenario: Workspace member without its own lockfile
-- **WHEN** `packages/api/pyproject.toml` declares dependencies and the only `uv.lock` is at the repository root
+- **WHEN** `working-directory` is `.`, `packages/api/pyproject.toml` declares dependencies and the only `uv.lock` is at the repository root
 - **THEN** the lockfile check passes for that manifest
+
+#### Scenario: Workspace member scanned on its own
+- **WHEN** `working-directory` is `packages/api`, its `pyproject.toml` declares dependencies and the only `uv.lock` is at the repository root
+- **THEN** the job fails with an error naming `packages/api/pyproject.toml`, saying syft scans only `packages/api`, and telling the caller to set `working-directory` to `.`, the directory that holds the lockfile
 
 #### Scenario: Lockfile check relaxed
 - **WHEN** the same repository is scanned with `sca-require-lockfiles: false`

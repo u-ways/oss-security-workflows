@@ -129,6 +129,9 @@ Lockfile coverage: before trusting the SBOM, the job finds every dependency
 manifest under `working-directory` and fails when one that declares dependencies
 has no lockfile in its directory or above, or when declared dependencies
 resolve to no packages. Set `sca-require-lockfiles: false` to only warn.
+syft reads only `working-directory`, so a workspace member whose lockfile sits at
+the workspace root fails the check when scanned on its own: set
+`working-directory` to the workspace root, or commit a lockfile for the member.
 
 | Manifest | Accepted lockfiles |
 |---|---|

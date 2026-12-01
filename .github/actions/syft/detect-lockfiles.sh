@@ -3,7 +3,9 @@
 # dependency manifests under the working directory (pruning .git, node_modules,
 # .venv, venv, vendor, __pycache__, every exclude-paths entry and
 # .oss-security-workflows) and fails when one that declares dependencies has no
-# lockfile in its directory or an ancestor inside the repository. In "packages"
+# lockfile in its directory or an ancestor inside the working directory: syft
+# scans only the working directory, so a lockfile above it (a workspace root)
+# fails with a hint to scan from there. In "packages"
 # mode it fails when a manifest declares dependencies but the SBOM holds no
 # dependency packages (packages other than the projects the manifests name).
 # With OSW_REQUIRE_LOCKFILES=false both only warn. Ecosystems that resolve
@@ -88,22 +90,49 @@ project_name() {
   esac
 }
 
-# has_lockfile <manifest dir> <lockfile names...>: one sits in the directory or an
-# ancestor inside the repository.
-has_lockfile() {
+# find_lockfile <manifest dir> <lockfile names...>: print the nearest directory,
+# from the manifest's own up to the repository root, that holds one of them.
+find_lockfile() {
   local dir=$1 name
   shift
   while :; do
     for name in "$@"; do
       if [[ $name == 'requirements*.txt' ]]; then
-        compgen -G "$dir/requirements*.txt" >/dev/null && return 0
+        if compgen -G "$dir/requirements*.txt" >/dev/null; then
+          printf '%s\n' "$dir"
+          return 0
+        fi
       elif [[ -f $dir/$name ]]; then
+        printf '%s\n' "$dir"
         return 0
       fi
     done
     [[ $dir == . ]] && return 1
     dir=$(dirname "$dir")
   done
+}
+
+# inside_wd <dir>: the directory is the working directory or lies under it.
+inside_wd() { [[ $wd == . || $1 == "$wd" || $1 == "$wd"/* ]]; }
+
+# has_lockfile <manifest dir> <lockfile names...>: one sits in the directory or
+# an ancestor inside the working directory, where syft reads it.
+has_lockfile() {
+  local found
+  found=$(find_lockfile "$@") && inside_wd "$found"
+}
+
+# require_lockfile <manifest> <message> <lockfile names...>: report the message
+# when no lockfile covers the manifest, and say where to scan from when the
+# nearest one lies above the working directory, because syft would not read it.
+require_lockfile() {
+  local file=$1 message=$2 found
+  shift 2
+  if ! found=$(find_lockfile "$(dirname "$file")" "$@"); then
+    report "$message"
+  elif ! inside_wd "$found"; then
+    report "$file is covered only by a lockfile in $found, above working-directory $wd, and syft scans only $wd: set working-directory to $found (the workspace root), or commit a lockfile under $wd."
+  fi
 }
 
 cmd_lockfiles() {
@@ -115,25 +144,25 @@ cmd_lockfiles() {
     case $(basename "$file") in
       package.json)
         declares "$file" || continue
-        has_lockfile "$dir" package-lock.json npm-shrinkwrap.json yarn.lock pnpm-lock.yaml bun.lock ||
-          report "$file declares dependencies but has no lockfile in its directory or above: commit one of package-lock.json, npm-shrinkwrap.json, yarn.lock, pnpm-lock.yaml or bun.lock."
+        require_lockfile "$file" "$file declares dependencies but has no lockfile in its directory or above: commit one of package-lock.json, npm-shrinkwrap.json, yarn.lock, pnpm-lock.yaml or bun.lock." \
+          package-lock.json npm-shrinkwrap.json yarn.lock pnpm-lock.yaml bun.lock
         ;;
       pyproject.toml)
         declares "$file" || continue
-        has_lockfile "$dir" uv.lock poetry.lock pdm.lock Pipfile.lock 'requirements*.txt' ||
-          report "$file declares dependencies but has no lockfile in its directory or above: commit one of uv.lock, poetry.lock, pdm.lock, Pipfile.lock or requirements*.txt."
+        require_lockfile "$file" "$file declares dependencies but has no lockfile in its directory or above: commit one of uv.lock, poetry.lock, pdm.lock, Pipfile.lock or requirements*.txt." \
+          uv.lock poetry.lock pdm.lock Pipfile.lock 'requirements*.txt'
         ;;
       Pipfile)
         declares "$file" || continue
-        has_lockfile "$dir" Pipfile.lock || report "$file declares packages but has no Pipfile.lock in its directory or above."
+        require_lockfile "$file" "$file declares packages but has no Pipfile.lock in its directory or above." Pipfile.lock
         ;;
       Gemfile)
         declares "$file" || continue
-        has_lockfile "$dir" Gemfile.lock || report "$file declares gems but has no Gemfile.lock in its directory or above."
+        require_lockfile "$file" "$file declares gems but has no Gemfile.lock in its directory or above." Gemfile.lock
         ;;
       composer.json)
         declares "$file" || continue
-        has_lockfile "$dir" composer.lock || report "$file requires packages but has no composer.lock in its directory or above."
+        require_lockfile "$file" "$file requires packages but has no composer.lock in its directory or above." composer.lock
         ;;
       build.gradle | build.gradle.kts)
         has_lockfile "$dir" gradle.lockfile ||

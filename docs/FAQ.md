@@ -51,6 +51,11 @@ Without a lockfile the scanner cannot know which versions you install, so it
 cannot say they are safe. Commit the lockfile, or set
 `sca-require-lockfiles: false` to turn the failure into a warning.
 
+In a workspace, scan from the directory that holds the shared lockfile. syft
+reads only `working-directory`, so a member such as `packages/api` scanned on
+its own, with `uv.lock` at the workspace root, fails with an error that names
+the directory to use instead.
+
 ## Why does the SBOM list my own project?
 
 syft records the project at the root of each lockfile (the npm root package,

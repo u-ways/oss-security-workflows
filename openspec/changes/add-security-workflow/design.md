@@ -484,8 +484,10 @@ repository-relative.
 with `yq -p toml`; directories `.git`, `node_modules`, `.venv`, `venv`, `vendor` and
 `__pycache__` pruned, and so are every `exclude-paths` entry and `.oss-security-workflows/`). A
 manifest "declares dependencies" when the condition in the second column holds. A manifest is
-resolved when one of the accepted lockfiles sits in its directory or an ancestor inside the
-repository:
+resolved when one of the accepted lockfiles sits in its directory or an ancestor inside
+`working-directory`. syft scans only `working-directory`, so when the nearest lockfile lies above it
+(a workspace member scanned on its own, with the lockfile at the workspace root) the check fails
+and names the directory to scan from instead of passing with an SBOM that misses the lockfile:
 
 | Manifest | Declares dependencies when | Accepted lockfiles | Missing lockfile |
 |---|---|---|---|

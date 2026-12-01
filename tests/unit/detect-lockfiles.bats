@@ -49,6 +49,29 @@ packages() { # packages <name...>: a normalised package list
   assert_success
 }
 
+@test "a member scanned on its own fails when its only lockfile lies above working-directory, naming where to scan from" {
+  write packages/api/pyproject.toml $'[project]\nname = "api"\ndependencies = ["pyyaml"]'
+  write uv.lock 'version = 1'
+  detect lockfiles OSW_WORKING_DIRECTORY=packages/api
+  assert_failure
+  assert_output_contains "packages/api/pyproject.toml is covered only by a lockfile in ., above working-directory packages/api, and syft scans only packages/api: set working-directory to . (the workspace root), or commit a lockfile under packages/api."
+}
+
+@test "a lockfile above working-directory only warns when lockfiles are not required" {
+  write packages/api/package.json '{"name": "api", "dependencies": {"lodash": "4.17.21"}}'
+  write packages/package-lock.json '{}'
+  detect lockfiles OSW_WORKING_DIRECTORY=packages/api OSW_REQUIRE_LOCKFILES=false
+  assert_success
+  assert_output_contains "::warning title=Security: SCA::packages/api/package.json is covered only by a lockfile in packages, above working-directory packages/api" "(sca-require-lockfiles is false, so this only warns)"
+}
+
+@test "a lockfile between the manifest and working-directory covers the manifest" {
+  write services/api/src/pyproject.toml $'[project]\nname = "api"\ndependencies = ["fastapi"]'
+  write services/api/uv.lock 'version = 1'
+  detect lockfiles OSW_WORKING_DIRECTORY=services/api
+  assert_success
+}
+
 @test "relaxed mode only warns about a missing lockfile" {
   write package.json '{"dependencies": {"lodash": "4.17.21"}}'
   detect lockfiles OSW_REQUIRE_LOCKFILES=false
