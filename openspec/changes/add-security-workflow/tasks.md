@@ -117,9 +117,9 @@ and adds any workflow output it owns. Design references (D1 to D20) point at `de
 
 ## 13. Integration before merge
 
-- [ ] 13.1 Verify the implementation pull request is green end to end: `Checks` (lint, unit, rule tests, specs, versions, action tests, gate tests, every e2e call and the assertions) and `Security / Result` with default gates, with `openspec validate --all --strict` passing.
+- [x] 13.1 Verify the implementation pull request is green end to end: `Checks` (lint, unit, rule tests, specs, versions, action tests, gate tests, every e2e call and the assertions) and `Security / Result` with default gates, with `openspec validate --all --strict` passing.
 - [ ] 13.2 Verify a cross-repository call: a throwaway branch in `u-ways/fastapi-app-template` calls `security.yml` at this pull request's head SHA (a cross-repository `uses:` accepts any commit in the repository) with the base permissions; confirm in the logs that every action came from that SHA and `Security / Result` passed, then delete the branch.
-- [ ] 13.3 British English and confidentiality pass over every file the change adds: no AI attribution, and no private or proprietary references; verify by a read-through recorded in the pull request description.
+- [x] 13.3 British English and confidentiality pass over every file the change adds: no AI attribution, and no private or proprietary references; verify by a read-through recorded in the pull request description.
 - [x] 13.4 Record in `docs/E2E_TESTS.md` the one-off evidence from this pull request's self-scan: `dependency-review.scan.json` (expected to list the planted `lodash` and `pyyaml` advisories as excluded by path; the compare API did not list the fixture manifests, so it holds no findings, as recorded); verify `docs.bats` passes.
 - [x] 13.5 Apply the rulesets with `just apply-rulesets` using the owner's admin token, now that `Checks` and `Security / Result` have passed on this pull request; verify `just plan-rulesets` reports no drift.
 - [ ] 13.6 Archive the change with `openspec archive add-security-workflow -y` as the last commit in this pull request; verify `openspec validate --all --strict` passes after archiving and every task above is ticked.
