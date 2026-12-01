@@ -122,3 +122,144 @@ expression_problems() {
   actual=$(yq '.jobs.checks.needs[]' "$ci" | sort | paste -sd,)
   assert_equal "$actual" "$expected"
 }
+
+# --- security.yml -------------------------------------------------------------
+
+security_yml="$OSW_REPO_ROOT/.github/workflows/security.yml"
+runs_on_expression="\${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}"
+
+# as_json <workflow>: the workflow as JSON, so the checks can use jq.
+as_json() { yq -o=json -I=0 '.' "$1"; }
+
+# permission_comments <workflow>: for each job, the comment on its permissions
+# line and on each permission line.
+permission_comments() {
+  yq -o=json -I=0 '.jobs | to_entries | map({"key": .key, "value": {"self": (.value.permissions | line_comment), "keys": ((.value.permissions // {}) | to_entries | map({"key": .key, "value": (.value | line_comment)}) | from_entries)}}) | from_entries' "$1"
+}
+
+# interface_problems <workflow>: triggers, names and descriptions.
+interface_problems() {
+  as_json "$1" | jq -r '
+    (if (.on | keys) != ["workflow_call"] then "triggers other than workflow_call: " + (.on | keys | join(", ")) else empty end),
+    (if .name != "Security" then "the workflow name must be Security" else empty end),
+    (.on.workflow_call.inputs // {} | keys[] | select(test("^[a-z][a-z0-9]*(-[a-z0-9]+)*$") | not) | "input \(.) is not kebab-case"),
+    (.on.workflow_call.outputs // {} | keys[] | select(test("^[a-z][a-z0-9]*(-[a-z0-9]+)*$") | not) | "output \(.) is not kebab-case"),
+    (.on.workflow_call.secrets // {} | keys[] | select(test("^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$") | not) | "secret \(.) is not UPPER_SNAKE_CASE"),
+    (.on.workflow_call.secrets // {} | to_entries[] | select(.value.required != false) | "secret \(.key) must be required: false"),
+    ((.on.workflow_call.inputs // {} | to_entries[] | ["input", .]),
+     (.on.workflow_call.secrets // {} | to_entries[] | ["secret", .]),
+     (.on.workflow_call.outputs // {} | to_entries[] | ["output", .])
+      | select((.[1].value.description // "") | test("^[A-Z].*[.]$") | not)
+      | "\(.[0]) \(.[1].key) needs a full-sentence description")
+  '
+}
+
+# permission_problems <workflow>: the allowed permission set of each job, a comment
+# on every permission line, and no top-level permissions.
+permission_problems() {
+  as_json "$1" | jq -r --argjson comments "$(permission_comments "$1")" '
+    {"actions": "read", "contents": "read", "pull-requests": "write", "security-events": "write"} as $base
+    | {"actions": "read", "contents": "read", "pull-requests": "write"} as $scorecard
+    | (if has("permissions") then "the workflow must not declare top-level permissions" else empty end),
+      (.jobs | to_entries[] | .key as $job | .value.permissions as $p | $comments[$job] as $c
+        | if $job == "container-scan" then
+            (if $p != null then "job container-scan must declare no permissions block" else empty end)
+          elif $job == "plan" or $job == "result" then
+            (if $p != {} then "job \($job) must declare permissions: {}"
+             elif ($c.self // "") == "" then "job \($job): permissions: {} needs a comment saying why"
+             else empty end)
+          else
+            (if $job == "scorecard" then $scorecard else $base end) as $allowed
+            | (if $p != $allowed then "job \($job) permissions must be exactly \($allowed | tojson)" else empty end),
+              ($p // {} | keys[] | select(($c.keys[.] // "") == "") | "job \($job): permission \(.) needs a comment saying why")
+          end)
+  '
+}
+
+# job_problems <workflow>: runs-on, timeouts, checkouts, secrets and Result's needs.
+job_problems() {
+  as_json "$1" | jq -r --arg expr "$runs_on_expression" '
+    (.jobs | to_entries[] | select(.value["runs-on"] != $expr) | "job \(.key) must use the shared runs-on expression"),
+    (.jobs | to_entries[] | select(.key == "plan" or .key == "result") | select(.value["timeout-minutes"] != 5) | "job \(.key) must time out after 5 minutes"),
+    (.jobs | to_entries[] | select(.key != "plan" and .key != "result") | select(.value["timeout-minutes"] != "${{ inputs.timeout-minutes }}") | "scan job \(.key) must use timeout-minutes: ${{ inputs.timeout-minutes }}"),
+    (.jobs | to_entries[] | .key as $job | .value.steps[]? | select((.uses // "") | test("^actions/checkout@")) | select(.with["persist-credentials"] != false) | "job \($job): a checkout step lacks persist-credentials: false"),
+    ((.env // {}) | tostring | select(test("secrets\\.")) | "a secret is mapped in the workflow-level env"),
+    (.jobs | to_entries[] | select((.value.env // {}) | tostring | test("secrets\\.")) | "job \(.key) maps a secret in its job-level env"),
+    (.jobs | to_entries[] | .key as $job | .value.steps[]? | select((.with // {}) | tostring | test("secrets\\.")) | "job \($job): a secret is passed through with:, not step env"),
+    ((.jobs | keys | map(select(. != "result")) | sort) as $others
+      | (.jobs.result.needs // [] | sort) as $needs
+      | if $needs != $others then "result.needs \($needs) must equal every other job \($others)" else empty end),
+    (.jobs.result | select(.if != "${{ always() }}") | "result must run with if: ${{ always() }}"),
+    (.jobs.scorecard.permissions // {} | keys[] | select(. == "id-token" or . == "security-events") | "job scorecard must not request \(.)")
+  '
+}
+
+@test "security.yml: the interface passes its static checks" {
+  run interface_problems "$security_yml"
+  assert_success
+  assert_equal "$output" ""
+}
+
+@test "security.yml: the interface check fails on a second trigger, a bad name and a missing description" {
+  yq '.on.push = {} | .on.workflow_call.inputs["Bad_Name"] = {"type": "string"} | .on.workflow_call.secrets.REGISTRY_PASSWORD.description = "lower case"' \
+    "$security_yml" >"$BATS_TEST_TMPDIR/security.yml"
+  run interface_problems "$BATS_TEST_TMPDIR/security.yml"
+  assert_output_contains "triggers other than workflow_call" "input Bad_Name is not kebab-case" "input Bad_Name needs a full-sentence description" \
+    "secret REGISTRY_PASSWORD needs a full-sentence description"
+}
+
+@test "security.yml: every job holds only its allowed permissions, each with a comment" {
+  run permission_problems "$security_yml"
+  assert_success
+  assert_equal "$output" ""
+}
+
+@test "security.yml: the permission check fails on extra permissions, a missing comment and top-level permissions" {
+  yq '.permissions = {"contents": "read"} | .jobs.plan.permissions = {"contents": "read"}' "$security_yml" >"$BATS_TEST_TMPDIR/security.yml"
+  run permission_problems "$BATS_TEST_TMPDIR/security.yml"
+  assert_output_contains "the workflow must not declare top-level permissions" "job plan must declare permissions: {}"
+  yq '.jobs.plan.permissions line_comment = ""' "$security_yml" >"$BATS_TEST_TMPDIR/security.yml"
+  run permission_problems "$BATS_TEST_TMPDIR/security.yml"
+  assert_output_contains "job plan: permissions: {} needs a comment saying why"
+}
+
+@test "security.yml: a container-scan permissions block and scorecard security-events fail the check" {
+  yq '.jobs["container-scan"] = {"permissions": {"contents": "read"}} | .jobs.scorecard = {"permissions": {"actions": "read", "contents": "read", "pull-requests": "write", "security-events": "write"}}' \
+    "$security_yml" >"$BATS_TEST_TMPDIR/security.yml"
+  run permission_problems "$BATS_TEST_TMPDIR/security.yml"
+  assert_output_contains "job container-scan must declare no permissions block" "job scorecard permissions must be exactly"
+  run job_problems "$BATS_TEST_TMPDIR/security.yml"
+  assert_output_contains "job scorecard must not request security-events"
+}
+
+@test "security.yml: jobs, timeouts, checkouts, secrets and Result's needs pass their static checks" {
+  run job_problems "$security_yml"
+  assert_success
+  assert_equal "$output" ""
+}
+
+@test "security.yml: the job check fails on each planted violation" {
+  yq '.jobs.plan["runs-on"] = "ubuntu-latest"
+    | .jobs.result["timeout-minutes"] = 10
+    | .jobs.plan.steps[1].with["persist-credentials"] = true
+    | .jobs.plan.env = {"TOKEN": "${{ secrets.SCORECARD_TOKEN }}"}
+    | .jobs.extra = {"runs-on": "x", "timeout-minutes": 1, "steps": [{"uses": "x/y@v1", "with": {"t": "${{ secrets.REGISTRY_PASSWORD }}"}}]}' \
+    "$security_yml" >"$BATS_TEST_TMPDIR/security.yml"
+  run job_problems "$BATS_TEST_TMPDIR/security.yml"
+  assert_output_contains "job plan must use the shared runs-on expression" "job result must time out after 5 minutes" \
+    "job plan: a checkout step lacks persist-credentials: false" "job plan maps a secret in its job-level env" \
+    "scan job extra must use timeout-minutes" "job extra: a secret is passed through with:" "result.needs"
+}
+
+@test "security.yml: input defaults match the plan fixture and the default gates" {
+  run yq -o=json -I=0 '.on.workflow_call.inputs | map_values(.default)' "$security_yml"
+  assert_equal "$(jq -S -c . <<<"$output")" "$(jq -S -c . "$OSW_SAMPLES/plan-scans/defaults.json")"
+  gates=$(jq -c -n -L "$OSW_LIB" 'include "gate"; default_gates')
+  assert_equal "$(jq -S -c 'with_entries(select(.key | endswith("-fail-on")))' <<<"$output")" "$(jq -S -c . <<<"$gates")"
+}
+
+@test "security.yml: secrets are mapped explicitly in documentation, never inherited" {
+  if grep -rn "secrets: inherit" "$OSW_REPO_ROOT/README.md" "$OSW_REPO_ROOT/docs" 2>/dev/null; then
+    fail "documentation shows secrets: inherit"
+  fi
+}
