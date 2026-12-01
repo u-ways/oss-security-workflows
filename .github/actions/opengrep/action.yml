@@ -1,0 +1,46 @@
+name: "SAST with Opengrep"
+description: "Scans the code with the pinned Opengrep, running this repository's default MIT rules and the caller's rule files."
+inputs:
+  working-directory:
+    description: "The directory to scan, relative to the repository root."
+    required: false
+    default: "."
+  exclude-paths:
+    description: "The plan's normalised exclude-paths, one repository-relative prefix per line."
+    required: false
+    default: ".oss-security-workflows"
+  sast-rules:
+    description: "Caller rule files or directories, relative to the repository root, one per line."
+    required: false
+    default: ""
+  default-rules:
+    description: "Whether to run this repository's default rules."
+    required: false
+    default: "true"
+outputs:
+  document:
+    description: "Path to the findings document before exclusions."
+    value: ${{ steps.opengrep.outputs.document }}
+  native:
+    description: "Path to Opengrep's JSON report."
+    value: ${{ steps.opengrep.outputs.native }}
+  sarif:
+    description: "Path to Opengrep's SARIF report."
+    value: ${{ steps.opengrep.outputs.sarif }}
+runs:
+  using: "composite"
+  steps:
+    - name: "Install Opengrep and yq"
+      shell: bash
+      run: |
+        "${GITHUB_ACTION_PATH}/../lib/install-tool.sh" opengrep "${RUNNER_TEMP}/osw/bin"
+        "${GITHUB_ACTION_PATH}/../lib/install-tool.sh" yq "${RUNNER_TEMP}/osw/bin"
+    - name: "Scan the code"
+      id: opengrep
+      shell: bash
+      env:
+        OSW_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        OSW_EXCLUDE_PATHS: ${{ inputs.exclude-paths }}
+        OSW_SAST_RULES: ${{ inputs.sast-rules }}
+        OSW_DEFAULT_RULES: ${{ inputs.default-rules }}
+      run: '"${GITHUB_ACTION_PATH}/opengrep.sh"'
