@@ -1,0 +1,69 @@
+# oss-security-workflows: every command a contributor or CI runs.
+# Recipes are named [verb]-[noun]. Run `just` to list them.
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+set positional-arguments := true
+
+export PATH := justfile_directory() / ".tools/bin" + ":" + env_var("PATH")
+export OPENSPEC_TELEMETRY := "0"
+export OPENSPEC_NO_UPDATE_CHECK := "1"
+
+# Shell sources linted and formatted (fixtures and rule targets are test data).
+shell_dirs := "scripts .github/actions tests/unit tests/e2e"
+
+# List every recipe.
+default:
+    @just --list
+
+# Install every tool pinned in versions.json into .tools/bin (or only the named tools).
+install-tools *tools:
+    ./scripts/install-tools.sh "$@"
+
+# Lint shell scripts with shellcheck and check their formatting with shfmt.
+lint-shell:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mapfile -t files < <(shfmt -f {{ shell_dirs }} | sort)
+    shellcheck -x "${files[@]}"
+    shfmt -d "${files[@]}"
+    echo "Linted ${#files[@]} shell files."
+
+# Format shell scripts with shfmt.
+format-shell:
+    shfmt -w $(shfmt -f {{ shell_dirs }})
+
+# Lint this repository's workflows and actions with actionlint and zizmor.
+lint-workflows:
+    actionlint
+    if [[ -n "${GH_TOKEN:-}" ]]; then zizmor --no-progress .github/workflows .github/actions; else zizmor --no-progress --offline .github/workflows .github/actions; fi
+
+# Run the bats unit tests (or the named test files).
+test-unit *files:
+    bats --timing "${@:-tests/unit}"
+
+# Rewrite the golden files from the current normalisers, for review in the diff.
+update-golden:
+    OSW_UPDATE_GOLDEN=1 bats tests/unit
+
+# Check versions.json offline: its shape, and no pin written anywhere else.
+check-versions:
+    ./scripts/versions.sh check
+
+# Verify every pin against GitHub release assets and registries (needs GH_TOKEN or gh login).
+verify-versions *tools:
+    ./scripts/versions.sh verify "$@"
+
+# Fill in the digest of every pin for the version written in versions.json.
+pin-versions *tools:
+    ./scripts/versions.sh pin "$@"
+
+# Validate every OpenSpec spec and change strictly.
+validate-specs:
+    openspec validate --all --strict --no-interactive
+
+# Fail unless a step outcome equals the expected one (used by the action tests in CI).
+assert-outcome actual expected:
+    @if [[ "$1" != "$2" ]]; then echo "::error title=Action test::expected outcome $2, got ${1:-<empty>}"; exit 1; fi; echo "outcome $1 as expected"
+
+# Run every local check: the same recipes CI runs.
+check: lint-shell lint-workflows test-unit check-versions validate-specs
