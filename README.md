@@ -201,7 +201,7 @@ honoured, and the summary counts them.
 > A root `.semgrepignore`, even an empty one, replaces that list. The step
 > summary says when the built-in list applied.
 
-## Secrets
+## Secret scanning
 
 The `secrets` job runs gitleaks over the working tree of `working-directory`
 and, with `secrets-history`, over commits:
@@ -449,17 +449,45 @@ The tables repeat the descriptions in `security.yml` word for word.
 | `image-sbom-artifact` | The name of the image SBOM artifact (CycloneDX 1.6 JSON), empty when no image was scanned. It is one unarchived file, so download it with actions/download-artifact v8 or later. |
 | `sbom-artifact` | The name of the repository SBOM artifact (CycloneDX 1.6 JSON), empty when SCA did not run. It is one unarchived file, so download it with actions/download-artifact v8 or later. |
 
+## Testing
+
+Every behaviour has a test that runs locally with `just check` or in CI:
+offline bats unit tests for all action logic (with stored scanner outputs and
+golden files), rule tests for the default Opengrep rules, action tests for the
+failure paths, gate tests that run each real scanner on a planted fixture with
+the default gate, end-to-end calls of `security.yml` on planted and clean
+fixtures with assertions on the reports, and a self-scan of this repository with
+the default gates. See [docs/E2E_TESTS.md](docs/E2E_TESTS.md), including the
+behaviours verified offline only.
+
+## Design decisions
+
+The decisions behind the design, with the alternatives that lost, are in
+[docs/adr/](docs/adr/README.md): one reusable workflow, actions from the
+workflow's own commit, pinned and checksum-verified binaries, one required
+`Result` check, normalised findings with time-boxed exclusions, least privilege
+per job, our own MIT-licensed SAST rules, bash and jq tested with bats, one image
+per call, lockfiles only, and the owner-moved major tag.
+
+## Releasing
+
+Every merge to `main` drafts the next patch release; the owner publishes it with
+`just publish-release vX.Y.Z`, which also moves the floating `v1` tag. See
+[docs/RELEASING.md](docs/RELEASING.md).
+
 ## Documentation
 
 - [docs/REPORTING.md](docs/REPORTING.md): the reporting contract.
 - [docs/FAQ.md](docs/FAQ.md): questions callers ask.
-- [docs/E2E_TESTS.md](docs/E2E_TESTS.md): what the end-to-end tests prove.
-- [docs/adr/](docs/adr/README.md): the decisions behind the design.
+- [docs/SAST_RULES.md](docs/SAST_RULES.md): the default rules and how to add one.
+- [docs/E2E_TESTS.md](docs/E2E_TESTS.md): what the tests prove, and evidence.
+- [docs/RELEASING.md](docs/RELEASING.md) and [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md).
 
 ## Contributing
 
 Run `./scripts/install-tools.sh && .tools/bin/just check` on Linux x86-64; `just`
-lists every recipe. See [AGENTS.md](AGENTS.md) for the conventions.
+lists every recipe. See [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) and
+[AGENTS.md](AGENTS.md) for the conventions.
 
 ## Licence
 
