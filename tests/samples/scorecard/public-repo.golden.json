@@ -196,7 +196,7 @@
       "id": "Dangerous-Workflow",
       "aliases": [],
       "rule": "Dangerous-Workflow",
-      "severity": "LOW",
+      "severity": "UNKNOWN",
       "title": "Dangerous-Workflow is inconclusive: no workflows found",
       "location": null,
       "package": {
@@ -214,7 +214,7 @@
       "id": "Packaging",
       "aliases": [],
       "rule": "Packaging",
-      "severity": "LOW",
+      "severity": "UNKNOWN",
       "title": "Packaging is inconclusive: packaging workflow not detected",
       "location": null,
       "package": {
@@ -232,7 +232,7 @@
       "id": "Pinned-Dependencies",
       "aliases": [],
       "rule": "Pinned-Dependencies",
-      "severity": "LOW",
+      "severity": "UNKNOWN",
       "title": "Pinned-Dependencies is inconclusive: no dependencies found",
       "location": null,
       "package": {
@@ -250,7 +250,7 @@
       "id": "Signed-Releases",
       "aliases": [],
       "rule": "Signed-Releases",
-      "severity": "LOW",
+      "severity": "UNKNOWN",
       "title": "Signed-Releases is inconclusive: no releases found",
       "location": null,
       "package": {
@@ -268,7 +268,7 @@
       "id": "Token-Permissions",
       "aliases": [],
       "rule": "Token-Permissions",
-      "severity": "LOW",
+      "severity": "UNKNOWN",
       "title": "Token-Permissions is inconclusive: No tokens found",
       "location": null,
       "package": {
@@ -287,8 +287,8 @@
     "critical": 0,
     "high": 4,
     "medium": 3,
-    "low": 8,
-    "unknown": 0,
+    "low": 3,
+    "unknown": 5,
     "excluded": 0
   },
   "gate": {

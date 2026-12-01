@@ -744,7 +744,8 @@ Binary-Artifacts, Branch-Protection, Code-Review, Dependency-Update-Tool, Mainta
 Signed-Releases, Token-Permissions and Vulnerabilities HIGH; Fuzzing, Packaging,
 Pinned-Dependencies, SAST, SBOM and Security-Policy MEDIUM; CI-Tests, CII-Best-Practices,
 Contributors and License LOW). A check scoring -1 (inconclusive, for example Branch-Protection
-when the token cannot read the rules) is `LOW` and marked inconclusive in its title. Scorecard 5.x
+when the token cannot read the rules) is `UNKNOWN`, which no gate counts, and marked inconclusive
+in its title. Scorecard 5.x
 may score Branch-Protection from rulesets with a read token, so the design does not promise which
 checks end inconclusive. Publishing results needs the workflow to live in the scanned repository
 and `id-token: write`, so the Scorecard action and publishing were rejected.

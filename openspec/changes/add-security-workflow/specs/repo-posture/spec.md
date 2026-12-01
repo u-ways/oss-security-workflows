@@ -31,10 +31,10 @@ The job SHALL authenticate with `SCORECARD_TOKEN` when set and with the job toke
 
 #### Scenario: Inconclusive check
 - **WHEN** the unit tests normalise a stored Scorecard output in which Branch-Protection scores -1
-- **THEN** that finding is `LOW`, its title marks it inconclusive, and the default gate passes
+- **THEN** that finding is `UNKNOWN`, its title marks it inconclusive, and neither the default gate nor `scorecard-fail-on: LOW` is breached
 
 ### Requirement: Scorecard results use the shared severity scale
-A check scoring below 10 SHALL be a finding whose severity is the check's documented risk level (Critical, High, Medium or Low). A check scoring -1 SHALL be a `LOW` finding marked inconclusive. Findings SHALL be gated by `scorecard-fail-on` (default empty, report only) and excluded by `scorecard-exclusions`, whose IDs are check names.
+A check scoring below 10 SHALL be a finding whose severity is the check's documented risk level (Critical, High, Medium or Low). A check scoring -1 SHALL be an `UNKNOWN` finding marked inconclusive, so that no gate counts it. Findings SHALL be gated by `scorecard-fail-on` (default empty, report only) and excluded by `scorecard-exclusions`, whose IDs are check names.
 
 #### Scenario: Dangerous workflow
 - **WHEN** the unit tests normalise a stored output in which `Dangerous-Workflow` scores 0

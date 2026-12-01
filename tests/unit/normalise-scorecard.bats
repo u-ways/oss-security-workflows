@@ -35,11 +35,13 @@ finalise() { # finalise <document file> <fail-on>
   assert_equal "$(jq -c '[(.findings[] | select(.id == "Dangerous-Workflow") | .severity), .gate.breached]' <<<"$output")" '["CRITICAL",false]'
 }
 
-@test "Branch-Protection at -1 is LOW, marked inconclusive, and does not breach a HIGH gate by itself" {
+@test "Branch-Protection at -1 is UNKNOWN, marked inconclusive, and breaches no gate, even LOW" {
   jq '.checks |= map(select(.name == "Branch-Protection"))' "$OSW_SAMPLES/scorecard/dangerous.native.json" >"$BATS_TEST_TMPDIR/native.json"
   normalise "$BATS_TEST_TMPDIR/native.json" >"$BATS_TEST_TMPDIR/pre.json"
   run finalise "$BATS_TEST_TMPDIR/pre.json" HIGH
-  assert_equal "$(jq -c '[.findings[0].severity, (.findings[0].title | startswith("Branch-Protection is inconclusive")), .gate.breached]' <<<"$output")" '["LOW",true,false]'
+  assert_equal "$(jq -c '[.findings[0].severity, (.findings[0].title | startswith("Branch-Protection is inconclusive")), .gate.breached]' <<<"$output")" '["UNKNOWN",true,false]'
+  run finalise "$BATS_TEST_TMPDIR/pre.json" LOW
+  assert_equal "$(jq -c '[.counts.unknown, .gate.breached, .gate.blocking]' <<<"$output")" '[1,false,0]'
 }
 
 @test "the job token is used without SCORECARD_TOKEN, and SCORECARD_TOKEN when set" {

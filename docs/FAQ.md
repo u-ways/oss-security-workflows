@@ -141,8 +141,8 @@ workflow once per image, each with its own `artifact-slug`.
 ## Why does Scorecard say Branch-Protection is inconclusive?
 
 The job token cannot always read the repository's rules, and Scorecard then
-scores the check -1. The workflow reports it as a LOW, inconclusive finding that
-never fails a gate by itself. Map a token that can read the rules as
+scores the check -1. The workflow reports it as an UNKNOWN, inconclusive finding,
+and no gate counts UNKNOWN findings, so it never fails the job. Map a token that can read the rules as
 `SCORECARD_TOKEN` to score it.
 
 ## Should I run Scorecard on every pull request?

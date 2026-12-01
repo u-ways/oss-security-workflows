@@ -369,7 +369,8 @@ Branch-Protection, Code-Review, Dependency-Update-Tool, Maintained,
 Signed-Releases, Token-Permissions and Vulnerabilities HIGH; Fuzzing, Packaging,
 Pinned-Dependencies, SAST, SBOM and Security-Policy MEDIUM; CI-Tests,
 CII-Best-Practices, Contributors and License LOW. A check Scorecard could not
-score with the token it had (-1) is LOW and marked inconclusive.
+score with the token it had (-1) is UNKNOWN and marked inconclusive, so it never
+fails a gate, even `scorecard-fail-on: LOW`.
 
 `scorecard-fail-on` defaults to empty: posture is advice, not a merge blocker.
 Scorecard uses `SCORECARD_TOKEN` when you map it, for checks the job token cannot

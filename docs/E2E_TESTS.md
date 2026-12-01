@@ -33,8 +33,9 @@ Before merge, the Scorecard job was proven once by a temporary commit that set
 `scorecard: true` on the self-scan, reverted in the next commit: in run
 [46577224152](https://github.com/u-ways/oss-security-workflows/actions/runs/46577224152)
 `Security / Scorecard` and `Security / Result` passed and `scorecard.scan.json`
-listed the 15 checks below 10 (4 HIGH, 3 MEDIUM, 8 LOW, including the
-inconclusive ones as LOW) with the default report-only gate.
+listed the 15 checks below 10 (4 HIGH, 3 MEDIUM, 8 LOW, including the 5
+inconclusive ones, which were LOW then and are UNKNOWN now) with the default
+report-only gate.
 
 ## Verified offline only
 
