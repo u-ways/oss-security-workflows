@@ -169,6 +169,18 @@ jobs:
           OUTCOME: ${{ steps.digest-mismatch.outcome }}
         run: just assert-outcome "$OUTCOME" failure
 
+  security:
+    name: "Security"
+    uses: ./.github/workflows/security.yml
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository and read the dependency graph
+      pull-requests: write # keep one sticky comment per tool on pull requests
+      security-events: write # upload SARIF to Code Scanning
+    with:
+      exclude-paths: tests/fixtures, tests/samples, tests/sast-rules
+      upload-sarif: true
+
   checks:
     name: "Checks"
     if: ${{ always() }}
