@@ -2,14 +2,16 @@
 # The container under test, isolated: an --internal Docker network, no
 # published port, all capabilities dropped, no-new-privileges, at most 512
 # processes and 2 GiB of memory, and no environment from the runner apart from
-# the validated zap-container-env lines. Names carry the run ID, the attempt
-# and the slug, so a crashed job on a persistent runner cannot collide with the
-# next one.
+# the validated zap-container-env lines. The readiness waiter runs with the
+# same limits. Names carry the run ID, the attempt and the slug, so a crashed
+# job on a persistent runner cannot collide with the next one. The target's
+# log is printed with workflow commands paused (osw_print_untrusted).
 #
 #   start  create the network and start the target
 #   wait   start a waiter from the pinned ZAP image on the same network, and
 #          fail early when the target stops, or after the readiness timeout
-#   stop   remove the target, the waiter and the network (runs always)
+#   stop   remove the target, the waiter, the scanner (scan.sh) and the
+#          network (runs always)
 #
 # Usage: container.sh start | wait | stop
 #
@@ -60,7 +62,7 @@ fail_wait() {
   mkdir -p "$temp"
   printf '%s\n' "$1" >"$temp/wait.error"
   echo "::group::The last 100 log lines of the container under test"
-  docker logs --tail 100 "$name-target" 2>&1 || true
+  { docker logs --tail 100 "$name-target" 2>&1 || true; } | osw_print_untrusted
   echo "::endgroup::"
   osw_die "$1 Check zap-target-port ($port) and zap-openapi-path ($path): the app must listen on 0.0.0.0, not 127.0.0.1, and must start with all capabilities dropped (an entrypoint that switches user with gosu, su-exec or chown cannot)." "Security: zap"
 }
@@ -68,8 +70,9 @@ fail_wait() {
 cmd_wait() {
   local timeout=${OSW_READY_TIMEOUT:-90} poll=${OSW_POLL_SECONDS:-2} waited=0 running code
   local action_path=${GITHUB_ACTION_PATH:-$script_dir}
-  docker run -d --name "$name-wait" --network "$name" -v "$action_path/wait.py:/wait.py:ro" \
-    "$(osw_zap_image)" python3 /wait.py "http://target:$port$path" >/dev/null
+  docker run -d --name "$name-wait" --network "$name" \
+    --cap-drop ALL --security-opt no-new-privileges --pids-limit 512 --memory 2g \
+    -v "$action_path/wait.py:/wait.py:ro" "$(osw_zap_image)" python3 /wait.py "http://target:$port$path" >/dev/null
   while :; do
     running=$(docker inspect -f '{{.State.Running}}' "$name-target" 2>/dev/null || echo false)
     if [[ $running != true ]]; then
@@ -93,7 +96,7 @@ cmd_wait() {
 }
 
 cmd_stop() {
-  docker rm -f "$name-target" "$name-wait" >/dev/null 2>&1 || true
+  docker rm -f "$name-target" "$name-wait" "$name-zap" >/dev/null 2>&1 || true
   docker network rm "$name" >/dev/null 2>&1 || true
   rm -f "$temp/container.env"
   echo "Removed the containers and the network $name."

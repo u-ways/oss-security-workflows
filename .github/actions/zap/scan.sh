@@ -2,10 +2,16 @@
 # The ZAP API scan: renders plan.template.yaml with the validated port, path and
 # time cap, runs the pinned ZAP image on the internal network with -silent (no
 # update checks), then reduces its report to an allow-list (reduce.jq) and
-# normalises it (normalise.jq). ZAP sends no credentials.
+# normalises it (normalise.jq). ZAP sends no credentials. ZAP parses the
+# untrusted target's answers, so it runs hardened like the target, with a
+# 4 GiB heap inside a 6 GiB memory limit (zap.sh would otherwise size the heap
+# from the host's memory), and a name that container.sh stop removes when the
+# job is cancelled mid-scan. Its log is printed with workflow commands paused.
 #
 # Exact command (sample tests/samples/zap/planted.zap.json):
-#   docker run --rm --network <name> -v <wrk>:/zap/wrk:rw <zap image> zap.sh -cmd -silent -autorun /zap/wrk/plan.yaml
+#   docker run --rm --name <name>-zap --network <name> --cap-drop ALL
+#     --security-opt no-new-privileges --pids-limit 1024 --memory 6g
+#     -v <wrk>:/zap/wrk:rw <zap image> zap.sh -cmd -silent -Xmx4g -autorun /zap/wrk/plan.yaml
 #
 # Exit codes: 0 and 2 mean the plan finished (2 with plan warnings); anything
 # else is a scan error.
@@ -41,12 +47,14 @@ cmd_scan() {
   mkdir -p "$temp"
   zap_image=$(osw_zap_image)
   wrk=$(mktemp -d "$temp/wrk.XXXXXX")
-  chmod 0777 "$wrk" # ZAP runs as UID 1000
+  chmod 0777 "$wrk" # ZAP runs as UID 1000, whose home in the image holds its state
   render >"$wrk/plan.yaml"
-  docker run --rm --network "$name" -v "$wrk:/zap/wrk:rw" "$zap_image" \
-    zap.sh -cmd -silent -autorun /zap/wrk/plan.yaml >"$temp/zap.log" 2>&1 || status=$?
+  docker run --rm --name "$name-zap" --network "$name" \
+    --cap-drop ALL --security-opt no-new-privileges --pids-limit 1024 --memory 6g \
+    -v "$wrk:/zap/wrk:rw" "$zap_image" \
+    zap.sh -cmd -silent -Xmx4g -autorun /zap/wrk/plan.yaml >"$temp/zap.log" 2>&1 || status=$?
   echo "::group::ZAP log"
-  cat "$temp/zap.log"
+  osw_print_untrusted <"$temp/zap.log"
   echo "::endgroup::"
   case $status in
     0) ;;

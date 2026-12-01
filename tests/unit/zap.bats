@@ -33,7 +33,20 @@ case "$1" in
       *Running*-wait) echo "${STUB_WAIT_RUNNING:-false}" ;;
       *ExitCode*-wait) echo "${STUB_WAIT_EXIT:-0}" ;;
     esac ;;
-  logs) echo "AUTH_ENABLED is not false and no identity provider is configured; exiting." ;;
+  logs) printf '%s\n' "AUTH_ENABLED is not false and no identity provider is configured; exiting." "::error title=Security: zap::forged by the target" ;;
+  run)
+    # The scanner: write the stored report into the mounted work directory,
+    # and a log line that looks like a workflow command.
+    if [[ " $* " == *" --rm "* ]]; then
+      wrk=""
+      prev=""
+      for arg in "$@"; do
+        [[ $prev == -v ]] && wrk=${arg%%:/zap/wrk:rw}
+        prev=$arg
+      done
+      cp "$STUB_ZAP_REPORT" "$wrk/zap.json"
+      printf '%s\n' "Automation plan succeeded" "::add-mask::forged by the target"
+    fi ;;
 esac
 exit 0
 HANDLER
@@ -48,7 +61,8 @@ zap() { # zap <script and args> [NAME=value...] -- runs with the stub and runner
     shift
   done
   osw_run RUNNER_TEMP="$runner" GITHUB_OUTPUT="$out" GITHUB_RUN_ID=42 GITHUB_RUN_ATTEMPT=1 OSW_SLUG=api HOME="$HOME" \
-    PATH="$PATH" STUB_LOG="$STUB_LOG" STUB_DOCKER_HANDLER="$STUB_DOCKER_HANDLER" OSW_POLL_SECONDS=0 "$@" \
+    PATH="$PATH" STUB_LOG="$STUB_LOG" STUB_DOCKER_HANDLER="$STUB_DOCKER_HANDLER" OSW_POLL_SECONDS=0 \
+    STUB_ZAP_REPORT="$OSW_SAMPLES/zap/planted.zap.json" "$@" \
     "$OSW_ACTIONS/zap/$script" "${args[@]}"
 }
 
@@ -114,7 +128,18 @@ zap() { # zap <script and args> [NAME=value...] -- runs with the stub and runner
   assert_output_contains "AUTH_ENABLED is not false" "The container under test stopped with exit code 3 before it served its OpenAPI document." \
     "zap-target-port (8080)" "zap-openapi-path (/openapi.json)" "must listen on 0.0.0.0" "capabilities dropped"
   assert_file_contains "$STUB_LOG" "docker logs --tail 100 osw-zap-42-1-api-target" \
-    "docker run -d --name osw-zap-42-1-api-wait --network osw-zap-42-1-api -v $OSW_ACTIONS/zap/wait.py:/wait.py:ro $zap_image python3 /wait.py http://target:8080/openapi.json"
+    "docker run -d --name osw-zap-42-1-api-wait --network osw-zap-42-1-api --cap-drop ALL --security-opt no-new-privileges --pids-limit 512 --memory 2g -v $OSW_ACTIONS/zap/wait.py:/wait.py:ro $zap_image python3 /wait.py http://target:8080/openapi.json"
+  assert_untrusted_paused "$output" "::error title=Security: zap::forged by the target"
+}
+
+# assert_untrusted_paused <text> <line>: the line is printed in the text between
+# a ::stop-commands::<token> line and the ::<token>:: line that resumes commands.
+assert_untrusted_paused() {
+  local text=$1 line=$2 token
+  token=$(sed -nE 's/^::stop-commands::(osw-[0-9a-f]{32})$/\1/p' <<<"$text")
+  [[ -n $token ]] || fail "no ::stop-commands:: line with a random token in: $text"
+  sed -n "/^::stop-commands::$token\$/,/^::$token::\$/p" <<<"$text" | grep -qxF -- "$line" ||
+    fail "\"$line\" is not between ::stop-commands::$token and ::$token::"
 }
 
 @test "the wait succeeds when the waiter exits 0, and times out with the same hint when the document never comes" {
@@ -132,9 +157,19 @@ zap() { # zap <script and args> [NAME=value...] -- runs with the stub and runner
   mkdir -p "$runner/osw/zap" && : >"$runner/osw/zap/container.env"
   zap container.sh stop
   assert_success
-  assert_file_contains "$STUB_LOG" "docker rm -f osw-zap-42-1-api-target osw-zap-42-1-api-wait" "docker network rm osw-zap-42-1-api"
+  assert_file_contains "$STUB_LOG" "docker rm -f osw-zap-42-1-api-target osw-zap-42-1-api-wait osw-zap-42-1-api-zap" "docker network rm osw-zap-42-1-api"
   [[ ! -e $runner/osw/zap/container.env ]] || fail "the env file was left behind"
   assert_equal "$(yq '.runs.steps[-1] | [.if, .run] | join(" ")' "$OSW_ACTIONS/zap/action.yml")" "\${{ always() }} \"\${GITHUB_ACTION_PATH}/container.sh\" stop"
+}
+
+@test "the scanner runs hardened under a name stop removes, and its log cannot issue workflow commands" {
+  docker_handler
+  zap scan.sh scan OSW_NAME=osw-zap-42-1-api OSW_IMAGE_REF=sha256:abc
+  assert_success
+  assert_file_contains "$STUB_LOG" "docker run --rm --name osw-zap-42-1-api-zap --network osw-zap-42-1-api --cap-drop ALL --security-opt no-new-privileges --pids-limit 1024 --memory 6g -v $runner/osw/zap/wrk."
+  assert_file_contains "$STUB_LOG" ":/zap/wrk:rw $zap_image zap.sh -cmd -silent -Xmx4g -autorun /zap/wrk/plan.yaml"
+  assert_untrusted_paused "$output" "::add-mask::forged by the target"
+  [[ -s $(osw_output_get "$out" document) ]] || fail "no findings document"
 }
 
 @test "the plan renders the validated port, path and time cap" {

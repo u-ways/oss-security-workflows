@@ -172,15 +172,26 @@ validate_osv_codeql_trufflehog() {
   [[ -z $config ]] || validate_path trufflehog-config "$config"
 }
 
+# The ZAP time budget: the active scan cap, plus 10 minutes for the image
+# pulls, the default 90-second readiness wait, both passive-scan waits (at
+# most 5 and 2 minutes in plan.template.yaml) and the reports, plus any
+# readiness wait above 90 seconds in whole minutes, must fit in the job.
 validate_zap() {
-  local path line number=0 name timeout max
+  local path line number=0 name timeout max ready=90 extra
   in_range zap-target-port 1 65535 || true
-  in_range zap-ready-timeout-seconds 10 600 || true
+  if in_range zap-ready-timeout-seconds 10 600 && [[ $(input zap-ready-timeout-seconds) =~ ^[0-9]+$ ]]; then
+    ready=$(input zap-ready-timeout-seconds)
+  fi
+  extra=$((ready > 90 ? (ready - 90 + 59) / 60 : 0))
   if in_range zap-max-minutes 1 60 && flag zap; then
     max=$(input zap-max-minutes)
     timeout=$(input timeout-minutes)
-    if [[ $max =~ ^[0-9]+$ && $timeout =~ ^[0-9]+$ ]] && ((max + 10 > timeout)); then
-      problem zap-max-minutes "zap-max-minutes ($max) plus 10 minutes for start-up, passive scanning and reports must fit in timeout-minutes ($timeout); lower zap-max-minutes or raise timeout-minutes."
+    if [[ $max =~ ^[0-9]+$ && $timeout =~ ^[0-9]+$ ]] && ((max + 10 + extra > timeout)); then
+      if ((extra > 0)); then
+        problem zap-max-minutes "zap-max-minutes ($max) plus 10 minutes for start-up, passive scanning and reports, plus $extra for zap-ready-timeout-seconds ($ready) above 90 seconds, must fit in timeout-minutes ($timeout); lower zap-max-minutes or zap-ready-timeout-seconds, or raise timeout-minutes."
+      else
+        problem zap-max-minutes "zap-max-minutes ($max) plus 10 minutes for start-up, passive scanning and reports must fit in timeout-minutes ($timeout); lower zap-max-minutes or raise timeout-minutes."
+      fi
     fi
   fi
   if has_input zap-openapi-path; then

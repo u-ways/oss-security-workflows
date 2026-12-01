@@ -388,6 +388,19 @@ reason() { osw_output_get "$out" reasons | jq -r --arg j "$1" '.[$j] // ""'; }
   assert_failure
 }
 
+@test "a readiness timeout above 90 seconds counts against the job timeout in whole minutes" {
+  plan pull_request '.zap = true | .image = "ghcr.io/u-ways/example:1" | .["zap-ready-timeout-seconds"] = 600'
+  assert_failure
+  assert_output_contains "::error title=Security: zap-max-minutes::zap-max-minutes (10) plus 10 minutes for start-up, passive scanning and reports, plus 9 for zap-ready-timeout-seconds (600) above 90 seconds, must fit in timeout-minutes (20); lower zap-max-minutes or zap-ready-timeout-seconds, or raise timeout-minutes."
+  plan pull_request '.zap = true | .image = "ghcr.io/u-ways/example:1" | .["zap-ready-timeout-seconds"] = 600 | .["timeout-minutes"] = 29'
+  assert_success
+  plan pull_request '.zap = true | .image = "ghcr.io/u-ways/example:1" | .["zap-ready-timeout-seconds"] = 91'
+  assert_failure
+  assert_output_contains "plus 1 for zap-ready-timeout-seconds (91) above 90 seconds"
+  plan pull_request '.zap = true | .image = "ghcr.io/u-ways/example:1" | .["zap-ready-timeout-seconds"] = 90'
+  assert_success
+}
+
 @test "zap-container-env takes NAME=value lines, ignores blank and comment lines, and rejects runner names" {
   plan pull_request '.["zap-container-env"] = "# for the scan\n\nAUTH_ENABLED=false\nAPP_ENV=test"'
   assert_success

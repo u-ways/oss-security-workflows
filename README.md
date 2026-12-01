@@ -487,7 +487,7 @@ The tables repeat the descriptions in `security.yml` word for word.
 | `zap-target-port` | number | `8080` | The port the app listens on inside the container, from 1 to 65535. The app must listen on 0.0.0.0. |
 | `zap-openapi-path` | string | `/openapi.json` | The URL path of the app's OpenAPI document, which ZAP imports to find the endpoints. |
 | `zap-ready-timeout-seconds` | number | `90` | How long to wait for the app to serve its OpenAPI document, from 10 to 600 seconds. |
-| `zap-max-minutes` | number | `10` | The cap on ZAP's active scan, from 1 to 60 minutes. It plus 10 must not exceed timeout-minutes. |
+| `zap-max-minutes` | number | `10` | The cap on ZAP's active scan, from 1 to 60 minutes. It plus 10, plus any zap-ready-timeout-seconds above 90 in whole minutes, must not exceed timeout-minutes. |
 | `zap-container-env` | string | empty | Environment for the container under test, one NAME=value per line, such as AUTH_ENABLED=false. The values are not secret and must hold no credentials, because inputs are visible in the calling workflow. |
 | `zap-fail-on` | string | `HIGH` | The lowest risk of ZAP alert that fails the scan: HIGH, MEDIUM or LOW, or empty to report only. ZAP never reports CRITICAL, so it is not accepted. |
 | `zap-exclusions` | string | empty | Time-boxed exclusions for ZAP alerts, one ID,YYYY-MM-DD[,reason] per line, where the ID is a ZAP alert reference such as 10035-1 or a rule ID such as 90020. Each lasts until the day before its date, for at most 366 days. |

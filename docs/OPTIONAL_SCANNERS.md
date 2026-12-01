@@ -231,8 +231,13 @@ is limited to 512 processes and 2 GiB of memory. It gets no environment from
 the runner: only its image's and your `zap-container-env` lines. Registry
 credentials (`REGISTRY_USERNAME` and `REGISTRY_PASSWORD`, else the job token for
 `ghcr.io`) exist only in a temporary Docker configuration that is deleted
-before the container starts. The container and the network are removed when the
-job ends, whatever the outcome. See
+before the container starts. The readiness waiter and ZAP itself, which parse
+the app's answers, also drop all capabilities and run with `no-new-privileges`
+and process and memory limits (ZAP: 1024 processes, 6 GiB, a 4 GiB heap). The
+app's log and ZAP's log are printed with workflow commands stopped, so a line
+such as `::error::` from the image is shown as text. The containers and the
+network are removed when the job ends, whatever the outcome, also when it is
+cancelled mid-scan. See
 [ADR 012](adr/012-run-the-image-under-test-only-on-an-internal-network-for-zap.md).
 
 **`zap-container-env` is not secret.** Inputs are visible in the calling
@@ -246,9 +251,12 @@ with `gosu`, `su-exec` or `chown` cannot. When the container exits during
 start-up, the job fails at once with its exit code and its last 100 log lines.
 
 **Time budget.** The active scan stops after `zap-max-minutes` (default 10).
-Pulling and starting take up to about 3 minutes, passive scanning and reports a
-few more, so `Plan` requires `zap-max-minutes` plus 10 to fit in
-`timeout-minutes` (default 20).
+Pulling the images and the default 90-second readiness wait take up to about 3
+minutes, and the two passive-scan waits (at most 5 and 2 minutes) and the
+reports up to about 7 more. So `Plan` requires `zap-max-minutes` plus 10, plus
+any `zap-ready-timeout-seconds` above 90 rounded up to whole minutes, to fit in
+`timeout-minutes` (default 20). With `zap-ready-timeout-seconds: 600` and the
+default cap, raise `timeout-minutes` to 29.
 
 **The active scan sends attacks.** It only ever targets the throwaway container
 of your own image, but an app that writes to external services from

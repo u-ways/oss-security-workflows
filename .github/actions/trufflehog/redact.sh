@@ -43,7 +43,7 @@ if [[ -s $patterns ]] && grep -qF -f "$patterns" "$log"; then
 fi
 if [[ -s $log ]]; then
   echo "::group::TruffleHog log"
-  cat "$log"
+  osw_print_untrusted <"$log"
   echo "::endgroup::"
 fi
 

@@ -28,7 +28,11 @@ behaving.
   always-run step removes the container and the network.
 - A waiter from the pinned ZAP image polls the OpenAPI document on the same
   network; the host loop fails at once, with the exit code and the last 100
-  log lines, when the target stops.
+  log lines, when the target stops. The waiter and the ZAP scanner parse the
+  target's answers, so they also drop all capabilities, set
+  `no-new-privileges` and run with process and memory limits; the scanner
+  runs under a name the always-run step removes. The target's log and ZAP's
+  log are printed with workflow commands stopped under a random token.
 - ZAP (`ghcr.io/zaproxy/zaproxy` 2.17.0, pinned by digest) runs an Automation
   Framework plan rendered from validated values, with `-silent`, on the same
   internal network: import the document, passive scan, the `API-Minimal`

@@ -247,7 +247,7 @@ on:
         type: number
         default: 90
       zap-max-minutes:
-        description: "The cap on ZAP's active scan, from 1 to 60 minutes. It plus 10 must not exceed timeout-minutes."
+        description: "The cap on ZAP's active scan, from 1 to 60 minutes. It plus 10, plus any zap-ready-timeout-seconds above 90 in whole minutes, must not exceed timeout-minutes."
         type: number
         default: 10
       zap-container-env:

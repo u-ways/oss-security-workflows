@@ -87,6 +87,8 @@ finalise() { # finalise <document> <fail-on> [active json]
   redact "$BATS_TEST_TMPDIR/pem.jsonl" "finished scanning: 1 chunk, no errors"
   assert_success
   assert_output_contains "::group::TruffleHog log" "finished scanning: 1 chunk, no errors"
+  [[ $output =~ ::stop-commands::(osw-[0-9a-f]{32})$'\n'"finished scanning: 1 chunk, no errors"$'\n'::(osw-[0-9a-f]{32}):: && ${BASH_REMATCH[1]} == "${BASH_REMATCH[2]}" ]] ||
+    fail "the log is not printed with workflow commands paused: $output"
   refute_file_contains "$dir/document.json" oswsampleKEYline1abc
 }
 
