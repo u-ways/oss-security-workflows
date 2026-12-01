@@ -41,14 +41,14 @@ Before signing, the job SHALL refuse an SBOM larger than 16 MiB, and one that `a
 - **THEN** the job fails before signing, with an error naming `serialNumber`
 
 ### Requirement: The attestation is visible to the caller
-After signing, the job SHALL write to the step summary the attestation URL and a ready-to-run `gh attestation verify` command. The command SHALL have the subject digest, the caller repository, this workflow as signer and the SBOM predicate type filled in. The job SHALL set the outputs that feed `sbom-attestation-id` and `sbom-attestation-url`.
+After signing, the job SHALL write to the step summary the attestation URL and a ready-to-run `gh attestation verify` command. The command SHALL have the subject digest, the caller repository, this workflow as signer, the SBOM predicate type and the caller's ref as `--source-ref` filled in, so it accepts only attestations made from that ref. The job SHALL set the outputs that feed `sbom-attestation-id` and `sbom-attestation-url`.
 
 #### Scenario: Summary shows how to verify
 - **WHEN** an attestation is made
-- **THEN** the step summary holds the attestation URL and a `gh attestation verify oci://...` command with the subject digest filled in
+- **THEN** the step summary holds the attestation URL and a `gh attestation verify oci://...` command with the subject digest and `--source-ref` filled in
 
 ### Requirement: Callers that scan before pushing attest in a second call
-The README and `docs/OPTIONAL_SCANNERS.md` SHALL give the recipe for callers that scan a saved image before pushing it: after the push, a second call with `image: <repository>@<pushed digest>`, `attest-sbom: true`, every default scan off, and `id-token: write` and `attestations: write` granted on that call only.
+The README and `docs/OPTIONAL_SCANNERS.md` SHALL give the recipe for callers that scan a saved image before pushing it: after the push, a second call with `image: <repository>@<pushed digest>`, `attest-sbom: true`, every default scan off, and `id-token: write` and `attestations: write` granted on that call only. The recipe SHALL also grant `packages: read`, which the container scan needs to read a private `ghcr.io` image.
 
 #### Scenario: Second call shape
 - **WHEN** the e2e attestation workflow calls `security.yml` in that second-call shape for the pinned e2e registry image digest, with `attest-sbom: true`, every default scan off, and `id-token: write` and `attestations: write` granted on that call only

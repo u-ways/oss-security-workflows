@@ -158,19 +158,32 @@ the fallback taken. Store captured outputs under `tests/samples/<tool>/`, with f
 
 ## 8. Integration checks
 
-- [ ] 8.1 From a throwaway branch in `u-ways/fastapi-app-template`, call `security.yml` at the implementation branch's head SHA on `push`:
-  - with `attest-sbom: true` for the pinned public `python:3.14.10-slim` index digest, every default scan off and `container-scan-fail-on: ""`, granting `id-token: write` and `attestations: write`, then run the printed `gh attestation verify` command with `--repo u-ways/fastapi-app-template`
-  - with `zap: true` on the template's published image by digest and `zap-container-env: AUTH_ENABLED=false`, if that image exists; otherwise record the gap in the PR as follow-up work
-
-  Verify that both calls pass and the verification succeeds, put the run links in the PR, then delete the throwaway branch.
 - [x] 8.2 On the final commit, run `ci.yml` on the PR, `scheduled-security.yml` with `workflow_dispatch` (it already exists on `main`), `openspec validate add-optional-scanners --strict --no-interactive` and `just check`, then repeat the base task 13.3 read-through (British English, no AI attribution, no private or proprietary references) over every file this change adds. Verify that all are green, and put the run links and the read-through note in the PR's Test section.
-- [ ] 8.3 After merge, confirm that the first push to `main` runs `e2e-attestation.yml` green (attest and verify) and that `ci.yml` passes `Checks` with `e2e-attest-pr` skipped. Link both runs in a comment on the merged PR. If either fails, open a fix PR before `v1.1.0` is published, or revert the merge commit if the fix is not small.
 
 ## Workflow follow-up
 
+These run outside the implementation pull request, so they are not tasks of this change.
+
+- **Integration check (was task 8.1), deferred to the maintainer and tracked in
+  [issue #4](https://github.com/u-ways/oss-security-workflows/issues/4).** It runs in
+  `u-ways/fastapi-app-template`, which this build may only read. From a throwaway branch there, call
+  `security.yml` at a released commit on `push`:
+  - with `attest-sbom: true` for the pinned public `python:3.14.10-slim` index digest, every default
+    scan off and `container-scan-fail-on: ""`, granting `id-token: write` and `attestations: write`,
+    then run the printed `gh attestation verify` command with `--repo u-ways/fastapi-app-template`
+  - with `zap: true` on the template's published image by digest and
+    `zap-container-env: AUTH_ENABLED=false`. This leg waits until the template publishes an image:
+    on 2026-12-01 `ghcr.io/u-ways/fastapi-app-template` answered `NAME_UNKNOWN`.
+
+  Done when both calls pass and the verification succeeds, with the run links on the issue and the
+  throwaway branch deleted.
+- **Post-merge check (was task 8.3), before `v1.1.0` is published.** Confirm that the first push to
+  `main` runs `e2e-attestation.yml` green (attest and verify) and that `ci.yml` passes `Checks` with
+  `e2e-attest-pr` skipped. Link both runs in a comment on the merged PR. If either fails, open a fix
+  PR before `v1.1.0` is published, or revert the merge commit if the fix is not small.
 - Archive with `openspec archive add-optional-scanners -y` in the implementation PR once CI is
   green, as the archive guidance in `openspec/config.yaml` says, after `add-security-workflow` is
   archived (the MODIFIED requirements need its specs).
-- Publish as `v1.1.0` only after task 8.3 is green, following the base `docs/RELEASING.md` minor
+- Publish as `v1.1.0` only after the post-merge check is green, following the base `docs/RELEASING.md` minor
   procedure: rename the drafted patch to `v1.1.0`, then run `just publish-release v1.1.0`, which
   moves `v1`, with notes listing the new inputs.

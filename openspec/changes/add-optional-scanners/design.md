@@ -202,6 +202,12 @@ rule. `attest-sbom` uses the new reason "runs only outside pull requests and the
 reason, so `scan-in-merge-queue` never makes an attestation: `attest-sbom` signs rather than
 scans, so the base rule for scan jobs in the merge queue does not cover it. The base lets later changes add
 reasons; the new sentence goes into `docs/REPORTING.md`, where the base test checks every reason.
+After review on PR #3, the rule became an allow-list: `attest-sbom` runs only on `push`,
+`release`, `schedule` and `workflow_dispatch`. Every `pull_request*` event (`pull_request_review`
+included) and `merge_group` keep the reason above; any other event, such as `workflow_run` or
+`issue_comment`, which unreviewed changes can trigger, skips with "runs only on push, release,
+schedule and workflow_dispatch events". The printed verify command gains `--source-ref` with the
+caller's ref, and the guide tells deploy-time policies to keep it.
 
 ### D4. OSV-Scanner runs lockfile-exact with one JSON run
 
@@ -861,7 +867,10 @@ digest. The base pins its e2e `pause` image the same way, under `images` with ro
 **Image age.** Version tags such as ZAP's `2.17.0` are rebuilt long after the release, so a
 release date says little about the pinned digest. `just verify-versions` measures an image pin's
 age from the `created` date in the config of the pinned digest's linux/amd64 image, and requires
-both that and the release (where one exists) to be at least 7 days old.
+both that and the release (where one exists) to be at least 7 days old. The pinned digest must
+resolve, but the tag need not still name it: when upstream has rebuilt the tag, `Versions` passes
+with a warning naming the new digest (review finding on PR #3). Failing instead would block every
+pull request after each upstream rebuild, and for 7 more days after the re-pin.
 
 `actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2` is pinned in its `uses:` line
 only, like every other action.
@@ -941,7 +950,9 @@ CI changes, all in `ci.yml` unless named otherwise. Every call below sets `sca`,
   `just check-e2e-logs`, which wraps `tests/e2e/check-logs.sh`: it lists the jobs of the current
   run attempt with `gh api repos/{repo}/actions/runs/{run_id}/attempts/{attempt}/jobs`, downloads
   the log of each job named "TruffleHog" through `/actions/jobs/{id}/logs`, and fails if
-  `grep -F` finds the planted value, which it reads from the fixture file and never prints.
+  `grep -F` finds the planted value, which it reads from the fixture file and never prints. After
+  review it also reads `Gate tests (trufflehog)`, the only job where a verifier confirms the
+  planted value, and `e2e-assert` needs `gate-tests` and `security`, so every log it reads exists.
 - **Gate tests.** The base `gate-tests` matrix ("Gate tests") gains the entries `osv-scanner`,
   `codeql`, `trufflehog` and `zap`. Each runs the scanner's real action, `report-findings` and
   `enforce-gates` on its planted fixture with the default gate and `continue-on-error: true` on
@@ -1093,8 +1104,14 @@ with local paths replaced by `/home/runner/work/example/example` and fake secret
   and results carry `rule.index` without `toolComponent`, so `normalise.jq` reads the driver
   first and the extensions only when `toolComponent.index` is set. CodeQL appends `/` to
   `automationDetails.id` (`codeql/language:python/`). Create plus analyse took 5 to 15 seconds
-  per language for the fixtures. The merged two-run upload is proven by the self-scan, which
-  analyses `actions` and `python` with `upload-sarif: true` (D16).
+  per language for the fixtures. On the `ubuntu-26.04` hosted runner (CI run 46622035722),
+  downloading, checking and extracting the full 559 MB bundle took about 5 seconds ("Downloading"
+  09:59:38.97Z to "Installed" 09:59:43.69Z in `E2E optional planted (codeql) / CodeQL`, 4.9
+  seconds in `Security / CodeQL`), and the analysis 15 seconds for the planted Python fixture and
+  26 seconds for `actions` and `python` over this repository. The per-language bundles were not
+  measured: at 5 seconds the full bundle leaves nothing worth saving, and ADR 011 rejects them
+  because codeql-action still calls them experimental. The merged two-run upload is proven by the
+  self-scan, which analyses `actions` and `python` with `upload-sarif: true` (D16).
 - **1.4 TruffleHog 3.100.1.** Confirmed: a custom detector whose endpoint answers 200 gives
   `Verified: true` (and copies the response body into `ExtraData.response`, which the allow-list
   drops); 403 gives an unverified result that `--results=verified` and `verified,unknown` drop; a
@@ -1148,7 +1165,7 @@ Where the build settled a point this design left open, or departed from it:
   schema has no per-finding notes. A `range` scan passes the merge base of the
   pull request's base and head as `--since-commit`, which reads the same commits
   as gitleaks' `base..head`. `tests/e2e/check-logs.sh` reads only the TruffleHog
-  jobs that ran, because a skipped job has no log, and passes
+  jobs (and the TruffleHog gate test) that completed and ran, because a skipped job has no log, and passes
   `--allow-escape-sequences` to `gh api`, which otherwise refuses job logs.
 - **ZAP.** `aliases` is `[pluginid]` without the ID, so an alert whose
   reference equals its rule ID has none. The ZAP action test reads the wait
@@ -1163,7 +1180,9 @@ Where the build settled a point this design left open, or departed from it:
   ID, so a call without `ids` was never checked. The checks now run for every
   call, and the base expectations still hold.
 - **Integration check 8.1** runs in another repository, which this build may
-  only read; it is left to the maintainer and recorded in the pull request.
+  only read; it is left to the maintainer, tracked in
+  [issue #4](https://github.com/u-ways/oss-security-workflows/issues/4), and
+  moved with the post-merge check 8.3 to the tasks' "Workflow follow-up".
   Its ZAP leg has no target yet either: on 2026-12-01 the registry answered
   `NAME_UNKNOWN` for `ghcr.io/u-ways/fastapi-app-template`, so the template has
   published no image.
@@ -1194,8 +1213,9 @@ Where the build settled a point this design left open, or departed from it:
   selecting an in-memory or stub mode. Multi-container targets are out of scope.
 - [An app needs authentication for most endpoints] → ZAP then sees only the open ones. The guide
   tells callers to turn authentication off in the container, as the template recipe does.
-- [The 559 MB CodeQL bundle slows the job] → It runs in parallel and only when opted in. Task 1.3
-  measures the per-language bundles as a faster path.
+- [The 559 MB CodeQL bundle slows the job] → It runs in parallel and only when opted in. On the
+  hosted runner the full bundle installs in about 5 seconds (task 1.3 outcome), so the
+  per-language bundles, which ADR 011 rejects as experimental, were not measured.
 - [Callers with Java, C#, Kotlin or Rust get no CodeQL] → Stated in the plan error, the guide and
   the FAQ. Opengrep covers those repositories by default, and D6 records the safe design for a
   later change.

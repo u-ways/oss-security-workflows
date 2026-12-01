@@ -81,11 +81,19 @@ OSV-Scanner, the CodeQL bundle, TruffleHog, the ZAP image and the ZAP fixtures' 
 - **THEN** `just check-versions` fails and names the file
 
 ### Requirement: Image pins age from their build date
-For a container image pin, `just verify-versions` SHALL measure the 7-day minimum age from the creation date of the image behind the pinned digest, because version tags are rebuilt after their release.
+For a container image pin, `just verify-versions` SHALL measure the 7-day minimum age from the creation date of the image behind the pinned digest, because version tags are rebuilt after their release. The pinned digest SHALL resolve in its registry. A version tag that upstream rebuilt after the pin SHALL be reported as a warning naming the new digest, not as a failure, so an upstream rebuild never blocks pull requests.
 
 #### Scenario: Rebuilt tag
 - **WHEN** an image pin's release is a year old but its digest's image was created two days ago
 - **THEN** `just verify-versions` fails, naming the image and its creation date
+
+#### Scenario: Tag rebuilt after the pin
+- **WHEN** the stubbed registry names a new digest for an image pin's tag and the pinned digest's image is ten days old
+- **THEN** `just verify-versions` passes with a warning that names the new digest and says to run `just pin-versions` once the new image is 7 days old
+
+#### Scenario: Pinned digest gone
+- **WHEN** the pinned digest no longer resolves in the stubbed registry
+- **THEN** `just verify-versions` fails, naming the image and the pinned digest
 
 ### Requirement: The self-scan uses the token-free optional scanners
 The repository's own `Security` self-scan SHALL also turn on `trufflehog` and `codeql` (for `actions` and `python`). The weekly scheduled scan SHALL also turn on `trufflehog` with full history.

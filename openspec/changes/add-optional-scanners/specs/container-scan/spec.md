@@ -41,6 +41,24 @@ The container SHALL run on a Docker network created with `--internal`, publish n
 - **WHEN** the scan step fails
 - **THEN** a later step that always runs removes the container and the network
 
+### Requirement: The containers that read the target are hardened and leave nothing behind
+The readiness waiter and the ZAP scanner parse the target's answers, so they SHALL also drop all capabilities, set `no-new-privileges` and run with process and memory limits. The scanner SHALL run under a name that the clean-up removes, so a job cancelled mid-scan leaves no container or network behind.
+
+#### Scenario: Scanner arguments
+- **WHEN** the unit tests run the scan script with stubbed `docker`
+- **THEN** the recorded `docker run` holds `--name <name>-zap`, `--cap-drop ALL`, `no-new-privileges`, `--pids-limit` and `--memory`
+
+#### Scenario: Clean-up after a cancelled scan
+- **WHEN** the unit tests run the stop script with stubbed `docker`
+- **THEN** it removes the target, the waiter and the `-zap` scanner container by name, then the network
+
+### Requirement: Output from the target cannot issue workflow commands
+Text that the target or ZAP wrote, such as the target's log tail and the ZAP log, SHALL be printed with workflow commands stopped under a random token, so no line of it can act as `::error::`, `::add-mask::` or `::stop-commands::`.
+
+#### Scenario: Forged workflow command in the target's log
+- **WHEN** the stubbed target's log holds a line `::error title=Security: zap::forged by the target`
+- **THEN** the wait failure prints that line between `::stop-commands::<token>` and `::<token>::`
+
 ### Requirement: ZAP waits for the OpenAPI document before scanning
 The job SHALL poll `http://<container>:<zap-target-port><zap-openapi-path>` until it answers `200` with a JSON body that has an `openapi` or `swagger` key. Defaults SHALL be port `8080` and path `/openapi.json`. It SHALL fail when the container exits or `zap-ready-timeout-seconds` (default `90`) passes first, printing the container's exit code if any, its last 100 log lines, and a hint about binding to `0.0.0.0` and dropped capabilities.
 
