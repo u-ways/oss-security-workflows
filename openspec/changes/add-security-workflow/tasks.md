@@ -102,7 +102,7 @@ and adds any workflow output it owns. Design references (D1 to D20) point at `de
 ## 11. Repository posture
 
 - [x] 11.1 Write `.github/actions/scorecard/` (CLI with `SCORECARD_TOKEN` or the job token, `risk-map.json` from D15, -1 checks as inconclusive `LOW`, no SARIF in v1); verify `tests/unit/normalise-scorecard.bats` against stored samples covering each risk level, a check at 10 and a check at -1, and a stubbed test of token selection.
-- [ ] 11.2 Add the `scorecard` job (public-only through the plan, `actions: read`, `contents: read` and `pull-requests: write` only, no `id-token`) with its `result.needs` entry and Plan keys, and `.github/workflows/scheduled-security.yml` (weekly `17 5 * * 1` and `workflow_dispatch`, `scorecard: true`, `secrets-history: full`, `upload-sarif: true`); verify the static checks pass and a manual dispatch produces `scorecard.scan.json` with `Result` passing, recorded in `docs/E2E_TESTS.md`.
+- [x] 11.2 Add the `scorecard` job (public-only through the plan, `actions: read`, `contents: read` and `pull-requests: write` only, no `id-token`) with its `result.needs` entry and Plan keys, and `.github/workflows/scheduled-security.yml` (weekly `17 5 * * 1` and `workflow_dispatch`, `scorecard: true`, `secrets-history: full`, `upload-sarif: true`); verify the static checks pass and a manual dispatch produces `scorecard.scan.json` with `Result` passing, recorded in `docs/E2E_TESTS.md`.
 - [ ] 11.3 Document Scorecard and the scheduled self-scan in the README and FAQ; verify `docs.bats` passes.
 
 ## 12. Release, rulesets and upkeep

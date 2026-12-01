@@ -264,3 +264,11 @@ job_problems() {
     fail "documentation shows secrets: inherit"
   fi
 }
+
+@test "the scheduled self-scan runs weekly and on dispatch with Scorecard, the full secrets history and SARIF" {
+  local file="$OSW_REPO_ROOT/.github/workflows/scheduled-security.yml"
+  assert_equal "$(yq '.on.schedule[0].cron' "$file")" "17 5 * * 1"
+  assert_equal "$(yq '.on | has("workflow_dispatch")' "$file")" true
+  assert_equal "$(yq -o=json -I=0 '.jobs.security.with' "$file" | jq -c '{scorecard, "secrets-history": .["secrets-history"], "upload-sarif": .["upload-sarif"]}')" '{"scorecard":true,"secrets-history":"full","upload-sarif":true}'
+  assert_equal "$(yq '.jobs.security.uses' "$file")" ./.github/workflows/security.yml
+}

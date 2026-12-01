@@ -1,0 +1,25 @@
+name: "Scheduled security"
+
+# The weekly self-scan: every default scan plus OpenSSF Scorecard and the whole
+# secrets history, with SARIF uploaded to Code Scanning.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  security:
+    name: "Security"
+    uses: ./.github/workflows/security.yml
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository and read the dependency graph
+      pull-requests: write # granted because every security.yml job may ask for it
+      security-events: write # upload SARIF to Code Scanning
+    with:
+      exclude-paths: tests/fixtures, tests/samples, tests/sast-rules
+      scorecard: true
+      secrets-history: full
+      upload-sarif: true
