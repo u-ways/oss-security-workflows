@@ -1,0 +1,15 @@
+{
+  "schema": "oss-security-workflows/findings/v1",
+  "tool": {"name": "gitleaks", "version": "8.30.1"},
+  "scan": "secrets",
+  "slug": "",
+  "target": {"kind": "repository", "ref": "."},
+  "evaluated_on": "2027-01-30",
+  "findings": [
+    {"id": "abc:app/settings.py:generic-api-key:5", "aliases": ["app/settings.py:generic-api-key:5"], "rule": "generic-api-key", "severity": "CRITICAL", "title": "Detected a Generic API Key", "location": {"path": "app/settings.py", "line": 5}, "package": null, "fixable": false, "url": null, "excluded": null},
+    {"id": "tests/fixtures/x.py:generic-api-key:2", "aliases": [], "rule": "generic-api-key", "severity": "CRITICAL", "title": "Detected a Generic API Key", "location": {"path": "tests/fixtures/x.py", "line": 2}, "package": null, "fixable": false, "url": null, "excluded": {"by": "path", "path": "tests/fixtures"}}
+  ],
+  "counts": {"critical": 1, "high": 0, "medium": 0, "low": 0, "unknown": 0, "excluded": 1},
+  "gate": {"input": "secrets-fail-on", "fail_on": "HIGH", "breached": true, "blocking": 1, "default": {"fail_on": "HIGH", "breached": true, "blocking": 1}},
+  "notes": []
+}

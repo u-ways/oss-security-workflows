@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "gitleaks",
+          "version": "8.30.1",
+          "informationUri": "https://github.com/gitleaks/gitleaks",
+          "rules": [
+            {
+              "id": "abc:app/settings.py:generic-api-key:5",
+              "name": "abc:app/settings.py:generic-api-key:5",
+              "shortDescription": {
+                "text": "Detected a Generic API Key"
+              },
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "9.5"
+              }
+            },
+            {
+              "id": "tests/fixtures/x.py:generic-api-key:2",
+              "name": "tests/fixtures/x.py:generic-api-key:2",
+              "shortDescription": {
+                "text": "Detected a Generic API Key"
+              },
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "9.5"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "abc:app/settings.py:generic-api-key:5",
+          "level": "error",
+          "message": {
+            "text": "Detected a Generic API Key"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/settings.py"
+                },
+                "region": {
+                  "startLine": 5
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "tests/fixtures/x.py:generic-api-key:2",
+          "level": "error",
+          "message": {
+            "text": "Detected a Generic API Key"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/x.py"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "suppressions": [
+            {
+              "kind": "external",
+              "status": "accepted",
+              "justification": "excluded by path tests/fixtures"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
