@@ -54,7 +54,7 @@ jobs:
       - name: "Install pinned tools"
         uses: ./.github/actions/setup-tools
         with:
-          tools: just bats yq
+          tools: just bats yq grant
       - name: "Run the unit tests"
         run: just test-unit
 

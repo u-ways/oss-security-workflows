@@ -1,0 +1,47 @@
+name: "Licences with grant"
+description: "Checks the licences in a syft SBOM against the default or a caller-supplied policy with the pinned grant."
+inputs:
+  mode:
+    description: "check-policy only checks that licences-policy exists; scan runs grant."
+    required: false
+    default: "scan"
+  policy:
+    description: "A grant policy file relative to the repository root, or empty for the default policy."
+    required: false
+    default: ""
+  sbom:
+    description: "Path to the syft JSON SBOM."
+    required: false
+    default: ""
+  packages:
+    description: "Path to the syft normaliser's package list, for package URLs."
+    required: false
+    default: ""
+  working-directory:
+    description: "The scanned directory, used to make locations repository-relative."
+    required: false
+    default: "."
+outputs:
+  document:
+    description: "Path to the findings document before exclusions."
+    value: ${{ steps.grant.outputs.document }}
+  native:
+    description: "Path to grant's JSON report."
+    value: ${{ steps.grant.outputs.native }}
+runs:
+  using: "composite"
+  steps:
+    - name: "Install grant"
+      if: ${{ inputs.mode == 'scan' }}
+      shell: bash
+      run: '"${GITHUB_ACTION_PATH}/../lib/install-tool.sh" grant "${RUNNER_TEMP}/osw/bin"'
+    - name: "Check the licences"
+      id: grant
+      shell: bash
+      env:
+        OSW_POLICY: ${{ inputs.policy }}
+        OSW_SBOM: ${{ inputs.sbom }}
+        OSW_PACKAGES: ${{ inputs.packages }}
+        OSW_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        OSW_MODE: ${{ inputs.mode }}
+      run: '"${GITHUB_ACTION_PATH}/grant.sh" "$OSW_MODE"'

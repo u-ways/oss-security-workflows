@@ -1,0 +1,57 @@
+{
+  "schema": "oss-security-workflows/findings/v1",
+  "tool": {
+    "name": "grant",
+    "version": "0.8.0"
+  },
+  "scan": "licences",
+  "slug": "",
+  "target": {
+    "kind": "repository",
+    "ref": "tests/fixtures/licences/clean"
+  },
+  "evaluated_on": "2026-12-01",
+  "findings": [
+    {
+      "id": "osw-fixture-licences-clean",
+      "aliases": [],
+      "rule": "no-licence",
+      "severity": "LOW",
+      "title": "No licence detected",
+      "location": {
+        "path": "tests/fixtures/licences/clean/uv.lock",
+        "line": null
+      },
+      "package": {
+        "name": "osw-fixture-licences-clean",
+        "version": "0.1.0",
+        "type": "python",
+        "purl": null,
+        "fixed_in": []
+      },
+      "fixable": false,
+      "url": null,
+      "excluded": null
+    }
+  ],
+  "counts": {
+    "critical": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 1,
+    "unknown": 0,
+    "excluded": 0
+  },
+  "gate": {
+    "input": "licences-fail-on",
+    "fail_on": "HIGH",
+    "breached": false,
+    "blocking": 0,
+    "default": {
+      "fail_on": "HIGH",
+      "breached": false,
+      "blocking": 0
+    }
+  },
+  "notes": []
+}
