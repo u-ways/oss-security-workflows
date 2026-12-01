@@ -204,3 +204,8 @@ diagram_problems() {
   assert_text_contains "$OSW_REPO_ROOT/README.md" "runs every Monday at 05:17 UTC"
   assert_text_contains "$OSW_REPO_ROOT/docs/E2E_TESTS.md" "Dependency review and Scorecard are proven at unit level"
 }
+
+@test "the releasing and contributing guides cover publishing, the credential, pin-docs and the bootstrap" {
+  assert_text_contains "$OSW_REPO_ROOT/docs/RELEASING.md" "just publish-release v1.0.4" "an HTTPS token with the \`workflow\` scope" "just pin-docs" "just pin-versions"
+  assert_text_contains "$OSW_REPO_ROOT/docs/CONTRIBUTING.md" "./scripts/install-tools.sh && .tools/bin/just check" "just export-diagrams"
+}

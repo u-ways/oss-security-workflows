@@ -113,7 +113,7 @@ and adds any workflow output it owns. Design references (D1 to D20) point at `de
 - [x] 12.4 Write `.github/rulesets/default-branch.json` and `.github/rulesets/release-tags.json` per D19, `scripts/rulesets.sh plan|apply` and the `plan-rulesets` and `apply-rulesets` recipes; verify `tests/unit/rulesets.bats` checks the payload rules and that a drifted stub makes `plan` exit non-zero.
 - [x] 12.5 Write `.github/renovate.json` per D19 (jsonata manager over `versions.json`, action digest pinning, `minimumReleaseAge: "7 days"` globally and for both managers, `dependencies` label, test-data paths ignored); verify `tests/unit/renovate.bats` checks those keys with jq.
 - [x] 12.6 Write `scripts/pin-docs.sh` and the `pin-docs` recipe (rewrite README and docs `security.yml@<sha> # vX.Y.Z` lines to the latest published release); verify `tests/unit/pin-docs.bats` with a stubbed `gh`.
-- [ ] 12.7 Write `docs/RELEASING.md` (draft, publish with `just publish-release`, the credential it needs, minor and major procedure, rollback, pin-docs, Renovate digest step) and `docs/CONTRIBUTING.md` (bootstrap with `./scripts/install-tools.sh && .tools/bin/just check`, recipes, `just export-diagrams`, tests, conventions); verify `docs.bats` passes.
+- [x] 12.7 Write `docs/RELEASING.md` (draft, publish with `just publish-release`, the credential it needs, minor and major procedure, rollback, pin-docs, Renovate digest step) and `docs/CONTRIBUTING.md` (bootstrap with `./scripts/install-tools.sh && .tools/bin/just check`, recipes, `just export-diagrams`, tests, conventions); verify `docs.bats` passes.
 
 ## 13. Integration before merge
 
