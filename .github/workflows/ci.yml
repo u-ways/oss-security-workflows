@@ -192,7 +192,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scan: [sca, licences, sast, secrets]
+        scan: [sca, licences, sast, secrets, iac]
     uses: ./.github/workflows/security.yml
     permissions:
       actions: read # list the run's artifacts for the duplicate-name check
@@ -225,7 +225,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scan: [sca, licences, sast, secrets]
+        scan: [sca, licences, sast, secrets, iac]
     uses: ./.github/workflows/security.yml
     permissions:
       actions: read # list the run's artifacts for the duplicate-name check
@@ -280,7 +280,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scan: [sca, licences, sast, secrets]
+        scan: [sca, licences, sast, secrets, iac]
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -377,6 +377,42 @@ jobs:
           document: ${{ steps.gitleaks.outputs.document }}
           fail-on: HIGH
           artifact-slug: gate-secrets
+          artifact-retention-days: 1
+          post-pr-comment: "false"
+      - name: "Scan the infrastructure code"
+        id: checkov
+        if: ${{ matrix.scan == 'iac' }}
+        uses: ./.github/actions/checkov
+        with:
+          working-directory: tests/fixtures/iac/planted
+      - name: "Report checkov with the default gate"
+        if: ${{ matrix.scan == 'iac' }}
+        uses: ./.github/actions/report-findings
+        with:
+          tool: checkov
+          scan: iac
+          document: ${{ steps.checkov.outputs.document }}
+          native-sarif: ${{ steps.checkov.outputs.sarif }}
+          sarif: native
+          fail-on: HIGH
+          artifact-slug: gate-iac
+          artifact-retention-days: 1
+          post-pr-comment: "false"
+      - name: "Lint the Dockerfiles"
+        id: hadolint
+        if: ${{ matrix.scan == 'iac' }}
+        uses: ./.github/actions/hadolint
+        with:
+          working-directory: tests/fixtures/iac/planted
+      - name: "Report hadolint with the default gate"
+        if: ${{ matrix.scan == 'iac' }}
+        uses: ./.github/actions/report-findings
+        with:
+          tool: hadolint
+          scan: iac
+          document: ${{ steps.hadolint.outputs.document }}
+          fail-on: HIGH
+          artifact-slug: gate-iac
           artifact-retention-days: 1
           post-pr-comment: "false"
       - name: "Enforce the default gates (expected to fail)"

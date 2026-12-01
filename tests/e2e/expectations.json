@@ -131,6 +131,59 @@
           "gate_breached": false
         }
       }
+    },
+    "e2e-iac-planted": {
+      "reports": {
+        "checkov": {
+          "ids": [
+            {
+              "id": "CKV_K8S_16",
+              "path": "tests/fixtures/iac/planted/deployment.yaml"
+            },
+            {
+              "id": "CKV_K8S_19",
+              "path": "tests/fixtures/iac/planted/deployment.yaml"
+            },
+            {
+              "id": "CKV_AWS_24",
+              "path": "tests/fixtures/iac/planted/main.tf"
+            }
+          ],
+          "default_breached": true
+        },
+        "hadolint": {
+          "ids": [
+            {
+              "id": "DL3007",
+              "path": "tests/fixtures/iac/planted/Dockerfile"
+            },
+            {
+              "id": "DL3002",
+              "path": "tests/fixtures/iac/planted/Dockerfile",
+              "severity": "HIGH"
+            }
+          ],
+          "default_breached": true
+        }
+      }
+    },
+    "e2e-iac-clean": {
+      "reports": {
+        "checkov": {
+          "gate_breached": false,
+          "max_severity_findings": {
+            "CRITICAL": 0,
+            "HIGH": 0
+          }
+        },
+        "hadolint": {
+          "gate_breached": false,
+          "max_severity_findings": {
+            "CRITICAL": 0,
+            "HIGH": 0
+          }
+        }
+      }
     }
   },
   "gates": {
