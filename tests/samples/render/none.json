@@ -1,0 +1,35 @@
+{
+  "schema": "oss-security-workflows/findings/v1",
+  "tool": {
+    "name": "grype",
+    "version": "0.122.1"
+  },
+  "scan": "sca",
+  "slug": "",
+  "target": {
+    "kind": "repository",
+    "ref": "tests/fixtures/sca/planted"
+  },
+  "evaluated_on": "2027-01-30",
+  "findings": [],
+  "counts": {
+    "critical": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 0,
+    "unknown": 0,
+    "excluded": 0
+  },
+  "gate": {
+    "input": "sca-fail-on",
+    "fail_on": "HIGH|fixed",
+    "breached": false,
+    "blocking": 0,
+    "default": {
+      "fail_on": "HIGH|fixed",
+      "breached": false,
+      "blocking": 0
+    }
+  },
+  "notes": []
+}

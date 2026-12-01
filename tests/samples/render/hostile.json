@@ -1,0 +1,55 @@
+{
+  "schema": "oss-security-workflows/findings/v1",
+  "tool": {
+    "name": "opengrep",
+    "version": "2.0.0"
+  },
+  "scan": "sast",
+  "slug": "",
+  "target": {
+    "kind": "repository",
+    "ref": "tests/fixtures/sca/planted"
+  },
+  "evaluated_on": "2027-01-30",
+  "findings": [
+    {
+      "id": "rule-x",
+      "aliases": [
+        "GHSA-6757-jp84-gxfx"
+      ],
+      "rule": null,
+      "severity": "CRITICAL",
+      "title": "Hostile <img src=x onerror=alert(1)> | `rm -rf` & more\nsecond line",
+      "location": {
+        "path": "src/app.py",
+        "line": 12
+      },
+      "package": null,
+      "fixable": false,
+      "url": "javascript:alert(1)",
+      "excluded": null
+    }
+  ],
+  "counts": {
+    "critical": 1,
+    "high": 0,
+    "medium": 0,
+    "low": 0,
+    "unknown": 0,
+    "excluded": 0
+  },
+  "gate": {
+    "input": "sast-fail-on",
+    "fail_on": "HIGH",
+    "breached": true,
+    "blocking": 1,
+    "default": {
+      "fail_on": "HIGH",
+      "breached": true,
+      "blocking": 1
+    }
+  },
+  "notes": [
+    "Opengrep built-in ignore list applied: no .semgrepignore at the repository root."
+  ]
+}
