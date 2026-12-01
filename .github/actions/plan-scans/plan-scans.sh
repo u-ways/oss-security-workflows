@@ -149,8 +149,8 @@ plan() {
   if [[ $event == merge_group ]] && ! flag scan-in-merge-queue; then
     for job in "${scan_jobs[@]}"; do [[ -n ${reasons[$job]:-} ]] || reasons[$job]=$REASON_MERGE_QUEUE; done
   fi
-  [[ -n ${reasons[container - scan]:-} || -n $(input image) || -n $(input image-artifact) ]] || reasons[container - scan]=$REASON_NO_IMAGE
-  [[ -n ${reasons[dependency - review]:-} || $event == pull_request || $event == pull_request_target ]] || reasons[dependency - review]=$REASON_PULL_REQUEST
+  [[ -n ${reasons["container-scan"]:-} || -n $(input image) || -n $(input image-artifact) ]] || reasons["container-scan"]=$REASON_NO_IMAGE
+  [[ -n ${reasons["dependency-review"]:-} || $event == pull_request || $event == pull_request_target ]] || reasons["dependency-review"]=$REASON_PULL_REQUEST
   [[ -n ${reasons[scorecard]:-} || $visibility == public ]] || reasons[scorecard]=$REASON_PUBLIC
 
   local run_json='{}' reasons_json='{}'
