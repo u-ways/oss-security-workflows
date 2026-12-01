@@ -29,7 +29,7 @@ while IFS= read -r rule; do
   cp "$rule" "$stage/$id/$id.yaml"
   cp "${targets[0]}" "$stage/$id/"
   count=$((count + 1))
-done < <(find "$rules_dir" -name '*.yaml' | sort)
+done < <(find "$rules_dir" -name '*.yaml' | LC_ALL=C sort)
 
 [[ $missing -eq 0 ]] || exit 1
 echo "Testing $count rules."

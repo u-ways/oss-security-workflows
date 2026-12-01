@@ -47,7 +47,7 @@ manifests() {
   [[ $wd == . ]] || start="./$wd"
   find "$start" \( "${prune[@]}" \) -prune -o -type f \( -name package.json -o -name pyproject.toml -o -name Pipfile \
     -o -name Gemfile -o -name composer.json -o -name build.gradle -o -name build.gradle.kts -o -name pom.xml \
-    -o -name Cargo.toml -o -name '*.csproj' \) -print | sed 's|^\./||' | sort
+    -o -name Cargo.toml -o -name '*.csproj' \) -print | sed 's|^\./||' | LC_ALL=C sort
 }
 
 toml() { yq -p toml -o json '.' "$1" 2>/dev/null || echo '{}'; }

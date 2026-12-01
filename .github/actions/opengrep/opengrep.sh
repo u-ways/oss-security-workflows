@@ -46,7 +46,7 @@ rule_ids() {
   local file
   while IFS= read -r file; do
     yq -r '.rules[]?.id' "$file" 2>/dev/null | while IFS= read -r id; do printf '%s\t%s\n' "$id" "$file"; done
-  done < <(find "$1" -type f \( -name '*.yaml' -o -name '*.yml' \) | sort)
+  done < <(find "$1" -type f \( -name '*.yaml' -o -name '*.yml' \) | LC_ALL=C sort)
 }
 
 declare -A default_ids=() caller_ids=()

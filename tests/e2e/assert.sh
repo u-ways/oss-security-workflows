@@ -122,7 +122,7 @@ if [[ -z ${OSW_PLANTED_SECRET:-} && -f $planted_file ]]; then
 fi
 if [[ -n ${OSW_PLANTED_SECRET:-} ]]; then
   if grep -rlF -- "$OSW_PLANTED_SECRET" "$reports" >/dev/null 2>&1; then
-    fail "the planted secret value appears in $(grep -rlF -- "$OSW_PLANTED_SECRET" "$reports" | xargs -n1 basename | sort | paste -sd, -)"
+    fail "the planted secret value appears in $(grep -rlF -- "$OSW_PLANTED_SECRET" "$reports" | xargs -n1 basename | LC_ALL=C sort | paste -sd, -)"
   else
     ok "the planted secret value appears in no artifact"
   fi

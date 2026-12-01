@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "hadolint",
+          "version": "2.15.1",
+          "informationUri": "https://github.com/hadolint/hadolint",
+          "rules": [
+            {
+              "id": "DL3002",
+              "name": "DL3002",
+              "shortDescription": {
+                "text": "Last USER should not be root"
+              },
+              "helpUri": "https://github.com/hadolint/hadolint/wiki/DL3002",
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "8.0"
+              }
+            },
+            {
+              "id": "DL3007",
+              "name": "DL3007",
+              "shortDescription": {
+                "text": "Using latest is prone to errors if the image will ever update. Pin the version explicitly to a release tag"
+              },
+              "helpUri": "https://github.com/hadolint/hadolint/wiki/DL3007",
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "5.5"
+              }
+            },
+            {
+              "id": "DL3066",
+              "name": "DL3066",
+              "shortDescription": {
+                "text": "Non-numeric user-id may not be resolvable by host system"
+              },
+              "helpUri": "https://github.com/hadolint/hadolint/wiki/DL3066",
+              "properties": {
+                "tags": [
+                  "security"
+                ],
+                "security-severity": "3.0"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "DL3002",
+          "level": "error",
+          "message": {
+            "text": "Last USER should not be root"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/iac/planted/Dockerfile"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "DL3007",
+          "level": "warning",
+          "message": {
+            "text": "Using latest is prone to errors if the image will ever update. Pin the version explicitly to a release tag"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/iac/planted/Dockerfile"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "DL3066",
+          "level": "note",
+          "message": {
+            "text": "Non-numeric user-id may not be resolvable by host system"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/fixtures/iac/planted/Dockerfile"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
