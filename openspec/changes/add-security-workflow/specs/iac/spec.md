@@ -65,3 +65,14 @@ checkov and hadolint findings SHALL be gated by `iac-fail-on` (default `HIGH`) a
 #### Scenario: Excluded hadolint rule
 - **WHEN** `iac-exclusions` holds `DL3002,2027-01-15` and today is before that date
 - **THEN** the `DL3002` finding is reported as excluded
+
+### Requirement: IaC scanners never load configuration from the scanned repository
+Before checkov runs, the job SHALL delete `.checkov.yaml` and `.checkov.yml` (files or links) from `working-directory`, because checkov loads them from the scanned directory even with `--config-file` and they can name external checks, which are Python. hadolint SHALL get a configuration file from outside the workspace that ignores no rule, so a `.hadolint.yaml` in the repository is never loaded. The findings document's notes SHALL name each file that was deleted or ignored.
+
+#### Scenario: Configuration that loads external checks
+- **WHEN** the unit tests run the checkov action script on a `working-directory` holding a `.checkov.yaml` that sets `external-checks-dir` to a directory with a Python check
+- **THEN** the stubbed checkov sees no `.checkov.yaml`, the Python check never runs, and the document notes name the deleted file
+
+#### Scenario: Repository hadolint configuration
+- **WHEN** the unit tests run the hadolint action script on a repository whose `.hadolint.yaml` ignores `DL3007` and `DL3002`
+- **THEN** the stubbed hadolint receives `--config` with a file outside the repository holding `ignored: []`, and the document notes name `.hadolint.yaml`

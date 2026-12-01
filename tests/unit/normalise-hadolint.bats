@@ -53,6 +53,19 @@ HANDLER
   mkdir -p "$repo/vendored" && : >"$repo/vendored/Dockerfile"
   scan OSW_EXCLUDE_PATHS=$'vendored\n.oss-security-workflows'
   assert_success
-  assert_file_contains "$STUB_LOG" "hadolint --no-fail --format json app/Containerfile app/Dockerfile app/Dockerfile.dev app/api.Dockerfile"
+  assert_file_contains "$STUB_LOG" "hadolint --config $RUNNER_TEMP/osw/config/hadolint.yaml --no-fail --format json app/Containerfile app/Dockerfile app/Dockerfile.dev app/api.Dockerfile"
   refute_file_contains "$STUB_LOG" "vendored"
+}
+
+@test "a .hadolint.yaml in the repository is never loaded and the notes name it" {
+  printf 'ignored:\n  - DL3007\n  - DL3002\n' >"$repo/.hadolint.yaml"
+  : >"$repo/app/Dockerfile"
+  scan
+  assert_success
+  assert_file_contains "$STUB_LOG" "hadolint --config $RUNNER_TEMP/osw/config/hadolint.yaml --no-fail"
+  [[ $RUNNER_TEMP/osw/config/hadolint.yaml != "$repo"/* ]]
+  assert_equal "$(cat "$RUNNER_TEMP/osw/config/hadolint.yaml")" "ignored: []"
+  assert_output_contains "::notice title=Security::hadolint ignored .hadolint.yaml: configuration files in the scanned repository are never loaded."
+  assert_equal "$(jq -r '.notes[0]' "$(osw_output_get "$BATS_TEST_TMPDIR/out" document)")" \
+    "hadolint ignored .hadolint.yaml: configuration files in the scanned repository are never loaded. Use inline \`# hadolint ignore=\` comments or iac-exclusions."
 }

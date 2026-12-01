@@ -21,6 +21,13 @@ a coverage check fails the scan when a manifest that declares dependencies has
 no lockfile, or when declared dependencies resolve to no packages. There is no
 set-up hook: callers need no `setup-env` or similar action.
 
+Scanner configuration files in the scanned repository are not loaded either:
+syft, grype and hadolint get a configuration file from outside the workspace,
+and `.checkov.yaml` and `.checkov.yml` are deleted from the throwaway checkout
+before checkov runs, because checkov loads them from the scanned directory even
+with `--config-file`, and they can name external checks, which are Python.
+Callers tune results with the time-boxed `*-exclusions` inputs and inline skips.
+
 ## Reasons
 
 | Alternative | Why not chosen |
@@ -35,7 +42,8 @@ set-up hook: callers need no `setup-env` or similar action.
   Cargo without `Cargo.lock`, .NET without `packages.lock.json`) get a warning
   that transitive dependencies are not scanned.
 - Callers keep their lockfiles committed, which they should anyway.
-- The FAQ answers "Does my repository need a set-up hook?" with no.
+- The FAQ answers "Does my repository need a set-up hook?" with no, and lists
+  which repository configuration files the scanners use.
 
 ## Related documents
 

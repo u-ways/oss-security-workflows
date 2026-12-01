@@ -33,7 +33,7 @@ Grype `Critical`, `High`, `Medium` and `Low` SHALL map to `CRITICAL`, `HIGH`, `M
 - **THEN** the normalised finding has severity `LOW`
 
 ### Requirement: Unresolvable manifests fail the scan
-Before scanning, the job SHALL find dependency manifests under `working-directory`, skipping every `exclude-paths` entry and `.oss-security-workflows/`. It SHALL fail when a `package.json`, `pyproject.toml`, `Pipfile`, `Gemfile` or `composer.json` that declares dependencies has no lockfile in its directory or an ancestor directory inside `working-directory`. Because syft scans only `working-directory`, a manifest whose nearest lockfile lies above `working-directory` SHALL fail the check with an error that names the lockfile's directory as the `working-directory` to use. With `sca-require-lockfiles: false` these SHALL be warnings.
+Before scanning, the job SHALL find dependency manifests under `working-directory`, skipping every `exclude-paths` entry and `.oss-security-workflows/`. It SHALL fail when a `package.json`, `pyproject.toml`, `Pipfile`, `Gemfile` or `composer.json` that declares dependencies has no lockfile in its directory or an ancestor directory inside `working-directory`. With `sca-require-lockfiles: false` this SHALL be a warning.
 
 #### Scenario: Missing npm lockfile
 - **WHEN** `working-directory` holds a `package.json` with dependencies and no `package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `pnpm-lock.yaml` or `bun.lock`
@@ -42,10 +42,6 @@ Before scanning, the job SHALL find dependency manifests under `working-director
 #### Scenario: Workspace member without its own lockfile
 - **WHEN** `working-directory` is `.`, `packages/api/pyproject.toml` declares dependencies and the only `uv.lock` is at the repository root
 - **THEN** the lockfile check passes for that manifest
-
-#### Scenario: Workspace member scanned on its own
-- **WHEN** `working-directory` is `packages/api`, its `pyproject.toml` declares dependencies and the only `uv.lock` is at the repository root
-- **THEN** the job fails with an error naming `packages/api/pyproject.toml`, saying syft scans only `packages/api`, and telling the caller to set `working-directory` to `.`, the directory that holds the lockfile
 
 #### Scenario: Lockfile check relaxed
 - **WHEN** the same repository is scanned with `sca-require-lockfiles: false`
@@ -58,6 +54,13 @@ Before scanning, the job SHALL find dependency manifests under `working-director
 #### Scenario: Manifests only under excluded paths
 - **WHEN** the only manifests that declare dependencies lie under `exclude-paths: tests/fixtures`
 - **THEN** the lockfile check and the zero-package check both pass and name no file
+
+### Requirement: A lockfile above the working directory names where to scan from
+Because syft scans only `working-directory`, a manifest whose nearest lockfile lies above `working-directory` SHALL fail the lockfile check with an error that names the lockfile's directory as the `working-directory` to use. With `sca-require-lockfiles: false` this SHALL be a warning.
+
+#### Scenario: Workspace member scanned on its own
+- **WHEN** `working-directory` is `packages/api`, its `pyproject.toml` declares dependencies and the only `uv.lock` is at the repository root
+- **THEN** the job fails with an error naming `packages/api/pyproject.toml`, saying syft scans only `packages/api`, and telling the caller to set `working-directory` to `.`, the directory that holds the lockfile
 
 ### Requirement: An empty SBOM fails only when dependencies were declared
 The job SHALL fail when at least one manifest that declares dependencies was found but the SBOM holds no dependency packages: packages other than the projects that the manifests themselves name, which syft lists from their lockfiles. A manifest that declares no dependencies SHALL NOT trigger this check or the lockfile check. With `sca-require-lockfiles: false` this SHALL be a warning.
@@ -119,3 +122,10 @@ Dependency review SHALL be covered by unit tests against stored compare API answ
 #### Scenario: Stored answers cover each outcome
 - **WHEN** the unit tests run
 - **THEN** stored compare answers for a High advisory, a moderate advisory, a 403 unavailable answer and a 500 error are each normalised or handled as specified
+
+### Requirement: SBOM and vulnerability scanners never load configuration from the scanned repository
+syft and grype SHALL each get an empty configuration file written outside the workspace, so that a `.syft.yaml` or `.grype.yaml` in the scanned repository (exclude globs, ignore rules, another database URL) is never loaded. Each file found SHALL be named in a notice, and grype's in its findings document notes.
+
+#### Scenario: Repository grype configuration
+- **WHEN** the unit tests run the grype action script from a repository whose `.grype.yaml` ignores `CVE-2020-1747` and sets another database URL
+- **THEN** the stubbed grype receives `-c` with an empty file outside the repository, and the document notes name `.grype.yaml` and point at `sca-exclusions`

@@ -636,7 +636,13 @@ Run from the repository root with `-d <wd>`, checkov 3.4.5 doubled the directory
 (S2), so it runs from `working-directory`, where JSON paths are `/<file>` and SARIF URIs `<file>`,
 and both reports are rewritten to repository-relative paths by prefixing `working-directory`.
 `--skip-path` entries are translated relative to `working-directory` as for syft. With
-`--skip-download` S2 traced no outbound connection. The Helm and
+`--skip-download` S2 traced no outbound connection. checkov loads `.checkov.yaml` or
+`.checkov.yml` from the directory it scans even with `--config-file`, and such a file can set
+`external-checks-dir`, which imports Python from the repository; the action deletes both from the
+throwaway checkout before the scan and names each in the document notes, so repository code never
+runs (ADR 009). For the same reason syft and grype get an empty configuration file and hadolint
+one with `ignored: []`, all written under `$RUNNER_TEMP`, so a `.syft.yaml`, `.grype.yaml` or
+`.hadolint.yaml` in a pull request cannot hide findings without an expiry. The Helm and
 Kustomize frameworks call `helm` and `kustomize` from `PATH`; when a `Chart.yaml` or
 `kustomization.yaml` is found and the tool is missing, the action writes a notice naming the
 framework that was skipped. Spike S2 confirms the archive layout, the flags, the frameworks on

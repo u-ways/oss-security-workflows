@@ -257,6 +257,11 @@ chart or overlay is found without them, the job writes a notice that the
 framework was skipped. Inline skips work as each tool defines them
 (`# checkov:skip=CKV_K8S_16:reason`, `# hadolint ignore=DL3008`), and
 `iac-exclusions` takes checkov check IDs and hadolint rule IDs with a date.
+Configuration files in your repository are not used: `.hadolint.yaml` is
+ignored, and `.checkov.yaml` and `.checkov.yml` are deleted from the job's
+checkout before checkov runs, because they can load external checks, which
+would run repository code. syft and grype ignore `.syft.yaml` and `.grype.yaml`
+the same way; the report notes name every file that was ignored.
 
 ## Workflows (workflow lint)
 

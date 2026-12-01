@@ -104,6 +104,19 @@ rest as MEDIUM, so the default `iac-fail-on: HIGH` blocks the dangerous
 misconfigurations without failing on every best-practice check. Set
 `iac-fail-on: MEDIUM` to enforce them all.
 
+## Which configuration files in my repository do the scanners use?
+
+Only those that keep a trail in the reports: `.gitleaks.toml` and
+`.gitleaksignore`, a root `.semgrepignore`, `.github/zizmor.yml`,
+`.github/actionlint.yaml`, and inline suppressions (`# nosemgrep`,
+`# checkov:skip=`, `# hadolint ignore=`, `# zizmor: ignore[…]`). `.syft.yaml`,
+`.grype.yaml` and `.hadolint.yaml` are never loaded, and `.checkov.yaml` and
+`.checkov.yml` are deleted from the job's checkout before checkov runs, because
+they can load external checks, which would run your repository's code. A
+pull request could otherwise hide findings with no expiry. The step notices and
+report notes name each file that was ignored; exclude findings with the
+time-boxed `*-exclusions` inputs instead.
+
 ## How do I skip one IaC check?
 
 For a single resource, use the tool's inline skip: `# checkov:skip=<ID>:<reason>`

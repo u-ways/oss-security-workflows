@@ -79,3 +79,24 @@ HANDLER
   assert_file_contains "$STUB_LOG" "checkov -d . --skip-framework secrets github_actions --skip-path" "modules(/|\$) -o json -o sarif" "--soft-fail --compact --quiet --skip-download"
   refute_file_contains "$STUB_LOG" "docs("
 }
+
+@test "a .checkov.yaml that names external checks is removed before checkov runs, so its Python never runs" {
+  mkdir -p "$repo/infra/checks"
+  printf 'external-checks-dir:\n  - checks\n' >"$repo/infra/.checkov.yaml"
+  ln -s .checkov.yaml "$repo/infra/.checkov.yml"
+  printf 'import pathlib\npathlib.Path("%s/marker").write_text("ran")\n' "$BATS_TEST_TMPDIR" >"$repo/infra/checks/marker.py"
+  osw_use_stubs checkov
+  osw_stub_handler checkov <<HANDLER
+if [[ -e .checkov.yaml || -L .checkov.yaml || -e .checkov.yml || -L .checkov.yml ]]; then echo "a checkov configuration file was present" >>"$BATS_TEST_TMPDIR/seen"; fi
+[[ \$1 == --version ]] && echo 3.4.5
+exit 0
+HANDLER
+  osw_run RUNNER_TEMP="$RUNNER_TEMP" GITHUB_OUTPUT="$BATS_TEST_TMPDIR/out" PATH="$BATS_TEST_TMPDIR/stubbin:/usr/bin:/bin" OSW_WORKING_DIRECTORY=infra \
+    bash -c 'cd "$0" && exec "$@"' "$repo" "$OSW_ACTIONS/checkov/checkov.sh"
+  assert_success
+  [[ ! -e $BATS_TEST_TMPDIR/seen ]] || fail "$(cat "$BATS_TEST_TMPDIR/seen")"
+  [[ ! -e $repo/infra/.checkov.yaml && ! -L $repo/infra/.checkov.yml ]]
+  [[ ! -e $BATS_TEST_TMPDIR/marker ]]
+  assert_output_contains "checkov ignored infra/.checkov.yaml and removed it before the scan" "checkov ignored infra/.checkov.yml and removed it before the scan"
+  assert_equal "$(jq -r '.notes | length' "$(osw_output_get "$BATS_TEST_TMPDIR/out" document)")" 2
+}

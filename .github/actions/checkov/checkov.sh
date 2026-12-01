@@ -5,6 +5,10 @@
 # checkov off the vendor platform (spike S2 traced no outbound connection with
 # it). checkov runs from the working directory, where its JSON paths are
 # "/<file>" and its SARIF URIs "<file>"; both are made repository-relative.
+# checkov loads .checkov.yaml or .checkov.yml from the directory it scans even
+# with --config-file, and such a file can name external checks, which are Python
+# that checkov imports. Both are deleted from the throwaway checkout before the
+# scan, so repository code never runs; the document notes name each one.
 #
 # Exact command (samples tests/samples/checkov/iac-planted.native.{json,sarif},
 # from tests/fixtures/iac/planted):
@@ -44,6 +48,11 @@ note() {
   osw_notice "$1"
   notes=$(jq -c --arg n "$1" '. + [$n]' <<<"$notes")
 }
+while IFS= read -r file; do
+  [[ -n $file ]] || continue
+  rm -rf -- "$file"
+  note "checkov ignored $file and removed it before the scan: a checkov configuration file can load external checks, which would run repository code. Use inline checkov:skip comments or iac-exclusions."
+done < <(osw_repository_configs "$wd" .checkov.yaml .checkov.yml)
 if [[ -n $(find "$wd" -name Chart.yaml -not -path '*/.git/*' -print -quit) ]] && ! command -v helm >/dev/null 2>&1; then
   note "checkov skipped the Helm framework: a Chart.yaml was found but helm is not on PATH."
 fi

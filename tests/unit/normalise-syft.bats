@@ -38,7 +38,18 @@ scan() {
   scan OSW_LICENCES=false
   assert_success
   refute_file_contains "$BATS_TEST_TMPDIR/syft.env" "SEARCH_REMOTE_LICENSES"
-  assert_file_contains "$STUB_LOG" "syft scan dir:app -q -o syft-json="
+  assert_file_contains "$STUB_LOG" "syft scan dir:app -c $RUNNER_TEMP/osw/config/syft.yaml -q -o syft-json="
+}
+
+@test "a .syft.yaml in the repository is never loaded and a notice names it" {
+  printf 'exclude:\n  - "**"\n' >"$repo/.syft.yaml"
+  scan OSW_LICENCES=false GITHUB_STEP_SUMMARY="$BATS_TEST_TMPDIR/summary"
+  assert_success
+  assert_file_contains "$STUB_LOG" "syft scan dir:app -c $RUNNER_TEMP/osw/config/syft.yaml "
+  [[ $RUNNER_TEMP/osw/config/syft.yaml != "$repo"/* ]]
+  assert_equal "$(tr -d '[:space:]' <"$RUNNER_TEMP/osw/config/syft.yaml")" ""
+  assert_output_contains "::notice title=Security::syft ignored .syft.yaml: configuration files in the scanned repository are never loaded."
+  assert_file_contains "$BATS_TEST_TMPDIR/summary" "syft ignored \`.syft.yaml\`"
 }
 
 @test "with licences on, syft looks up Python, JavaScript and Go licences" {

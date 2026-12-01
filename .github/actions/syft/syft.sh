@@ -2,10 +2,13 @@
 # The SBOM step: builds an SBOM with syft, never running repository code, and
 # stages it as the syft.sbom[.<slug>].cdx.json and .syft.json artifacts (or
 # syft-image.sbom… for images). Directory mode checks lockfile coverage first.
+# syft gets an empty configuration file from outside the workspace, so a
+# .syft.yaml in the scanned repository (exclude globs, catalogers) is never
+# loaded; a notice and the step summary name any such file.
 #
 # Exact command (sample tests/samples/syft/sca-planted.native.json, from the
 # repository root with working-directory tests/fixtures/sca/planted):
-#   syft scan dir:tests/fixtures/sca/planted -q --exclude './.oss-security-workflows/**' \
+#   syft scan dir:tests/fixtures/sca/planted -c <empty file> -q --exclude './.oss-security-workflows/**' \
 #     -o syft-json=<file> -o cyclonedx-json@1.6=<file>
 #
 # Image mode reads the image straight from the registry or the docker save tar,
@@ -65,7 +68,7 @@ scan_image() {
       fi
     fi
   fi
-  if ! env "${auth[@]}" syft scan "$source" -q -o "syft-json=$dir/sbom.syft.json" -o "cyclonedx-json@1.6=$dir/sbom.cdx.json" 2>"$log"; then
+  if ! env "${auth[@]}" syft scan "$source" -c "$syft_config" -q -o "syft-json=$dir/sbom.syft.json" -o "cyclonedx-json@1.6=$dir/sbom.cdx.json" 2>"$log"; then
     cat "$log" >&2
     if grep -qiE '401|403|unauthori[sz]ed|denied|forbidden' "$log"; then
       osw_die "The registry refused to let syft read $ref. For a private image on ghcr.io, grant packages: read to the calling job; for another registry, pass REGISTRY_USERNAME and REGISTRY_PASSWORD." "Security: image"
@@ -88,6 +91,13 @@ cmd_scan() {
   rm -rf "$dir"
   mkdir -p "$dir/stage"
   export SYFT_CHECK_FOR_APP_UPDATE=false
+  syft_config=$(osw_scanner_config syft.yaml)
+  local file
+  while IFS= read -r file; do
+    [[ -n $file ]] || continue
+    osw_notice "syft ignored $file: configuration files in the scanned repository are never loaded."
+    osw_summary "syft ignored \`$file\`: configuration files in the scanned repository are never loaded."
+  done < <(osw_repository_configs . .syft.yaml .syft.yml .syft/config.yaml .syft/config.yml)
   local -a args=()
   if [[ $mode == dir ]]; then
     [[ -d $wd ]] || osw_die "working-directory $wd does not exist in the repository." "Security: working-directory"
@@ -99,7 +109,7 @@ cmd_scan() {
     if [[ ${OSW_LICENCES:-false} == true ]]; then
       export SYFT_PYTHON_SEARCH_REMOTE_LICENSES=true SYFT_JAVASCRIPT_SEARCH_REMOTE_LICENSES=true SYFT_GOLANG_SEARCH_REMOTE_LICENSES=true
     fi
-    syft scan "dir:$wd" -q "${args[@]}" -o "syft-json=$dir/sbom.syft.json" -o "cyclonedx-json@1.6=$dir/sbom.cdx.json" ||
+    syft scan "dir:$wd" -c "$syft_config" -q "${args[@]}" -o "syft-json=$dir/sbom.syft.json" -o "cyclonedx-json@1.6=$dir/sbom.cdx.json" ||
       osw_die "syft could not build an SBOM of $wd."
     jq --arg wd "$wd" -f "$script_dir/normalise.jq" "$dir/sbom.syft.json" >"$dir/packages.json"
     OSW_DETECT_MODE=packages OSW_PACKAGES="$dir/packages.json" "$script_dir/detect-lockfiles.sh"

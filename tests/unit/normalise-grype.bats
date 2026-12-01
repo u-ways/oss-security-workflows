@@ -74,3 +74,23 @@ finalise() { # finalise <document> <gate input> <fail-on>: the published documen
     <(normalise "$OSW_SAMPLES/grype/sca-planted.native.json" tests/fixtures/sca/planted)
   assert_equal "$output" '[["path"],false]'
 }
+
+@test "grype gets an empty configuration from outside the workspace and the notes name a .grype.yaml it ignored" {
+  repo="$BATS_TEST_TMPDIR/repo"
+  mkdir -p "$repo"
+  printf 'ignore:\n  - vulnerability: CVE-2020-1747\ndb:\n  update-url: https://example.invalid/listing.json\n' >"$repo/.grype.yaml"
+  osw_use_stubs grype
+  osw_stub_handler grype <<'HANDLER'
+for arg in "$@"; do
+  case $arg in json=*) printf '{"descriptor": {"version": "0.122.1"}, "matches": []}\n' >"${arg#json=}" ;; esac
+done
+HANDLER
+  osw_run RUNNER_TEMP="$BATS_TEST_TMPDIR/runner" GITHUB_OUTPUT="$BATS_TEST_TMPDIR/out" PATH="$PATH" OSW_SBOM=/dev/null OSW_SCAN=sca \
+    bash -c 'cd "$0" && exec "$@"' "$repo" "$OSW_ACTIONS/grype/grype.sh"
+  assert_success
+  config="$BATS_TEST_TMPDIR/runner/osw/config/grype.yaml"
+  assert_file_contains "$STUB_LOG" "grype -c $config sbom:/dev/null --by-cve"
+  assert_equal "$(tr -d '[:space:]' <"$config")" ""
+  assert_equal "$(jq -r '.notes[0]' "$(osw_output_get "$BATS_TEST_TMPDIR/out" document)")" \
+    "grype ignored .grype.yaml: configuration files in the scanned repository are never loaded. Exclude findings with sca-exclusions."
+}

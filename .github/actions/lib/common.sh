@@ -102,3 +102,27 @@ osw_slug() {
   while [[ $s == *- || $s == *. ]]; do s=${s%?}; done
   printf '%s' "$s"
 }
+
+# osw_scanner_config <file name> [content]: write a scanner configuration file
+# under RUNNER_TEMP/osw/config, outside the workspace, and print its path.
+# Scanners are given it explicitly, so they never load a configuration file from
+# the repository they scan: one in a pull request could hide findings with no
+# expiry and no report trail, or swap a vulnerability database.
+osw_scanner_config() {
+  local dir="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/osw/config"
+  mkdir -p "$dir"
+  printf '%s\n' "${2-}" >"$dir/$1"
+  printf '%s\n' "$dir/$1"
+}
+
+# osw_repository_configs <dir> <names...>: print, one per line, each named file
+# or link that exists in the directory, as a path relative to the repository root.
+osw_repository_configs() {
+  local base=$1 name
+  shift
+  for name in "$@"; do
+    if [[ -e $base/$name || -L $base/$name ]]; then
+      if [[ $base == . ]]; then printf '%s\n' "$name"; else printf '%s\n' "$base/$name"; fi
+    fi
+  done
+}
