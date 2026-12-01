@@ -54,3 +54,22 @@ adr_index_problems() {
   assert_file_contains "$OSW_REPO_ROOT/AGENTS.md" "./scripts/install-tools.sh && .tools/bin/just check"
   assert_equal "$(cat "$OSW_REPO_ROOT/.project-version")" "1"
 }
+
+@test "REPORTING.md lists the inputs that accept |fixed, as gate.jq does" {
+  inputs=$(jq -rn -L "$OSW_LIB" 'include "gate"; fixed_gate_inputs | map("`\(.)`") | join(" and ")')
+  assert_text_contains "$OSW_REPO_ROOT/docs/REPORTING.md" "are those whose findings carry fixed-version data: $inputs."
+}
+
+@test "REPORTING.md lists every default gate as gate.jq defines it" {
+  while IFS=$'\t' read -r input value; do
+    if [[ -z $value ]]; then
+      assert_file_contains "$OSW_REPO_ROOT/docs/REPORTING.md" "| \`$input\` | empty (report only) |"
+    else
+      assert_file_contains "$OSW_REPO_ROOT/docs/REPORTING.md" "| \`$input\` | \`${value//|/\\|}\` |"
+    fi
+  done < <(jq -rn -L "$OSW_LIB" 'include "gate"; default_gates | to_entries[] | [.key, .value] | @tsv')
+}
+
+@test "REPORTING.md names the tools without SARIF and both gitleaks fingerprint forms" {
+  assert_file_contains "$OSW_REPO_ROOT/docs/REPORTING.md" "| grant, scorecard | None in v1" "\`<file>:<rule>:<line>\`" "\`<commit>:<file>:<rule>:<line>\`"
+}
