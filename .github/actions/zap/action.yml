@@ -1,0 +1,94 @@
+name: "ZAP API scan"
+description: "Runs the image under test on an internal Docker network, waits for its OpenAPI document, and scans the API with the pinned OWASP ZAP image, sending no credentials."
+inputs:
+  source:
+    description: "The image source from resolve-image: docker-archive:<path> or registry:<reference>."
+    required: true
+  image-id:
+    description: "For a tar, the image ID from resolve-image."
+    required: false
+    default: ""
+  image-ref:
+    description: "The image reference, shown in the report."
+    required: false
+    default: ""
+  target-port:
+    description: "The port the app listens on inside the container."
+    required: false
+    default: "8080"
+  openapi-path:
+    description: "The URL path of the app's OpenAPI document."
+    required: false
+    default: "/openapi.json"
+  ready-timeout-seconds:
+    description: "How long to wait for the OpenAPI document."
+    required: false
+    default: "90"
+  max-minutes:
+    description: "The cap on the active scan, in minutes."
+    required: false
+    default: "10"
+  container-env:
+    description: "Validated NAME=value lines, the only environment the container gets besides its image's."
+    required: false
+    default: ""
+  artifact-slug:
+    description: "The plan's sanitised artifact slug, part of the container and network names."
+    required: false
+    default: ""
+  token:
+    description: "The job token, used to pull a private ghcr.io image when no registry secrets are set."
+    required: false
+    default: ${{ github.token }}
+outputs:
+  document:
+    description: "Path to the findings document before exclusions."
+    value: ${{ steps.scan.outputs.document }}
+  native:
+    description: "Path to ZAP's report reduced to an allow-list of fields."
+    value: ${{ steps.scan.outputs.native }}
+runs:
+  using: "composite"
+  steps:
+    - name: "Load the image under test and the ZAP image"
+      id: acquire
+      shell: bash
+      env:
+        OSW_SOURCE: ${{ inputs.source }}
+        OSW_IMAGE_ID: ${{ inputs.image-id }}
+        OSW_IMAGE_REF: ${{ inputs.image-ref }}
+        OSW_ACTOR: ${{ github.actor }}
+        OSW_TOKEN: ${{ inputs.token }}
+      run: '"${GITHUB_ACTION_PATH}/acquire.sh"'
+    - name: "Start the image under test on an internal network"
+      id: start
+      shell: bash
+      env:
+        OSW_IMAGE: ${{ steps.acquire.outputs.image }}
+        OSW_CONTAINER_ENV: ${{ inputs.container-env }}
+        OSW_SLUG: ${{ inputs.artifact-slug }}
+      run: '"${GITHUB_ACTION_PATH}/container.sh" start'
+    - name: "Wait for the OpenAPI document"
+      shell: bash
+      env:
+        OSW_TARGET_PORT: ${{ inputs.target-port }}
+        OSW_OPENAPI_PATH: ${{ inputs.openapi-path }}
+        OSW_READY_TIMEOUT: ${{ inputs.ready-timeout-seconds }}
+        OSW_SLUG: ${{ inputs.artifact-slug }}
+      run: '"${GITHUB_ACTION_PATH}/container.sh" wait'
+    - name: "Scan the API with ZAP"
+      id: scan
+      shell: bash
+      env:
+        OSW_NAME: ${{ steps.start.outputs.name }}
+        OSW_TARGET_PORT: ${{ inputs.target-port }}
+        OSW_OPENAPI_PATH: ${{ inputs.openapi-path }}
+        OSW_MAX_MINUTES: ${{ inputs.max-minutes }}
+        OSW_IMAGE_REF: ${{ inputs.image-ref }}
+      run: '"${GITHUB_ACTION_PATH}/scan.sh" scan'
+    - name: "Remove the containers and the network"
+      if: ${{ always() }}
+      shell: bash
+      env:
+        OSW_SLUG: ${{ inputs.artifact-slug }}
+      run: '"${GITHUB_ACTION_PATH}/container.sh" stop'

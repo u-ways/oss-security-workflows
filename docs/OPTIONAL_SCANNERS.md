@@ -17,9 +17,11 @@ others, and `Result` shows it as its own row. See [REPORTING.md](REPORTING.md).
 | OSV-Scanner | `osv-scanner` | Exact lockfile matching against OSV, including malicious packages | None | Under a minute |
 | CodeQL | `codeql` | Semantic data-flow analysis of the code | None | About 3 to 6 minutes per language, plus the bundle download |
 | TruffleHog | `trufflehog` | Proof that a leaked credential is live | None | Under a minute for a pull request; longer for full history |
+| ZAP API scan | `zap` | A test of the running API | `packages: read` for a private `ghcr.io` image | About 5 to 15 minutes |
 
 None of the optional scanners builds or runs your repository's code or build
-tooling.
+tooling, except the ZAP API scan, which runs the image you pass it in an isolated
+container.
 
 ## OSV-Scanner
 
@@ -193,3 +195,78 @@ The job fails, naming the input, when the file does not exist.
 
 **Licence.** TruffleHog is AGPL-3.0. The workflow downloads the unmodified
 upstream binary and runs it; it neither modifies nor distributes it.
+
+## ZAP API scan
+
+**What it adds.** Every other scanner reads files. The ZAP API scan starts your
+image, imports its OpenAPI document and attacks the running API with OWASP
+ZAP's API scan rules (SQL injection, OS command injection, XXE, template
+injection and others).
+
+**How to turn it on.** Pass the image to run with `image` or `image-artifact`:
+
+```yaml
+    with:
+      image-artifact: app.tar # a docker save tar from this run, or image: ghcr.io/owner/app@sha256:…
+      zap: true
+      zap-container-env: AUTH_ENABLED=false
+```
+
+**The companion template.** An app built from
+[`fastapi-app-template`](https://github.com/u-ways/fastapi-app-template)
+listens on `0.0.0.0:8080` and serves its OpenAPI 3.1.0 document at
+`/openapi.json`, which are the defaults of `zap-target-port` and
+`zap-openapi-path`. It validates tokens against an identity provider and refuses
+to start without one unless `AUTH_ENABLED=false`, so that line is the recipe.
+ZAP then reaches every endpoint without credentials. An app that validates
+tokens against an identity provider cannot be scanned with authentication on:
+the container's network has no route to it.
+
+**Isolation.** Running the image is the point of a dynamic scan, so the job
+does what the container scan never does and loads the image into Docker. The
+container runs on a Docker network created with `--internal` (no route out of
+it), publishes no port, drops all capabilities, sets `no-new-privileges`, and
+is limited to 512 processes and 2 GiB of memory. It gets no environment from
+the runner: only its image's and your `zap-container-env` lines. Registry
+credentials (`REGISTRY_USERNAME` and `REGISTRY_PASSWORD`, else the job token for
+`ghcr.io`) exist only in a temporary Docker configuration that is deleted
+before the container starts. The container and the network are removed when the
+job ends, whatever the outcome. See
+[ADR 012](adr/012-run-the-image-under-test-only-on-an-internal-network-for-zap.md).
+
+**`zap-container-env` is not secret.** Inputs are visible in the calling
+workflow, so put no credentials there. Names starting `GITHUB_`, `RUNNER_` or
+`ACTIONS_` are rejected.
+
+**Start-up.** The job waits up to `zap-ready-timeout-seconds` (default 90) for
+the OpenAPI document. The app must listen on `0.0.0.0`, not `127.0.0.1`, and
+must start with all capabilities dropped: an entrypoint that switches user
+with `gosu`, `su-exec` or `chown` cannot. When the container exits during
+start-up, the job fails at once with its exit code and its last 100 log lines.
+
+**Time budget.** The active scan stops after `zap-max-minutes` (default 10).
+Pulling and starting take up to about 3 minutes, passive scanning and reports a
+few more, so `Plan` requires `zap-max-minutes` plus 10 to fit in
+`timeout-minutes` (default 20).
+
+**The active scan sends attacks.** It only ever targets the throwaway container
+of your own image, but an app that writes to external services from
+`zap-container-env` would see those writes: point it at stubs.
+
+**Gate and exclusions.** ZAP risk High, Medium and Low map to `HIGH`, `MEDIUM`
+and `LOW`; Informational alerts and alerts with False Positive confidence are
+`UNKNOWN`. `zap-fail-on` defaults to `HIGH` and does not accept `CRITICAL`,
+which ZAP never reports. A finding is located by its endpoint, such as
+`GET /echo`, which is shown as text and never matched against `exclude-paths`.
+Exclusion IDs are alert references such as `10035-1` or rule IDs such as
+`90020`.
+
+**Reports.** `zap.scan[.<slug>].json` and `zap.scan[.<slug>].native.json`, ZAP's
+report reduced to an allow-list of fields (no request or response header or
+body, no `otherinfo`, no `sequences`). There is no SARIF: an endpoint is not a
+file location.
+
+**Permissions.** The job declares no `permissions` block, so it inherits the
+calling job's grant: grant `packages: read` to run a private `ghcr.io` image.
+
+**Licence.** ZAP is Apache-2.0.

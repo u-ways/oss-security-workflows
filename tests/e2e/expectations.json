@@ -335,6 +335,37 @@
       "absent": [
         "trufflehog.scan.e2e-trufflehog-clean.native.json"
       ]
+    },
+    "e2e-zap-planted": {
+      "reports": {
+        "zap": {
+          "ids": [
+            {
+              "id": "90020",
+              "severity": "HIGH",
+              "endpoint": "GET /echo"
+            }
+          ],
+          "default_breached": true
+        }
+      },
+      "absent": [
+        "zap.scan.e2e-zap-planted.sarif"
+      ]
+    },
+    "e2e-zap-clean": {
+      "reports": {
+        "zap": {
+          "gate_breached": false,
+          "max_severity_findings": {
+            "HIGH": 0,
+            "MEDIUM": 0
+          }
+        }
+      },
+      "absent": [
+        "zap.scan.e2e-zap-clean.sarif"
+      ]
     }
   },
   "gates": {
@@ -368,6 +399,9 @@
     ],
     "trufflehog": [
       "trufflehog"
+    ],
+    "zap": [
+      "zap"
     ]
   },
   "images": {

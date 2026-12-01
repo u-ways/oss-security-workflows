@@ -71,7 +71,7 @@ this workflow asks for more.
 | `contents: read` | Check out the repository and read the dependency graph. |
 | `pull-requests: write` | Keep one sticky comment per tool on pull requests. |
 | `security-events: write` | Upload SARIF to Code Scanning when `upload-sarif` is `true`. |
-| `packages: read` | Only to scan a private image on `ghcr.io`; the container scan inherits it. |
+| `packages: read` | Only to scan, or run for the ZAP API scan, a private image on `ghcr.io`; the container scan and the `zap` job inherit it. |
 
 `Plan` and `Result` run with no permissions. The Scorecard job does not hold
 `security-events: write`. See [ADR 005](docs/adr/005-grant-least-privilege-per-job.md).
@@ -408,6 +408,7 @@ permissions, runtime and licence terms.
 |---|---|
 | `osv-scanner: true` | OSV-Scanner checks the exact versions in your lockfiles against OSV, including malicious-package advisories (`MAL-`, always `CRITICAL`). It resolves and builds nothing, and `sca-exclusions` apply to it too. |
 | `trufflehog: true` | TruffleHog over the commits the secrets scan reads, asking each issuer whether a found credential is live. It reports verified secrets by default and keeps no secret value in any log or report. |
+| `zap: true` | An OWASP ZAP API scan of your image, run as a container on an internal network with no route out. For an app built from `fastapi-app-template`, add `zap-container-env: AUTH_ENABLED=false`; ZAP then reaches every endpoint without credentials. |
 | `codeql: true` | CodeQL from the pinned bundle in build mode `none`, for `actions`, `c-cpp`, `javascript-typescript`, `python` and `ruby`, on public repositories with an OSI-approved licence, as the CodeQL terms require. |
 
 ```yaml
@@ -479,6 +480,14 @@ The tables repeat the descriptions in `security.yml` word for word.
 | `trufflehog-config` | string | empty | A TruffleHog configuration file with custom detectors, relative to the repository root, or empty for the built-in detectors only. |
 | `trufflehog-fail-on` | string | `HIGH` | The lowest severity of TruffleHog finding that fails the scan: CRITICAL, HIGH, MEDIUM or LOW, or empty to report only. Verified secrets are CRITICAL and unknown ones HIGH. |
 | `trufflehog-exclusions` | string | empty | Time-boxed exclusions for TruffleHog findings, one ID,YYYY-MM-DD[,reason] per line, where the ID is a TruffleHog fingerprint TH- followed by 16 hexadecimal characters. Each lasts until the day before its date, for at most 366 days. |
+| `zap` | boolean | `false` | Whether to run the image under test on an internal Docker network and scan its API with an OWASP ZAP API scan. It needs image or image-artifact, and sends no credentials to the app. |
+| `zap-target-port` | number | `8080` | The port the app listens on inside the container, from 1 to 65535. The app must listen on 0.0.0.0. |
+| `zap-openapi-path` | string | `/openapi.json` | The URL path of the app's OpenAPI document, which ZAP imports to find the endpoints. |
+| `zap-ready-timeout-seconds` | number | `90` | How long to wait for the app to serve its OpenAPI document, from 10 to 600 seconds. |
+| `zap-max-minutes` | number | `10` | The cap on ZAP's active scan, from 1 to 60 minutes. It plus 10 must not exceed timeout-minutes. |
+| `zap-container-env` | string | empty | Environment for the container under test, one NAME=value per line, such as AUTH_ENABLED=false. The values are not secret and must hold no credentials, because inputs are visible in the calling workflow. |
+| `zap-fail-on` | string | `HIGH` | The lowest risk of ZAP alert that fails the scan: HIGH, MEDIUM or LOW, or empty to report only. ZAP never reports CRITICAL, so it is not accepted. |
+| `zap-exclusions` | string | empty | Time-boxed exclusions for ZAP alerts, one ID,YYYY-MM-DD[,reason] per line, where the ID is a ZAP alert reference such as 10035-1 or a rule ID such as 90020. Each lasts until the day before its date, for at most 366 days. |
 
 ### Secrets
 

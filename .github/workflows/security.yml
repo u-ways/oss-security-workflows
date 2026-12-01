@@ -230,6 +230,38 @@ on:
         description: "Time-boxed exclusions for TruffleHog findings, one ID,YYYY-MM-DD[,reason] per line, where the ID is a TruffleHog fingerprint TH- followed by 16 hexadecimal characters. Each lasts until the day before its date, for at most 366 days."
         type: string
         default: ""
+      zap:
+        description: "Whether to run the image under test on an internal Docker network and scan its API with an OWASP ZAP API scan. It needs image or image-artifact, and sends no credentials to the app."
+        type: boolean
+        default: false
+      zap-target-port:
+        description: "The port the app listens on inside the container, from 1 to 65535. The app must listen on 0.0.0.0."
+        type: number
+        default: 8080
+      zap-openapi-path:
+        description: "The URL path of the app's OpenAPI document, which ZAP imports to find the endpoints."
+        type: string
+        default: "/openapi.json"
+      zap-ready-timeout-seconds:
+        description: "How long to wait for the app to serve its OpenAPI document, from 10 to 600 seconds."
+        type: number
+        default: 90
+      zap-max-minutes:
+        description: "The cap on ZAP's active scan, from 1 to 60 minutes. It plus 10 must not exceed timeout-minutes."
+        type: number
+        default: 10
+      zap-container-env:
+        description: "Environment for the container under test, one NAME=value per line, such as AUTH_ENABLED=false. The values are not secret and must hold no credentials, because inputs are visible in the calling workflow."
+        type: string
+        default: ""
+      zap-fail-on:
+        description: "The lowest risk of ZAP alert that fails the scan: HIGH, MEDIUM or LOW, or empty to report only. ZAP never reports CRITICAL, so it is not accepted."
+        type: string
+        default: "HIGH"
+      zap-exclusions:
+        description: "Time-boxed exclusions for ZAP alerts, one ID,YYYY-MM-DD[,reason] per line, where the ID is a ZAP alert reference such as 10035-1 or a rule ID such as 90020. Each lasts until the day before its date, for at most 366 days."
+        type: string
+        default: ""
     secrets:
       REGISTRY_USERNAME:
         description: "The user name for reading a private image from a registry other than GitHub Container Registry. Pass it together with REGISTRY_PASSWORD."
@@ -1093,10 +1125,83 @@ jobs:
         id: enforce
         uses: ./.oss-security-workflows/.github/actions/enforce-gates
 
+  zap:
+    name: "ZAP API scan"
+    needs: plan
+    if: ${{ fromJSON(needs.plan.outputs.run).zap }}
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    # No permissions block: the job inherits the caller's grant, so it can pull a
+    # private ghcr.io image only when the caller grants packages: read. It checks
+    # out no repository code; the image it runs gets no runner environment and
+    # sits on an internal network (docs/adr/012-run-the-image-under-test-only-on-an-internal-network-for-zap.md).
+    # zizmor: ignore[excessive-permissions] the job must inherit packages: read from the caller (docs/adr/005-grant-least-privilege-per-job.md)
+    outputs:
+      summary: ${{ steps.enforce.outputs.summary }}
+    steps:
+      - name: "Reserve the workflow's directory"
+        # language=bash
+        run: |
+          if [[ -d .git ]] && git ls-files --error-unmatch .oss-security-workflows >/dev/null 2>&1; then
+            echo "::error title=Security::.oss-security-workflows is reserved by the security workflow. Rename it in your repository."
+            exit 1
+          fi
+          rm -rf .oss-security-workflows # a leftover from an earlier run on a persistent runner
+          if [[ -d .git ]]; then printf '/.oss-security-workflows/\n' >>.git/info/exclude; fi
+      - name: "Check out the security workflow at its own commit"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .oss-security-workflows
+          sparse-checkout: .github/actions
+          persist-credentials: false
+      - name: "Resolve the image"
+        id: resolve
+        uses: ./.oss-security-workflows/.github/actions/resolve-image
+        with:
+          image: ${{ needs.plan.outputs.image-ref }}
+          image-artifact: ${{ inputs.image-artifact }}
+      - name: "Scan the API with ZAP"
+        id: zap
+        uses: ./.oss-security-workflows/.github/actions/zap
+        env:
+          REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+        with:
+          source: ${{ steps.resolve.outputs.source }}
+          image-id: ${{ steps.resolve.outputs.image-id }}
+          image-ref: ${{ steps.resolve.outputs.image-ref || inputs.image-artifact }}
+          target-port: ${{ inputs.zap-target-port }}
+          openapi-path: ${{ inputs.zap-openapi-path }}
+          ready-timeout-seconds: ${{ inputs.zap-ready-timeout-seconds }}
+          max-minutes: ${{ inputs.zap-max-minutes }}
+          container-env: ${{ inputs.zap-container-env }}
+          artifact-slug: ${{ needs.plan.outputs.artifact-slug }}
+      - name: "Report the ZAP findings"
+        uses: ./.oss-security-workflows/.github/actions/report-findings
+        with:
+          tool: zap
+          scan: zap
+          document: ${{ steps.zap.outputs.document }}
+          native-report: ${{ steps.zap.outputs.native }}
+          sarif: none
+          exclude-paths: ${{ needs.plan.outputs.exclude-paths }}
+          exclusions: ${{ inputs.zap-exclusions }}
+          fail-on: ${{ inputs.zap-fail-on }}
+          artifact-slug: ${{ needs.plan.outputs.artifact-slug }}
+          artifact-retention-days: ${{ inputs.artifact-retention-days }}
+          upload-sarif: ${{ inputs.upload-sarif }}
+          post-pr-comment: ${{ inputs.post-pr-comment }}
+          workflow-sha: ${{ job.workflow_sha }}
+      - name: "Enforce the gates"
+        id: enforce
+        uses: ./.oss-security-workflows/.github/actions/enforce-gates
+
   result:
     name: "Result"
     if: ${{ always() }}
-    needs: [plan, sca, sast, secrets, iac, workflow-lint, container-scan, dependency-review, scorecard, osv-scanner, codeql, trufflehog]
+    needs: [plan, sca, sast, secrets, iac, workflow-lint, container-scan, dependency-review, scorecard, osv-scanner, codeql, trufflehog, zap]
     runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
     timeout-minutes: 5
     permissions: {} # Result reads only the needs context and this public repository

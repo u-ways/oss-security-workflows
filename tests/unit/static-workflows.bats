@@ -162,8 +162,8 @@ permission_problems() {
     | {"actions": "read", "contents": "read", "pull-requests": "write"} as $scorecard
     | (if has("permissions") then "the workflow must not declare top-level permissions" else empty end),
       (.jobs | to_entries[] | .key as $job | .value.permissions as $p | $comments[$job] as $c
-        | if $job == "container-scan" then
-            (if $p != null then "job container-scan must declare no permissions block" else empty end)
+        | if $job == "container-scan" or $job == "zap" or $job == "attest-sbom" then
+            (if $p != null then "job \($job) must declare no permissions block" else empty end)
           elif $job == "plan" or $job == "result" then
             (if $p != {} then "job \($job) must declare permissions: {}"
              elif ($c.self // "") == "" then "job \($job): permissions: {} needs a comment saying why"
@@ -271,4 +271,22 @@ job_problems() {
   assert_equal "$(yq '.on | has("workflow_dispatch")' "$file")" true
   assert_equal "$(yq -o=json -I=0 '.jobs.security.with' "$file" | jq -c '{scorecard, "secrets-history": .["secrets-history"], "upload-sarif": .["upload-sarif"]}')" '{"scorecard":true,"secrets-history":"full","upload-sarif":true}'
   assert_equal "$(yq '.jobs.security.uses' "$file")" ./.github/workflows/security.yml
+}
+
+@test "security.yml: the optional scanners add no secret; the declared secrets are exactly the base three" {
+  assert_equal "$(yq -o=json -I=0 '.on.workflow_call.secrets | keys' "$security_yml")" '["REGISTRY_USERNAME","REGISTRY_PASSWORD","SCORECARD_TOKEN"]'
+}
+
+@test "security.yml: the token-free optional jobs hold the base permissions, and zap and attest-sbom inherit" {
+  local job
+  for job in osv-scanner codeql trufflehog; do
+    assert_equal "$(yq -o=json -I=0 ".jobs[\"$job\"].permissions" "$security_yml")" '{"actions":"read","contents":"read","pull-requests":"write","security-events":"write"}'
+  done
+  for job in zap attest-sbom; do
+    yq -e ".jobs[\"$job\"]" "$security_yml" >/dev/null 2>&1 || continue
+    assert_equal "$(yq ".jobs[\"$job\"] | has(\"permissions\")" "$security_yml")" false
+  done
+  yq '.jobs.zap.permissions = {"packages": "read"} | .jobs["osv-scanner"].permissions["id-token"] = "write"' "$security_yml" >"$BATS_TEST_TMPDIR/security.yml"
+  run permission_problems "$BATS_TEST_TMPDIR/security.yml"
+  assert_output_contains "job zap must declare no permissions block" "job osv-scanner permissions must be exactly"
 }

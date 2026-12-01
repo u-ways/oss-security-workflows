@@ -24,6 +24,7 @@ at the same commit as the workflow the caller pinned.
 | `.github/actions/lib/registry-auth.sh` | The registry credential choice, shared by the syft image SBOM and the ZAP pull. |
 | `.github/actions/codeql/` | The optional CodeQL job's action: language detection, one database per language from the pinned bundle, and the normaliser. |
 | `.github/actions/trufflehog/` | The optional TruffleHog job's action: the shared commit range as TruffleHog flags, the scan, and the allow-list projection with its log guard. |
+| `.github/actions/zap/` | The optional ZAP API scan's action: image loading with temporary registry credentials, the isolated container and its readiness waiter, the rendered Automation Framework plan, and the report reduction and normaliser. |
 | `.github/actions/osv-scanner/` | The optional OSV-Scanner job's action: scan, normaliser and the merge of `sca-exclusions` into `osv-scanner-exclusions`. |
 | `.github/rulesets/` | Repository rulesets as code, applied with `just apply-rulesets`. |
 | `.github/actionlint.yaml` | actionlint settings for this repository: accepts the `ubuntu-26.04` label and ignores the `job.workflow_*` contexts the pinned actionlint does not know. |

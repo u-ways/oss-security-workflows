@@ -163,6 +163,7 @@ accept it are those whose findings carry fixed-version data: `sca-fail-on`,
 | `osv-scanner-fail-on` | `HIGH\|fixed` |
 | `codeql-fail-on` | `HIGH` |
 | `trufflehog-fail-on` | `HIGH` |
+| `zap-fail-on` | `HIGH` |
 
 Every scan job runs all of its tools and reports before the last step,
 enforce-gates, fails the job with one error per breached gate, naming the tool,

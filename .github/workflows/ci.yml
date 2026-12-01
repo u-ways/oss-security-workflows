@@ -118,6 +118,7 @@ jobs:
 
   action-tests:
     name: "Action tests"
+    needs: e2e-zap-build
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
@@ -201,6 +202,25 @@ jobs:
           OUTCOME: ${{ steps.trufflehog-rejected.outcome }}
           DOCUMENT: ${{ steps.trufflehog-rejected.outputs.document }}
         run: just assert-outcome "$OUTCOME" success && just assert-finding-count "$DOCUMENT" 0
+      - name: "Resolve the clean ZAP image"
+        id: resolve-zap-clean
+        uses: ./.github/actions/resolve-image
+        with:
+          image-artifact: e2e-zap-clean.tar
+      - name: "Scan the clean image without AUTH_ENABLED=false (expected to fail)"
+        id: zap-early-exit
+        continue-on-error: true
+        uses: ./.github/actions/zap
+        with:
+          source: ${{ steps.resolve-zap-clean.outputs.source }}
+          image-id: ${{ steps.resolve-zap-clean.outputs.image-id }}
+          image-ref: e2e-zap-clean.tar
+          ready-timeout-seconds: "600"
+          artifact-slug: action-tests
+      - name: "Assert the app's exit at start-up failed the wait before its timeout"
+        env:
+          OUTCOME: ${{ steps.zap-early-exit.outcome }}
+        run: just assert-outcome "$OUTCOME" failure && just assert-file-text "$RUNNER_TEMP/osw/zap/wait.error" "stopped with exit code 3 before it served its OpenAPI document"
       - name: "Resolve an image without a tag or digest (expected to fail)"
         id: invalid-image
         continue-on-error: true
@@ -469,9 +489,94 @@ jobs:
       workflow-lint: false
       dependency-review: false
 
+  e2e-zap-build:
+    name: "E2E ZAP build"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read # check out the repository
+    steps:
+      - name: "Check out the repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Install pinned tools"
+        uses: ./.github/actions/setup-tools
+        with:
+          tools: just
+      - name: "Build and save the ZAP fixtures"
+        id: build
+        run: just build-e2e-zap-images
+      - name: "Upload the planted ZAP image tar"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ steps.build.outputs.planted-tar }}
+          archive: false
+          retention-days: 3
+      - name: "Upload the clean ZAP image tar"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ steps.build.outputs.clean-tar }}
+          archive: false
+          retention-days: 3
+
+  e2e-zap-planted:
+    name: "E2E ZAP planted"
+    needs: e2e-zap-build
+    uses: ./.github/workflows/security.yml
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository and read the dependency graph
+      pull-requests: write # granted because every security.yml job may ask for it
+      security-events: write # granted because every security.yml job may ask for it
+    with:
+      image-artifact: e2e-zap-planted.tar
+      artifact-slug: e2e-zap-planted
+      artifact-retention-days: 3
+      post-pr-comment: false
+      scan-in-merge-queue: true
+      sca: false
+      licences: false
+      sast: false
+      secrets: false
+      iac: false
+      workflow-lint: false
+      dependency-review: false
+      container-scan-fail-on: ""
+      zap: true
+      zap-container-env: AUTH_ENABLED=false
+      zap-fail-on: ""
+
+  e2e-zap-clean:
+    name: "E2E ZAP clean"
+    needs: e2e-zap-build
+    uses: ./.github/workflows/security.yml
+    permissions:
+      actions: read # list the run's artifacts for the duplicate-name check
+      contents: read # check out the repository and read the dependency graph
+      pull-requests: write # granted because every security.yml job may ask for it
+      security-events: write # granted because every security.yml job may ask for it
+    with:
+      image-artifact: e2e-zap-clean.tar
+      artifact-slug: e2e-zap-clean
+      artifact-retention-days: 3
+      post-pr-comment: false
+      scan-in-merge-queue: true
+      sca: false
+      licences: false
+      sast: false
+      secrets: false
+      iac: false
+      workflow-lint: false
+      dependency-review: false
+      container-scan-fail-on: ""
+      zap: true
+      zap-container-env: AUTH_ENABLED=false
+      zap-fail-on: MEDIUM
+
   e2e-assert:
     name: "E2E assertions"
-    needs: [e2e-planted, e2e-clean, e2e-optional-planted, e2e-optional-clean, e2e-image-build, e2e-image-planted, e2e-image-clean, e2e-registry-image]
+    needs: [e2e-planted, e2e-clean, e2e-optional-planted, e2e-optional-clean, e2e-image-build, e2e-image-planted, e2e-image-clean, e2e-registry-image, e2e-zap-build, e2e-zap-planted, e2e-zap-clean]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
@@ -510,11 +615,11 @@ jobs:
 
   gate-tests:
     name: "Gate tests"
-    needs: e2e-image-build
+    needs: [e2e-image-build, e2e-zap-build]
     strategy:
       fail-fast: false
       matrix:
-        scan: [sca, licences, sast, secrets, iac, workflow-lint, container-scan, osv-scanner, codeql, trufflehog]
+        scan: [sca, licences, sast, secrets, iac, workflow-lint, container-scan, osv-scanner, codeql, trufflehog, zap]
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -787,6 +892,36 @@ jobs:
       - name: "Check that the verified secret's value is in no report, summary or comment body"
         if: ${{ matrix.scan == 'trufflehog' }}
         run: just check-secret-absent gate-trufflehog
+      - name: "Resolve the planted ZAP image"
+        id: resolve-zap
+        if: ${{ matrix.scan == 'zap' }}
+        uses: ./.github/actions/resolve-image
+        with:
+          image-artifact: e2e-zap-planted.tar
+      - name: "Scan the planted API with ZAP"
+        id: zap
+        if: ${{ matrix.scan == 'zap' }}
+        uses: ./.github/actions/zap
+        with:
+          source: ${{ steps.resolve-zap.outputs.source }}
+          image-id: ${{ steps.resolve-zap.outputs.image-id }}
+          image-ref: e2e-zap-planted.tar
+          container-env: AUTH_ENABLED=false
+          max-minutes: "5"
+          artifact-slug: gate-zap
+      - name: "Report zap with the default gate"
+        if: ${{ matrix.scan == 'zap' }}
+        uses: ./.github/actions/report-findings
+        with:
+          tool: zap
+          scan: zap
+          document: ${{ steps.zap.outputs.document }}
+          native-report: ${{ steps.zap.outputs.native }}
+          sarif: none
+          fail-on: HIGH
+          artifact-slug: gate-zap
+          artifact-retention-days: 1
+          post-pr-comment: "false"
       - name: "Enforce the default gates (expected to fail)"
         id: enforce
         continue-on-error: true
@@ -816,7 +951,7 @@ jobs:
   checks:
     name: "Checks"
     if: ${{ always() }}
-    needs: [lint, unit, rules, specs, versions, action-tests, e2e-planted, e2e-clean, e2e-optional-planted, e2e-optional-clean, e2e-image-build, e2e-image-planted, e2e-image-clean, e2e-registry-image, e2e-assert, gate-tests]
+    needs: [lint, unit, rules, specs, versions, action-tests, e2e-planted, e2e-clean, e2e-optional-planted, e2e-optional-clean, e2e-image-build, e2e-image-planted, e2e-image-clean, e2e-registry-image, e2e-zap-build, e2e-zap-planted, e2e-zap-clean, e2e-assert, gate-tests]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:

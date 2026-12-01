@@ -54,5 +54,13 @@
   "trufflehog-results": "verified",
   "trufflehog-config": "",
   "trufflehog-fail-on": "HIGH",
-  "trufflehog-exclusions": ""
+  "trufflehog-exclusions": "",
+  "zap": false,
+  "zap-target-port": 8080,
+  "zap-openapi-path": "/openapi.json",
+  "zap-ready-timeout-seconds": 90,
+  "zap-max-minutes": 10,
+  "zap-container-env": "",
+  "zap-fail-on": "HIGH",
+  "zap-exclusions": ""
 }

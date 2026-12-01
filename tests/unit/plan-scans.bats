@@ -356,3 +356,45 @@ reason() { osw_output_get "$out" reasons | jq -r --arg j "$1" '.[$j] // ""'; }
   plan pull_request '.["trufflehog-exclusions"] = "TH-0123456789abcdef,2026-12-31,a test fixture"'
   assert_success
 }
+
+@test "ZAP needs an image, and its gate rejects CRITICAL" {
+  plan pull_request '.zap = true'
+  assert_failure
+  assert_output_contains "::error title=Security: zap::zap needs the image to run: set image or image-artifact."
+  plan pull_request '.zap = true | .["image-artifact"] = "app.tar"'
+  assert_success
+  assert_equal "$(runs zap)" true
+  plan pull_request '.["zap-fail-on"] = "CRITICAL"'
+  assert_failure
+  assert_output_contains "::error title=Security: zap-fail-on::zap-fail-on does not accept CRITICAL, because this scanner never reports it; use HIGH"
+}
+
+@test "the ZAP port, path, readiness timeout and time cap are validated, and the cap must fit the job timeout" {
+  plan pull_request '.["zap-target-port"] = 0'
+  assert_failure
+  assert_output_contains "::error title=Security: zap-target-port::zap-target-port must be a whole number from 1 to 65535; got \"0\"."
+  plan pull_request '.["zap-ready-timeout-seconds"] = 5'
+  assert_failure
+  assert_output_contains "zap-ready-timeout-seconds must be a whole number from 10 to 600"
+  plan pull_request '.["zap-openapi-path"] = "openapi.json?x=1"'
+  assert_failure
+  assert_output_contains "::error title=Security: zap-openapi-path::zap-openapi-path must be a URL path starting with /"
+  plan pull_request '.zap = true | .image = "ghcr.io/u-ways/example:1" | .["zap-max-minutes"] = 15'
+  assert_failure
+  assert_output_contains "::error title=Security: zap-max-minutes::zap-max-minutes (15) plus 10 minutes for start-up, passive scanning and reports must fit in timeout-minutes (20)"
+  plan pull_request '.zap = true | .image = "ghcr.io/u-ways/example:1"'
+  assert_success
+  plan pull_request '.["zap-max-minutes"] = 61'
+  assert_failure
+}
+
+@test "zap-container-env takes NAME=value lines, ignores blank and comment lines, and rejects runner names" {
+  plan pull_request '.["zap-container-env"] = "# for the scan\n\nAUTH_ENABLED=false\nAPP_ENV=test"'
+  assert_success
+  plan pull_request '.["zap-container-env"] = "APP_ENV=test\nnot a pair"'
+  assert_failure
+  assert_output_contains "::error title=Security: zap-container-env::zap-container-env line 2 is not a NAME=value pair"
+  plan pull_request '.["zap-container-env"] = "GITHUB_TOKEN=x"'
+  assert_failure
+  assert_output_contains "zap-container-env line 1 sets GITHUB_TOKEN; names starting GITHUB_, RUNNER_ or ACTIONS_ are reserved"
+}

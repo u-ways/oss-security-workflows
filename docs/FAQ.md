@@ -178,6 +178,16 @@ same commits as gitleaks rather than the whole working tree, so the same values
 are not re-verified on every run. See
 [OPTIONAL_SCANNERS.md](OPTIONAL_SCANNERS.md#trufflehog).
 
+## Why does the ZAP API scan need an image and send no credentials?
+
+ZAP tests the running API, so the job runs your image, from `image` or a
+`docker save` tar in `image-artifact`, as a container on an internal network
+with no route out. An app that validates tokens against an identity provider
+cannot reach it there, and ZAP's reports write request headers, so the job
+sends no credentials at all. Turn authentication off in the container instead,
+as the companion template's `AUTH_ENABLED=false` does. See
+[OPTIONAL_SCANNERS.md](OPTIONAL_SCANNERS.md#zap-api-scan).
+
 ## Should I run Scorecard on every pull request?
 
 No. Each run re-scores the whole repository against the GitHub API and the

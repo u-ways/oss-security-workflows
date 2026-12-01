@@ -173,6 +173,7 @@ diagram_problems() {
     ["digest-mismatch"]="a download whose digest differs from its pin"
     ["invalid-image"]="an invalid image reference"
     ["trufflehog-rejected"]="a TruffleHog match its verifier rejects"
+    ["zap-early-exit"]="a ZAP target that exits at start-up"
   )
   while IFS= read -r id; do
     phrase=${phrases[$id]:-}
@@ -183,7 +184,7 @@ diagram_problems() {
 
 @test "E2E_TESTS.md has an expected row for every scan and a row for every e2e job" {
   local label name
-  for label in SCA Licences SAST Secrets IaC "Workflow lint" "Container scan" OSV-Scanner CodeQL TruffleHog; do
+  for label in SCA Licences SAST Secrets IaC "Workflow lint" "Container scan" OSV-Scanner CodeQL TruffleHog "ZAP API scan"; do
     grep -qE "^\| $label \| .+ \| .+ \|$" "$OSW_REPO_ROOT/docs/E2E_TESTS.md" || fail "E2E_TESTS.md has no expected row for $label"
   done
   while IFS= read -r name; do
@@ -252,7 +253,7 @@ diagram_problems() {
 }
 
 @test "the README links the optional scanners guide, which has a section for each optional scanner" {
-  local -a headings=("## OSV-Scanner" "## CodeQL" "## TruffleHog")
+  local -a headings=("## OSV-Scanner" "## CodeQL" "## TruffleHog" "## ZAP API scan")
   local heading
   assert_file_contains "$OSW_REPO_ROOT/README.md" "## Optional scanners" "(docs/OPTIONAL_SCANNERS.md)"
   for heading in "${headings[@]}"; do
@@ -272,4 +273,11 @@ diagram_problems() {
 @test "the TruffleHog guide warns that verification contacts issuers, says to revoke, and notes the AGPL-3.0 terms" {
   assert_text_contains "$OSW_REPO_ROOT/docs/OPTIONAL_SCANNERS.md" "Verification sends secrets to their issuers." "revoke or rotate it at its issuer first" "TruffleHog is AGPL-3.0." "No native report is uploaded"
   assert_file_contains "$OSW_REPO_ROOT/docs/FAQ.md" "## Why is TruffleHog off by default?"
+}
+
+@test "the ZAP guide and README give the companion template recipe and the isolation model" {
+  assert_text_contains "$OSW_REPO_ROOT/docs/OPTIONAL_SCANNERS.md" "so that line is the recipe" "ZAP then reaches every endpoint without credentials" \
+    "must listen on \`0.0.0.0\`" "\`zap-container-env\` is not secret." "created with \`--internal\`" "The active scan sends attacks."
+  assert_text_contains "$OSW_REPO_ROOT/README.md" "\`zap-container-env: AUTH_ENABLED=false\`; ZAP then reaches every endpoint without credentials"
+  assert_file_contains "$OSW_REPO_ROOT/docs/FAQ.md" "## Why does the ZAP API scan need an image and send no credentials?"
 }

@@ -87,6 +87,14 @@ assert-needs needs:
 build-e2e-images:
     ./scripts/build-e2e-images.sh
 
+# Build and save the ZAP API scan fixtures from the pinned base image for the e2e calls.
+build-e2e-zap-images:
+    ./scripts/build-e2e-zap-images.sh
+
+# Fail unless a file holds a text (used by the action tests).
+assert-file-text file text:
+    @if grep -qF -- "$2" "$1" 2>/dev/null; then echo "$1 holds the expected text"; else echo "::error title=Action test::$1 does not hold: $2"; exit 1; fi
+
 # Check the downloaded e2e reports against tests/e2e/expectations.json.
 assert-e2e reports needs="{}":
     ./tests/e2e/assert.sh "$1" "$2"
