@@ -1,0 +1,44 @@
+schema: spec-driven
+
+context: |
+  oss-security-workflows is a public repository with ONE reusable GitHub Actions workflow,
+  .github/workflows/security.yml, that gives any repository a complete security scan using only popular
+  open-source scanners, and a single Result job that rulesets can require. security.yml composes
+  composite actions that live in the same repository (one directory per action); they are not
+  versioned or released one by one: callers pin security.yml only, and the actions must resolve at the
+  same commit as the workflow when feasible.
+  Scanners run as pinned CLI binaries with checksum verification inside our own composite actions;
+  never vendor wrapper actions for scanners. Any remaining third-party uses: are pinned to a full commit
+  SHA. Default scanners: syft (SBOM) + grype (dependencies and container images), hadolint, Opengrep
+  (SAST, OSS-licensed rules only), gitleaks CLI (secrets), checkov (IaC/K8s/Helm/Dockerfile), zizmor +
+  actionlint (workflows), grant (licences on the SBOM), dependency-review on PRs, OpenSSF Scorecard.
+  Optional via inputs: osv-scanner, CodeQL (public repos), TruffleHog, OWASP ZAP API scan.
+  Trivy is excluded (CVE-2026-33634 supply-chain compromise of its actions).
+  Reporting contract shared by every scanner: fail-fast input validation, JSON + SARIF reports as
+  artifacts named <tool>.scan[.<slug>].<ext>, opt-in Code Scanning upload, a step summary, a sticky PR
+  comment, a severity gate (fail-on), and time-boxed exclusions (ID,YYYY-MM-DD).
+  Least-privilege permissions per job; every secret optional and mapped explicitly by callers.
+  Tested by unit tests for action logic, a self-call of security.yml on planted fixtures with outcome
+  assertions, and a self-scan. Releases: drafts on every merge to main, floating major tag on publish.
+  Conventions: just is the only command surface (recipes named [verb]-[noun]), CI runs just recipes,
+  ADRs in docs/adr/NNN-kebab.md, British English, Conventional Commits, rulesets as code.
+rules:
+  proposal:
+    - State the problem, the outcome, and what is explicitly out of scope.
+    - Cite only public, verifiable sources (upstream docs, release notes, CVEs); never private or internal material.
+  design:
+    - Record each significant decision with the alternatives considered and why they lost.
+    - Name exact versions and pin them in one place.
+  specs:
+    - Use SHALL/MUST for requirements; every requirement has at least one WHEN/THEN scenario that a test or check can prove.
+  tasks:
+    - Use checkbox tasks (- [ ] N.M) small enough for one focused commit each.
+    - Every task ends with the repo's just check recipe green; add or update the test that proves the scenario.
+operations:
+  apply:
+    guidance:
+      - Run just check before marking a task complete, and keep the change's tasks.md ticked as you go.
+      - Commits follow Conventional Commits, are signed, and carry no AI attribution.
+  archive:
+    guidance:
+      - Archive only after the implementation PR is green; the archive commit goes in the same PR.
